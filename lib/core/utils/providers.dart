@@ -121,14 +121,15 @@ final fdroidForceRefreshProvider = StateProvider<bool>((ref) => false);
 final fdroidProgressProvider = StateProvider<FdroidProgress>(
     (ref) => const FdroidProgress(FdroidPhase.idle));
 
-/// Staged start-up: on the very first run (nothing cached) the big F-Droid download
-/// waits until Orion has finished (or failed, or 30 s passed) plus a short idle
-/// moment, so the catalogues never fight each other and the UI for CPU/network.
+/// Staged start-up: the first F-Droid index download is intentionally kept
+/// away from the first home-screen frames. It starts after Orion has settled
+/// and the user has had time to see and interact with the local/store content.
+/// Existing cached F-Droid data is still returned immediately by the datasource.
 final fdroidGateProvider = FutureProvider<void>((ref) async {
   try {
     await ref.watch(orionCatalogProvider.future).timeout(const Duration(seconds: 30));
   } catch (_) {}
-  await Future<void>.delayed(const Duration(milliseconds: 900));
+  await Future<void>.delayed(const Duration(seconds: 4));
 });
 
 /// Whole F-Droid catalogue, light version (cached on disk for 24 h).

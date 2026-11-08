@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/utils/image_cache.dart';
 import '../features/splash/splash_screen.dart';
@@ -41,11 +42,27 @@ class _BootGateState extends State<BootGate> {
 
   Future<void> _run() async {
     try {
-      final r = await widget.boot();
-      if (mounted) setState(() => _result = r);
+      // Read the intro flag in parallel with essential startup work. The
+      // cinematic intro is a first-install experience, not a recurring delay.
+      final introFuture = SharedPreferences.getInstance()
+          .then((prefs) => prefs.getBool('darkstore_intro_seen_v1') != true)
+          .catchError((_) => true);
+      final bootFuture = widget.boot();
+      final values = await Future.wait<Object>([bootFuture, introFuture]);
+      final result = values[0] as List<String>;
+      final showIntro = values[1] as bool;
+      if (!showIntro) _animDone = true;
+      if (mounted) setState(() => _result = result);
     } catch (e) {
       if (mounted) setState(() => _error = e);
     }
+  }
+
+  Future<void> _markIntroSeen() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('darkstore_intro_seen_v1', true);
+    } catch (_) {}
   }
 
   @override
@@ -92,6 +109,7 @@ class _BootGateState extends State<BootGate> {
         key: const ValueKey('intro'),
         debugShowCheckedModeBanner: false,
         home: IntroAnimation(onFinished: () {
+          unawaited(_markIntroSeen());
           if (mounted && !_animDone) setState(() => _animDone = true);
         }),
       );

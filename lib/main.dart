@@ -85,37 +85,31 @@ Future<List<String>> _boot() async {
   try {
     FirebaseDatabase.instance.setPersistenceEnabled(true);
   } catch (_) {}
-  // Data layer (login stays on Firebase; its ID token is sent to Supabase).
-  try {
-    await Sb.init();
-  } catch (e) {
-    debugPrint('Supabase init failed: $e');
-  }
-
-  // Decoded images stay in memory longer: scrolling back / reopening a page
-  // shows them with no flash (default 100 MB / 1000 images is small for icons + screenshots).
+  // Keep the decoded-image budget bounded on mid-range phones. A very large
+  // cache can increase memory pressure during the first catalogue render.
   PaintingBinding.instance.imageCache
-    ..maximumSizeBytes = 220 * 1024 * 1024
-    ..maximumSize = 1500;
+    ..maximumSizeBytes = 128 * 1024 * 1024
+    ..maximumSize = 1000;
 
-  await SessionStore.init(); // saved snapshot first, so Firebase's answer can be compared with it
+  // Firebase is ready; run independent disk/config work and Supabase setup in
+  // parallel instead of serializing network initialization before local reads.
+  final boot = await Future.wait<String>([
+    L10n.loadSavedLanguage(),
+    AppPrefs.instance.themeMode(),
+    PremiumThemeNotifier.load(),
+    SessionStore.init().then((_) => ''),
+    CacheStore.init().then((_) => ''),
+    Sb.init().then((_) => '').catchError((Object e) {
+      debugPrint('Supabase init failed: $e');
+      return '';
+    }),
+  ]);
+
   SessionStore.startConfirming(); // Firebase confirms the saved login in the background
   AuthService.trackSession();
   FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
   PushService.onOpen = NotificationRouter.handle;
   NotificationRouter.init();
-
-  // Only local work is awaited before the first frame (runs in parallel).
-  final boot = await Future.wait<String>([
-    L10n.loadSavedLanguage(),
-    AppPrefs.instance.themeMode(),
-    PremiumThemeNotifier.load(),
-    // local disk only: the saved login snapshot and the last app list / banners
-    // are ready before the first frame
-    CacheStore.init()
-        .then((_) => CacheStore.warm(['live_apps', 'live_banners', 'live_collections']))
-        .then((_) => ''),
-  ]);
 
   return boot;
 }
@@ -132,6 +126,9 @@ Widget _buildApp(List<String> boot) {
 }
 
 Future<void> _backgroundInit() async {
+  // Warm secondary feeds after the first frame. Each datasource can still read
+  // its own cache on demand; this is only a latency optimization.
+  unawaited(CacheStore.warm(['live_apps', 'live_banners', 'live_collections']));
   // Firebase's own answer about the saved login (usually a few ms). Nothing
   // else is converted or restored any more: the old Kotlin session is gone.
   try {
