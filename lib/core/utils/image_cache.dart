@@ -43,9 +43,8 @@ final CacheManager imageCacheManager = CacheManager(
 );
 
 /// Plain-file picture cache (like Coil's disk cache): one file per address in
-/// one folder, found with a single `File.existsSync()`. No database, so a
-/// cache hit costs microseconds instead of a SQLite query, and the size of the
-/// cache is just the size of the folder.
+/// one folder. Lookups use asynchronous file-system checks, keeping image
+/// cache work out of widget build and lifecycle callbacks.
 class ImageDisk {
   ImageDisk._();
   static String? _path;
@@ -56,15 +55,13 @@ class ImageDisk {
   static const int _keepBytes = 300 << 20; // ... down to this
   static const Duration _maxAge = Duration(days: 60);
 
-  static bool get ready => _path != null;
-
   static Future<void> init() => _init ??= _doInit();
 
   static Future<void> _doInit() async {
     try {
       final t = await getTemporaryDirectory();
       final d = Directory('${t.path}/dsimg');
-      if (!d.existsSync()) d.createSync(recursive: true);
+      if (!await d.exists()) await d.create(recursive: true);
       _path = d.path;
       // keep the folder tidy once, long after start-up
       Future<void>.delayed(const Duration(seconds: 45), trim);
@@ -82,12 +79,14 @@ class ImageDisk {
     return a.toRadixString(16).padLeft(8, '0') + b.toRadixString(16).padLeft(8, '0');
   }
 
-  /// Instant, synchronous lookup (null when not cached or not initialised).
-  static File? peek(String url) {
+  /// Non-blocking disk lookup. File-system checks must not run from a widget
+  /// lifecycle/build path: a feed can create dozens of image widgets at once.
+  static Future<File?> find(String url) async {
+    await init();
     final p = _path;
     if (p == null) return null;
-    final f = File('$p/${_name(url)}');
-    return f.existsSync() ? f : null;
+    final file = File('$p/${_name(url)}');
+    return await file.exists() ? file : null;
   }
 
   /// Downloads [url] into the cache. Null on any failure.
@@ -122,14 +121,14 @@ class ImageDisk {
       }
       await sink.close();
       if (tooBig || n < 32) {
-        if (tmp.existsSync()) tmp.deleteSync();
+        if (await tmp.exists()) await tmp.delete();
         return null;
       }
       await tmp.rename(f.path);
       return f;
     } catch (_) {
       try {
-        if (tmp.existsSync()) tmp.deleteSync();
+        if (await tmp.exists()) await tmp.delete();
       } catch (_) {}
       return null;
     }
@@ -140,7 +139,7 @@ class ImageDisk {
     if (p == null) return;
     try {
       final f = File('$p/${_name(url)}');
-      if (f.existsSync()) await f.delete();
+      if (await f.exists()) await f.delete();
     } catch (_) {}
   }
 
@@ -250,7 +249,7 @@ class ImageHub {
   static final Map<String, _Job> _jobs = {};
   static final List<_Job> _queue = [];
   static int _active = 0;
-  static const int _maxActive = 8;
+  static const int _maxActive = 4;
 
   /// Images whose proxy and direct fetch both failed this session.
   static final Set<String> dead = {};
@@ -276,21 +275,6 @@ class ImageHub {
     rawMirrors(u).forEach(add);
     if (u.startsWith('http://')) add('https://${u.substring(7)}');
     return out;
-  }
-
-  /// File already on this phone (memory index or disk), else null. Synchronous
-  /// and cheap, so a cached picture is in the very first frame.
-  static File? peek(String raw, int px) {
-    final u = normalizeImageUrl(raw);
-    final key = _key(u, px);
-    final hit = _ready[key];
-    if (hit != null) return hit;
-    if (!ImageDisk.ready || !isNetworkImageUrl(u)) return null;
-    for (final c in candidates(u, px)) {
-      final f = ImageDisk.peek(c);
-      if (f != null) return _ready[key] = f;
-    }
-    return null;
   }
 
   static bool isDead(String raw, int px) =>
@@ -351,7 +335,7 @@ class ImageHub {
       await ImageDisk.init();
       final cands = candidates(job.u, job.px);
       for (final c in cands) {
-        final f = ImageDisk.peek(c);
+        final f = await ImageDisk.find(c);
         if (f != null) {
           result = f;
           break;

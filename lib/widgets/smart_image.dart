@@ -21,8 +21,8 @@ double _hue(String seed) {
 ///  * links are cleaned first ([normalizeImageUrl])
 ///  * the file comes from [ImageHub]: memory -> disk -> network, with a
 ///    proxy fallback for slow / blocked hosts
-///  * a picture that is already known appears in the very first frame (no
-///    blink); a new one fades in softly
+///  * in-memory hits are immediate; disk lookups are asynchronous so image
+///    widgets never block the UI with synchronous file-system checks
 ///  * decoded at the size it is drawn (small memory, smooth scrolling)
 ///  * when every address fails: a coloured monogram, or a "tap to retry" box
 class SmartImage extends StatefulWidget {
@@ -109,12 +109,9 @@ class _SmartImageState extends State<SmartImage> {
       _failed = true;
       return;
     }
-    final f = ImageHub.peek(widget.url, _px);
-    if (f != null) {
-      _file = f;
-      _failed = false;
-      return;
-    }
+    // Disk lookups are asynchronous in ImageHub. Never call existsSync from
+    // didChangeDependencies: a newly-built feed can create many image widgets
+    // in one frame, and synchronous file I/O causes visible scroll jank.
     _file = null;
     _failed = false;
     final gen = ++_gen;

@@ -192,7 +192,7 @@ class AppBundlesSection extends StatelessWidget {
           height: 236,
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
-            cacheExtent: 400,
+            cacheExtent: 160,
             padding: const EdgeInsets.symmetric(horizontal: 12),
             itemCount: bundles.length,
             itemBuilder: (ctx, i) => _BundleCard(

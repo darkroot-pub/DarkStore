@@ -88,8 +88,8 @@ Future<List<String>> _boot() async {
   // Keep the decoded-image budget bounded on mid-range phones. A very large
   // cache can increase memory pressure during the first catalogue render.
   PaintingBinding.instance.imageCache
-    ..maximumSizeBytes = 128 * 1024 * 1024
-    ..maximumSize = 1000;
+    ..maximumSizeBytes = 64 * 1024 * 1024
+    ..maximumSize = 500;
 
   // Firebase is ready; run independent disk/config work and Supabase setup in
   // parallel instead of serializing network initialization before local reads.

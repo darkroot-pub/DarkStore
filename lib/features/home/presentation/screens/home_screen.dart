@@ -65,6 +65,39 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   /// Curated "Recommended App Bundles" over all sources (built once per change).
   List<BundleData> _bundles = const [];
 
+  // Keep all home-feed projections stable across unrelated Riverpod updates
+  // (for example banners, wishlist, auth or notification changes).
+  List<AppModel>? _homeListSource;
+  String _homeListCategory = '';
+  List<AppModel> _filteredMemo = const [];
+  List<AppModel> _popularMemo = const [];
+  List<AppModel> _recentMemo = const [];
+  List<AppModel> _upcomingMemo = const [];
+  List<AppModel> _recommendedMemo = const [];
+
+  void _refreshHomeLists(List<AppModel> apps) {
+    if (identical(apps, _homeListSource) && _homeListCategory == _category) {
+      return;
+    }
+    final category = _category.toLowerCase();
+    final filtered = _category == 'All'
+        ? apps
+        : apps.where((a) => category == 'games'
+            ? isGameCategory(a.category)
+            : a.category.toLowerCase() == category).toList(growable: false);
+    final popular = filtered.where((a) => a.isPopular).toList(growable: false);
+    final featured = filtered.where((a) => a.isFeatured).toList(growable: false);
+    _filteredMemo = filtered;
+    _popularMemo = popular;
+    _recentMemo = filtered.where((a) => a.isRecent).toList(growable: false);
+    _upcomingMemo = filtered.where((a) => a.isUpcoming).toList(growable: false);
+    _recommendedMemo = featured.isNotEmpty
+        ? featured
+        : popular.take(8).toList(growable: false);
+    _homeListSource = apps;
+    _homeListCategory = _category;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -186,11 +219,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               final cats = _categoryLabelsMemo;
               final categoryCounts = _categoryCountsMemo;
 
-              final filtered = _category == 'All'
-                  ? apps
-                  : apps.where((a) => _category.toLowerCase() == 'games'
-                      ? isGameCategory(a.category)
-                      : a.category.toLowerCase() == _category.toLowerCase()).toList();
+              _refreshHomeLists(apps);
+              final filtered = _filteredMemo;
               if (!identical(fdApps, _fdFiltSrc) || _fdFiltCat != _category) {
                 final want = _category.toLowerCase();
                 _fdFiltMemo = _category == 'All'
@@ -239,12 +269,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 // in small slices AFTER the data has settled, never inside a frame.
                 _scheduleShelves(_category, _darkMemo, _orionMemo, _fdMemo);
               }
-              final popular = filtered.where((a) => a.isPopular).toList();
-              final featured = filtered.where((a) => a.isFeatured).toList();
-              final recent = filtered.where((a) => a.isRecent).toList();
-              final upcoming = filtered.where((a) => a.isUpcoming).toList();
-              final recommended =
-                  featured.isNotEmpty ? featured : popular.take(8).toList();
+              final popular = _popularMemo;
+              final recent = _recentMemo;
+              final upcoming = _upcomingMemo;
+              final recommended = _recommendedMemo;
 
               return FeedFade(
                 hidden: feedHidden,
@@ -252,7 +280,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 controller: feedScroll,
                 physics: const BouncingScrollPhysics(
                     parent: AlwaysScrollableScrollPhysics()),
-                cacheExtent: 600,
+                cacheExtent: 280,
                 slivers: [
                   // Header + search bar are ONE floating block, so they hide and
                   // return together (two separate ones overlapped each other).
@@ -509,7 +537,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           height: 136,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
-            cacheExtent: 400,
+            cacheExtent: 160,
             addAutomaticKeepAlives: false,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             itemCount: apps.length,

@@ -75,7 +75,7 @@ List<ShelfData> buildCategoryShelves({
   required List<AppModel> fd,
   bool mergeGames = true,
   int minApps = 4,
-  int maxShelves = 14,
+  int maxShelves = 10,
 }) {
   final groups = <String, _G>{};
   final lists = [ds, orion, fd];
@@ -112,7 +112,7 @@ Future<List<ShelfData>> buildCategoryShelvesAsync({
   required List<AppModel> fd,
   bool mergeGames = true,
   int minApps = 4,
-  int maxShelves = 14,
+  int maxShelves = 10,
 }) async {
   final groups = <String, _G>{};
   final lists = [ds, orion, fd];
@@ -282,7 +282,7 @@ class _CategoryShelfState extends State<CategoryShelf> {
             height: 160,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
-              cacheExtent: 500,
+              cacheExtent: 180,
               addAutomaticKeepAlives: false,
               padding: const EdgeInsets.symmetric(horizontal: 12),
               itemCount: data.preview.length + (more ? 1 : 0),
