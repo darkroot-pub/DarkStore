@@ -121,6 +121,16 @@ final fdroidForceRefreshProvider = StateProvider<bool>((ref) => false);
 final fdroidProgressProvider = StateProvider<FdroidProgress>(
     (ref) => const FdroidProgress(FdroidPhase.idle));
 
+/// Staged start-up: on the very first run (nothing cached) the big F-Droid download
+/// waits until Orion has finished (or failed, or 30 s passed) plus a short idle
+/// moment, so the catalogues never fight each other and the UI for CPU/network.
+final fdroidGateProvider = FutureProvider<void>((ref) async {
+  try {
+    await ref.watch(orionCatalogProvider.future).timeout(const Duration(seconds: 30));
+  } catch (_) {}
+  await Future<void>.delayed(const Duration(milliseconds: 900));
+});
+
 /// Whole F-Droid catalogue, light version (cached on disk for 24 h).
 final fdroidAppsProvider = FutureProvider<List<AppModel>>((ref) async {
   final force = ref.read(fdroidForceRefreshProvider);
@@ -128,8 +138,12 @@ final fdroidAppsProvider = FutureProvider<List<AppModel>>((ref) async {
   // Providers must not change other providers while being built.
   await Future<void>.delayed(Duration.zero);
   try {
-    final apps = await FdroidDatasource()
-        .load(force: force, onProgress: (p) => progress.state = p);
+    final apps = await FdroidDatasource().load(
+      force: force,
+      onProgress: (p) => progress.state = p,
+      // first run only: wait until Orion has finished before the big download
+      beforeFirstDownload: () => ref.read(fdroidGateProvider.future),
+    );
     progress.state = const FdroidProgress(FdroidPhase.ready);
     return apps;
   } catch (_) {
@@ -384,6 +398,12 @@ final orionForceRefreshProvider = StateProvider<bool>((ref) => false);
 
 /// The full Orion catalogue (apps with every release stream attached).
 final orionCatalogProvider = FutureProvider<OrionCatalogData>((ref) async {
+  // a quiet background refresh (after an old copy was shown) reloads this provider
+  void refreshed() => ref.invalidateSelf();
+  OrionCatalog.onRefreshed = refreshed;
+  ref.onDispose(() {
+    if (identical(OrionCatalog.onRefreshed, refreshed)) OrionCatalog.onRefreshed = null;
+  });
   final force = ref.read(orionForceRefreshProvider);
   final d = await OrionCatalog.load(force: force);
   if (force) ref.read(orionForceRefreshProvider.notifier).state = false;

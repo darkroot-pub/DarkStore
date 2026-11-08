@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:shimmer/shimmer.dart';
+import 'skeleton.dart';
 
 import '../core/state/perf_settings.dart';
 import '../core/utils/image_cache.dart';
@@ -153,18 +153,14 @@ class _SmartImageState extends State<SmartImage> {
   }
 
   Widget _skeleton() {
-    final box = Container(
-        width: widget.width, height: widget.height, color: Pal.field);
     final h = widget.height ?? 0;
+    // big pictures (banners, screenshots) get the shared shimmer; small icons a quiet flat block
     if (h >= 100) {
-      return Shimmer.fromColors(
-        baseColor: Pal.field,
-        highlightColor: Pal.soft,
-        child: Container(
-            width: widget.width, height: widget.height, color: Pal.field),
+      return SkeletonScope(
+        child: Skeleton(width: widget.width, height: h, radius: 0),
       );
     }
-    return box;
+    return Container(width: widget.width, height: widget.height, color: Pal.field);
   }
 
   Widget _fallback() {

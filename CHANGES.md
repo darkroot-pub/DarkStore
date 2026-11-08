@@ -118,6 +118,21 @@ Run `flutter analyze && flutter test` first and send me any error text.
 - Profile: hero with gradient banner + avatar ring (turning gold ring for Premium), count-up stats, developer dashboard
   (Live / In review / Needs you), My apps with live security cards, grouped Orion-style action rows, staggered entrance.
 
+## 1j. First-load architecture for Orion + F-Droid, shared shimmer, loading card (v11)
+Why it froze: the heavy parts of both catalogues ran on the UI thread and all started at once.
+- Orion (`data/orion/orion_catalog.dart`): cache read (multi-MB JSON + ~1,200 apps), cache write (jsonEncode), apps.json parse,
+  releases/stars merge and the mirror file read/convert now all run in background isolates. An OLD cache is shown at once and
+  refreshed quietly 6 s later (before, the app waited for the network); `OrionCatalog.onRefreshed` reloads the provider.
+- F-Droid (`data/datasources/fdroid_datasource.dart`): the ~5,800 AppModels are built INSIDE the isolate for both the cached
+  path and a fresh download (before: decoded off-thread but constructed on the UI thread).
+- Staged start (`core/utils/providers.dart`): on the very first run the big F-Droid download waits for Orion to finish
+  (or fail / 30 s) + 0.9 s (`fdroidGateProvider`), so the catalogues never compete with each other or the UI.
+- Loading UI: `widgets/catalog_load_banner.dart` (chips for DarkStore / Orion / F-Droid: queued, downloading N MB, building the
+  list, N apps, with retry on errors; folds away when done; never shown for silent refreshes) and placeholder shelves under
+  the real ones while a source is still loading.
+- Shimmer system (`widgets/skeleton.dart`): ONE shared animation per `SkeletonScope`; every `Skeleton` block just paints from it
+  (no rebuilds). Used by the Home skeleton, shelf placeholders and big image placeholders; still in Lite / no-animations.
+
 ## 2. Image architecture (one pipeline for the whole app)
 - `core/utils/image_cache.dart`: `ImageHub` = memory index -> disk cache (any address) -> network.
   Hedged request: if the first address is slow (3 s) the proxy/mirror starts in parallel, first one wins.
@@ -141,6 +156,7 @@ Run `flutter analyze && flutter test` first and send me any error text.
 New: widgets/smart_image.dart, widgets/category_shelves.dart, widgets/wishlist_button.dart,
      core/state/wishlist_providers.dart, test/catalog_and_image_test.dart
 New (v3/v4): widgets/updates_deck.dart, core/state/updates_providers.dart, widgets/home_banners.dart, widgets/app_bundles.dart
+New (v11): widgets/skeleton.dart, widgets/catalog_load_banner.dart; changed data/orion/orion_catalog.dart, data/datasources/fdroid_datasource.dart, core/utils/providers.dart, widgets/home_skeleton.dart, widgets/smart_image.dart, home_screen.dart
 New (v10): core/services/security_api.dart, core/state/security_providers.dart, widgets/security_status.dart, .github/workflows/build-apk.yml (SECURITY_API); changed submit_app_screen.dart, profile_screen.dart
 New (v8): boot/boot_gate.dart, widgets/home_skeleton.dart, res/drawable*/launch_background.xml; changed main.dart, navigation/app_router.dart
 Changed (v9): core/services/predictive_back_service.dart, data/orion/orion_catalog.dart, android/.../MainActivity.kt

@@ -105,16 +105,20 @@ class FdroidDatasource {
     bool force = false,
     void Function(FdroidProgress)? onProgress,
     void Function()? onRefreshed,
+
+    /// First run only (nothing on disk): awaited before the big download starts,
+    /// so the app can finish its other loading first (see fdroidGateProvider).
+    Future<void> Function()? beforeFirstDownload,
   }) async {
     final dir = await _dir();
     final listFile = File('$dir/fdroid_list.json');
     final detailsFile = File('$dir/fdroid_details.ndjson');
-    final cached = await _readCache(listFile);
+    final cached = await _readCacheModels(listFile);
 
     final fresh = cached != null &&
         DateTime.now().millisecondsSinceEpoch - cached.timestamp <
             cacheMaxAge.inMilliseconds;
-    if (cached != null && fresh && !force) return _slimModels(cached.apps);
+    if (cached != null && fresh && !force) return cached.apps;
 
     // Old cache: show it AT ONCE and refresh quietly in the background a few
     // seconds later (the user never waits for a tens-of-MB download again).
@@ -132,22 +136,25 @@ class FdroidDatasource {
           }
         }));
       }
-      return _slimModels(cached.apps);
+      return cached.apps;
     }
 
     // Very first run (no cache): let Home show the DarkStore apps and settle
     // before the big download starts, so the two never fight for the CPU.
     if (cached == null && !force) {
-      await Future<void>.delayed(const Duration(seconds: 3));
+      if (beforeFirstDownload != null) {
+        await beforeFirstDownload();
+      } else {
+        await Future<void>.delayed(const Duration(seconds: 3));
+      }
     }
 
     try {
-      final rows = await _downloadAndParse(listFile, detailsFile, onProgress);
-      return _slimModels(rows);
+      return await _downloadAndParse(listFile, detailsFile, onProgress);
     } catch (e) {
       // Offline or F-Droid is down: stale data is better than nothing.
       // A forced (manual) refresh reports the failure instead of hiding it.
-      if (cached != null && !force) return _slimModels(cached.apps);
+      if (cached != null && !force) return cached.apps;
       if (e is DataException) rethrow;
       throw DataException('Could not load the F-Droid catalogue', e);
     }
@@ -167,21 +174,18 @@ class FdroidDatasource {
     }
   }
 
-  Future<_Cache?> _readCache(File f) async {
+  /// Reads the list cache AND builds the app models in a background isolate:
+  /// ~5,800 apps are never decoded or constructed on the UI thread.
+  Future<_CacheModels?> _readCacheModels(File f) async {
     try {
       if (!await f.exists()) return null;
-      // Several MB of JSON: decoded in a background isolate, not on the UI thread.
-      final m = await compute(_decodeCacheFile, f.path);
-      if (m == null || m['apps'] is! List || m['v'] != cacheVersion) return null;
-      final apps =
-          (m['apps'] as List).whereType<Map<String, dynamic>>().toList();
-      return _Cache((m['ts'] as num?)?.toInt() ?? 0, apps);
+      return await compute(_decodeCacheModels, f.path);
     } catch (_) {
       return null;
     }
   }
 
-  Future<List<Map<String, dynamic>>> _downloadAndParse(
+  Future<List<AppModel>> _downloadAndParse(
     File listFile,
     File detailsFile,
     void Function(FdroidProgress)? onProgress,
@@ -232,7 +236,8 @@ class FdroidDatasource {
           'src$k': repos[ok[k]].id,
         },
       };
-      final rows = await compute(parseFdroidIndex, args);
+      // parse the index AND build the models in the isolate
+      final rows = await compute(parseFdroidIndexModels, args);
       // Swap in the new details file only after parsing succeeded.
       if (await detailsFile.exists()) await detailsFile.delete();
       await newDetails.rename(detailsFile.path);
@@ -248,7 +253,7 @@ class FdroidDatasource {
   }
 
   /// List-card version of an app (cheap: no long texts).
-  List<AppModel> _slimModels(List<Map<String, dynamic>> rows) {
+  static List<AppModel> slimModels(List<Map<String, dynamic>> rows) {
     final recentCutoff = DateTime.now()
         .subtract(const Duration(days: 30))
         .millisecondsSinceEpoch;
@@ -477,10 +482,10 @@ class FdroidDatasource {
   static int num0Of(Map m, String k) => (m[k] as num?)?.toInt() ?? 0;
 }
 
-class _Cache {
+class _CacheModels {
   final int timestamp;
-  final List<Map<String, dynamic>> apps;
-  const _Cache(this.timestamp, this.apps);
+  final List<AppModel> apps;
+  const _CacheModels(this.timestamp, this.apps);
 }
 
 // ---------------------------------------------------------------------------
@@ -741,6 +746,22 @@ List<Map<String, dynamic>> parseFdroidIndex(Map<String, String> args) {
     );
   }
   return out;
+}
+
+/// Parses the downloaded index and returns ready-made models (isolate).
+List<AppModel> parseFdroidIndexModels(Map<String, String> args) =>
+    FdroidDatasource.slimModels(parseFdroidIndex(args));
+
+/// Reads the list cache and builds the models (isolate). Null when missing,
+/// from an older format, or unreadable.
+_CacheModels? _decodeCacheModels(String path) {
+  final m = _decodeCacheFile(path);
+  if (m == null || m['apps'] is! List || m['v'] != FdroidDatasource.cacheVersion) {
+    return null;
+  }
+  final rows = (m['apps'] as List).whereType<Map<String, dynamic>>().toList();
+  return _CacheModels(
+      (m['ts'] as num?)?.toInt() ?? 0, FdroidDatasource.slimModels(rows));
 }
 
 /// Reads + decodes the list cache (runs in a background isolate).

@@ -23,6 +23,7 @@ import '../../../../widgets/category_shelves.dart';
 import '../../../../widgets/app_bundles.dart';
 import '../../../../widgets/home_banners.dart';
 import '../../../../widgets/home_skeleton.dart';
+import '../../../../widgets/catalog_load_banner.dart';
 import '../../../../widgets/updates_deck.dart';
 import '../../../../core/state/wishlist_providers.dart';
 import '../../../../widgets/wishlist_button.dart';
@@ -113,8 +114,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final appsAsync = ref.watch(appsProvider);
     final bannersAsync = ref.watch(bannersProvider);
     final fdApps = ref.watch(fdroidOtherProvider);
-    final orionAll = ref.watch(orionAppsProvider).valueOrNull ?? const <AppModel>[];
-    final fdLoading = ref.watch(fdroidAppsProvider).isLoading;
+    final orionAsync = ref.watch(orionAppsProvider);
+    final orionAll = orionAsync.valueOrNull ?? const <AppModel>[];
+    final fdAsync = ref.watch(fdroidAppsProvider);
+    // "first load": nothing to show yet (a silent refresh over an old copy is not loading)
+    final fdLoading = fdAsync.isLoading && !fdAsync.hasValue;
+    final sourcesLoading = (orionAsync.isLoading && !orionAsync.hasValue) || fdLoading;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -268,6 +273,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       ],
                     ),
                   ),
+                  const SliverToBoxAdapter(child: CatalogLoadBanner()),
                   // Main banner: same card style as the Orion hero. A banner that
                   // points to an app becomes a featured-app card; picture banners
                   // keep the admin image in the same shape.
@@ -360,9 +366,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         revealId: 'home-shelf-$_catEpoch-${_shelves[i].id}',
                       ),
                     ),
-                  if (_shelves.isEmpty &&
-                      _shelvesBusy &&
-                      (_darkMemo.isNotEmpty || _orionMemo.isNotEmpty || _fdMemo.isNotEmpty))
+                  if (sourcesLoading ||
+                      (_shelves.isEmpty &&
+                          _shelvesBusy &&
+                          (_darkMemo.isNotEmpty || _orionMemo.isNotEmpty || _fdMemo.isNotEmpty)))
                     const SliverToBoxAdapter(child: ShelfSkeleton()),
                   if (_shelves.isEmpty && !_shelvesBusy && _darkMemo.isEmpty && _orionMemo.isEmpty && _fdMemo.isEmpty)
                     const SliverToBoxAdapter(

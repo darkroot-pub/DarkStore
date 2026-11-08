@@ -92,6 +92,13 @@ class OrionCatalog {
       _publish(cached);
       return cached;
     }
+    // Old copy on disk: show it AT ONCE and refresh quietly a few seconds later
+    // (the user never waits for the network when something is already there).
+    if (!force && cached != null) {
+      _publish(cached);
+      _backgroundRefresh(cached);
+      return cached;
+    }
     try {
       final fresh = await _fetch(cached?.apps ?? const []);
       _publish(fresh);
@@ -108,6 +115,27 @@ class OrionCatalog {
       _publish(d);
       return d;
     }
+  }
+
+  /// Set by the provider: called when a quiet background refresh brought new data.
+  static void Function()? onRefreshed;
+  static bool _refreshing = false;
+
+  static void _backgroundRefresh(OrionCatalogData cached) {
+    if (_refreshing) return;
+    _refreshing = true;
+    unawaited(Future<void>.delayed(const Duration(seconds: 6), () async {
+      try {
+        final fresh = await _fetch(cached.apps);
+        _publish(fresh);
+        unawaited(_writeCache(fresh));
+        onRefreshed?.call();
+      } catch (e) {
+        debugPrint('Orion background refresh failed: $e'); // keep the old copy
+      } finally {
+        _refreshing = false;
+      }
+    }));
   }
 
   // ───────────────────────── network ─────────────────────────
@@ -175,18 +203,13 @@ class OrionCatalog {
             dead,
             const Duration(seconds: 40));
         final starsFuture = _stars(dead);
-        final rawApps = await compute(_decodeJson, await appsFuture);
-        if (rawApps is! List) throw const FormatException('apps.json is not a list');
-
-        var apps = _parseApps(rawApps);
-
-        final mirror = await _mirror(rawMirrors(mUrl), wantedMirrorKeys(apps));
-        if (mirror != null) {
-          apps = [for (final a in apps) processItem(a, mirror)];
-        } else {
-          apps = carryVersions(apps, old); // keep last known releases
-        }
-        apps = withStars(apps, await starsFuture, old);
+        final text = await appsFuture;
+        // parse + sanitise every app OFF the UI thread
+        var apps = await compute(_parseAppsText, text);
+        final mirrorRaw = await _mirror(rawMirrors(mUrl), wantedMirrorKeys(apps));
+        final stars = await starsFuture;
+        // attach releases + stars OFF the UI thread as well
+        apps = await compute(_finishApps, _FinishArgs(apps, mirrorRaw, stars, old));
         return OrionCatalogData(
             apps, cfg, _mirrorLabels[i], DateTime.now().millisecondsSinceEpoch);
       } catch (e) {
@@ -217,21 +240,24 @@ class OrionCatalog {
     }
   }
 
-  /// Mirror: revalidated by ETag (a 304 reuses the slim copy on disk), parsed
-  /// in an isolate, and falling back to the last good copy when no host answers.
-  static Future<Map<String, List<OrionMirrorRelease>>?> _mirror(
-      List<String> urls, Set<String> wanted) async {
+  /// Mirror: revalidated by ETag (a 304 reuses the slim copy on disk), fetched
+  /// and parsed in an isolate, falling back to the last good copy when no host
+  /// answers. Returns the RAW maps; turning them into releases happens in an
+  /// isolate too (see [_finishApps]).
+  static Future<Map?> _mirror(List<String> urls, Set<String> wanted) async {
     String etag = '';
     Map? saved;
     try {
       final f = await _file(_mirrorFile);
       if (await f.exists()) {
-        final j = jsonDecode(await f.readAsString()) as Map;
-        saved = j['data'] as Map?;
-        etag = '${j['etag'] ?? ''}';
-        // a 304 is only valid while we still ask for the same repos
-        final had = ((j['wanted'] as List?) ?? const []).map((e) => '$e').toSet();
-        if (had.length != wanted.length || !wanted.every(had.contains)) etag = '';
+        final j = await compute(_readJsonMap, f.path);
+        if (j != null) {
+          saved = j['data'] as Map?;
+          etag = '${j['etag'] ?? ''}';
+          // a 304 is only valid while we still ask for the same repos
+          final had = ((j['wanted'] as List?) ?? const []).map((e) => '$e').toSet();
+          if (had.length != wanted.length || !wanted.every(had.contains)) etag = '';
+        }
       }
     } catch (_) {}
 
@@ -245,18 +271,21 @@ class OrionCatalog {
     if (out.status == 'ok' && out.data != null) {
       unawaited(() async {
         try {
-          await (await _file(_mirrorFile)).writeAsString(jsonEncode({
-            'etag': out.etag,
-            'at': DateTime.now().millisecondsSinceEpoch,
-            'wanted': wanted.toList(),
-            'data': out.data,
-          }));
+          final path = (await _file(_mirrorFile)).path;
+          await compute(_writeJson, (
+            path,
+            <String, Object?>{
+              'etag': out.etag,
+              'at': DateTime.now().millisecondsSinceEpoch,
+              'wanted': wanted.toList(),
+              'data': out.data,
+            }
+          ));
         } catch (_) {}
       }());
-      return mirrorFromMaps(out.data!);
+      return out.data!;
     }
-    if (saved != null) return mirrorFromMaps(saved); // 304 or offline
-    return null;
+    return saved; // 304 or offline
   }
 
   // ───────────────────────── disk + embedded ─────────────────────────
@@ -265,18 +294,8 @@ class OrionCatalog {
     try {
       final f = await _file(_catalogFile);
       if (!await f.exists()) return null;
-      final j = jsonDecode(await f.readAsString()) as Map;
-      final apps = [
-        for (final e in (j['apps'] as List? ?? const []))
-          if (e is Map) OrionApp.fromMap(e)
-      ];
-      if (apps.isEmpty) return null;
-      return OrionCatalogData(
-        apps,
-        j['config'] is Map ? OrionConfig.fromJson(j['config'] as Map) : null,
-        '${j['source'] ?? 'Cache'}',
-        (j['at'] as num?)?.toInt() ?? 0,
-      );
+      // several MB of JSON + ~1,200 apps: decoded and built off the UI thread
+      return await compute(_readCacheIsolate, f.path);
     } catch (e) {
       debugPrint('Orion cache read: $e');
       return null;
@@ -285,12 +304,8 @@ class OrionCatalog {
 
   static Future<void> _writeCache(OrionCatalogData d) async {
     try {
-      await (await _file(_catalogFile)).writeAsString(jsonEncode({
-        'at': d.at,
-        'source': d.source,
-        'config': d.config?.toJson(),
-        'apps': d.apps.map((a) => a.toMap()).toList(),
-      }));
+      final path = (await _file(_catalogFile)).path;
+      await compute(_writeCacheIsolate, (path, d)); // encode + write off the UI thread
     } catch (e) {
       debugPrint('Orion cache write: $e');
     }
@@ -302,4 +317,75 @@ class OrionCatalog {
     final apps = _parseApps(raw as List);
     return OrionCatalogData(apps, null, 'Embedded', 0);
   }
+}
+
+
+// ───────────────────────── isolate entry points ─────────────────────────
+// Everything below runs in a background isolate: none of it may touch the UI.
+
+List<OrionApp> _parseAppsText(String text) {
+  final raw = jsonDecode(text);
+  if (raw is! List) throw const FormatException('apps.json is not a list');
+  return OrionCatalog._parseApps(raw);
+}
+
+class _FinishArgs {
+  final List<OrionApp> apps;
+  final Map? mirrorRaw;
+  final Map<String, int>? stars;
+  final List<OrionApp> old;
+  const _FinishArgs(this.apps, this.mirrorRaw, this.stars, this.old);
+}
+
+List<OrionApp> _finishApps(_FinishArgs a) {
+  var apps = a.apps;
+  final mirror = a.mirrorRaw == null ? null : mirrorFromMaps(a.mirrorRaw!);
+  if (mirror != null) {
+    apps = [for (final x in apps) processItem(x, mirror)];
+  } else {
+    apps = carryVersions(apps, a.old); // keep last known releases
+  }
+  return withStars(apps, a.stars, a.old);
+}
+
+Map? _readJsonMap(String path) {
+  try {
+    final j = jsonDecode(File(path).readAsStringSync());
+    return j is Map ? j : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+void _writeJson((String, Object?) a) {
+  File(a.$1).writeAsStringSync(jsonEncode(a.$2));
+}
+
+OrionCatalogData? _readCacheIsolate(String path) {
+  try {
+    final j = jsonDecode(File(path).readAsStringSync()) as Map;
+    final apps = [
+      for (final e in (j['apps'] as List? ?? const []))
+        if (e is Map) OrionApp.fromMap(e)
+    ];
+    if (apps.isEmpty) return null;
+    return OrionCatalogData(
+      apps,
+      j['config'] is Map ? OrionConfig.fromJson(j['config'] as Map) : null,
+      '${j['source'] ?? 'Cache'}',
+      (j['at'] as num?)?.toInt() ?? 0,
+    );
+  } catch (_) {
+    return null;
+  }
+}
+
+void _writeCacheIsolate((String, OrionCatalogData) a) {
+  final d = a.$2;
+  File(a.$1).writeAsStringSync(jsonEncode({
+    'at': d.at,
+    'source': d.source,
+    'config': d.config?.toJson(),
+    'apps': d.apps.map((x) => x.toMap()).toList(),
+  }));
 }
