@@ -1,0 +1,36 @@
+bool _b(Object? v, bool d) => v is bool ? v : (v is num ? v != 0 : (v is String ? v.toLowerCase() == 'true' : d));
+
+/// appAds/{appId} — controlled from the admin app, no APK release needed.
+class AppAdsConfig {
+  final bool adsEnabled;
+  final bool availableForInstall;
+  final bool unlockableByRewardedAd;
+  final int appsPerReward;
+  const AppAdsConfig({
+    this.adsEnabled = false,
+    this.availableForInstall = true,
+    this.unlockableByRewardedAd = true,
+    this.appsPerReward = 3,
+  });
+  factory AppAdsConfig.fromMap(Map<dynamic, dynamic> m) => AppAdsConfig(
+        adsEnabled: _b(m['adsEnabled'], false),
+        availableForInstall: _b(m['availableForInstall'], true),
+        unlockableByRewardedAd: _b(m['unlockableByRewardedAd'], true),
+        appsPerReward: (m['appsPerReward'] is num ? (m['appsPerReward'] as num).toInt() : 3).clamp(1, 10),
+      );
+}
+
+/// adsConfig — placement ids etc. (public ids only; secrets live on the server).
+class AdsGlobalConfig {
+  final bool enabled;
+  final String gameId;
+  final String placementId;
+  final bool testMode;
+  const AdsGlobalConfig({this.enabled = true, this.gameId = '', this.placementId = 'BP_Rewarded_Android', this.testMode = true});
+  factory AdsGlobalConfig.fromMap(Map<dynamic, dynamic> m) => AdsGlobalConfig(
+        enabled: _b(m['enabled'], true),
+        gameId: (m['unityGameId'] ?? '800408578').toString(),
+        placementId: (m['rewardedPlacementId'] ?? 'BP_Rewarded_Android').toString(),
+        testMode: _b(m['testMode'], true),
+      );
+}

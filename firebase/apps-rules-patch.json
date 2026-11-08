@@ -1,0 +1,42 @@
+{
+  "_comment": "Replace ONLY the \"apps\" node inside \"rules\" in your Realtime Database rules with this object.",
+  "apps": {
+    ".read": true,
+    "$appId": {
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true) || (!data.exists() && newData.child('submittedBy').val() === auth.token.email && newData.child('isApproved').val() === false) || (data.exists() && data.child('submittedBy').val() === auth.token.email && newData.child('isApproved').val() === data.child('isApproved').val()))",
+      "isSuspended": {
+        ".validate": "newData.isBoolean() && (newData.val() === data.val() || (!data.exists() && newData.val() === false) || (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true)))"
+      },
+      "suspensionReason": {
+        ".validate": "newData.isString() && (newData.val() === data.val() || (!data.exists() && newData.val() === '') || (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true)))"
+      },
+      "isFeatured": {
+        ".validate": "newData.isBoolean() && (newData.val() === data.val() || (!data.exists() && newData.val() === false) || (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true)))"
+      },
+      "isPopular": {
+        ".validate": "newData.isBoolean() && (newData.val() === data.val() || (!data.exists() && newData.val() === false) || (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true)))"
+      },
+      "isRecent": {
+        ".validate": "newData.isBoolean() && (newData.val() === data.val() || (!data.exists() && newData.val() === false) || (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true)))"
+      },
+      "isPremium": {
+        ".validate": "newData.isBoolean() && (newData.val() === data.val() || (!data.exists() && newData.val() === false) || (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true)))"
+      },
+      "isOnHold": {
+        ".validate": "newData.isBoolean()"
+      },
+      "holdReason": {
+        ".validate": "newData.isString() && newData.val().length <= 300"
+      },
+      "holdAt": {
+        ".validate": "newData.isNumber()"
+      },
+      "isUpcoming": {
+        ".validate": "newData.isBoolean()"
+      },
+      "expectedRelease": {
+        ".validate": "newData.isString() && newData.val().length <= 60"
+      }
+    }
+  }
+}

@@ -1,0 +1,127 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../../../core/services/auth_service.dart';
+import '../../../../core/services/device_guard_service.dart';
+
+/// The one place a suspended person sees what happened: why, which account is suspended and,
+/// when the phone has another (first) account, which one they can keep using.
+class SuspensionScreen extends StatefulWidget {
+  const SuspensionScreen({super.key});
+  @override
+  State<SuspensionScreen> createState() => _SuspensionScreenState();
+}
+
+class _SuspensionScreenState extends State<SuspensionScreen> {
+  Map<String, dynamic>? _info;
+  String _savedReason = '';
+  bool _loading = true, _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
+    try {
+      final p = await SharedPreferences.getInstance();
+      _savedReason = p.getString('suspension_reason') ?? '';
+      final res = await DeviceGuardService.instance.suspensionInfo();
+      _info = res['ok'] == true ? res : null;
+      _failed = _info == null;
+    } catch (_) {
+      _failed = true;
+    }
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _signOut() async {
+    await AuthService().signOut();
+    if (mounted) context.go('/login');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reason = (_info?['reason'] ?? '').toString().trim().isNotEmpty
+        ? _info!['reason'].toString()
+        : (_savedReason.isNotEmpty ? _savedReason : 'Your account was suspended. Please contact the DarkStore admin.');
+    final mine = (_info?['yourMasked'] ?? FirebaseAuth.instance.currentUser?.email ?? '').toString();
+    final first = (_info?['primaryMasked'] ?? '').toString();
+    final canContinue = _info?['canContinue'] == true && first.isNotEmpty;
+
+    Widget account(String label, String who, String tag, Color c, IconData icon) => Container(
+          margin: const EdgeInsets.only(top: 10),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: c.withOpacity(.12), borderRadius: BorderRadius.circular(16), border: Border.all(color: c.withOpacity(.45))),
+          child: Row(children: [
+            Icon(icon, color: c),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(label, style: const TextStyle(color: Colors.white60, fontSize: 12)),
+                Text(who, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15)),
+              ]),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+              decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(99)),
+              child: Text(tag, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+            ),
+          ]),
+        );
+
+    return PopScope(
+      canPop: false, // no way back into the app
+      child: Scaffold(
+        backgroundColor: const Color(0xFF0B1020),
+        body: SafeArea(
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : ListView(padding: const EdgeInsets.all(24), children: [
+                  const SizedBox(height: 16),
+                  const Icon(Icons.gpp_bad_rounded, color: Colors.redAccent, size: 60),
+                  const SizedBox(height: 14),
+                  const Text('Account suspended', style: TextStyle(color: Colors.white, fontSize: 27, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 10),
+                  Text(reason, style: TextStyle(color: Colors.white.withOpacity(.78), height: 1.45, fontSize: 15)),
+                  if (mine.isNotEmpty) account('This account', mine, 'SUSPENDED', Colors.redAccent, Icons.person_off_rounded),
+                  if (canContinue) ...[
+                    account('First account on this phone', first, 'ACTIVE', const Color(0xFF2EC4B6), Icons.verified_user_rounded),
+                    const SizedBox(height: 14),
+                    Text(
+                      'For security, only one account can be used on each phone. You can still keep using your first account ($first). Sign out here and sign in with it.',
+                      style: const TextStyle(color: Color(0xFF7FE3D8), height: 1.45, fontSize: 14),
+                    ),
+                  ],
+                  if (_failed)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 14),
+                      child: Row(children: [
+                        const Expanded(child: Text("Couldn't load more details.", style: TextStyle(color: Colors.white54, fontSize: 13))),
+                        TextButton(onPressed: _load, child: const Text('Retry')),
+                      ]),
+                    ),
+                  const SizedBox(height: 26),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: _signOut,
+                      icon: const Icon(Icons.logout_rounded),
+                      label: Text(canContinue ? 'Sign out and use my first account' : 'Sign out'),
+                      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text('If this is a mistake, contact the DarkStore admin.', style: TextStyle(color: Colors.white54, fontSize: 13)),
+                ]),
+        ),
+      ),
+    );
+  }
+}

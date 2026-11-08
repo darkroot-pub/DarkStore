@@ -1,0 +1,420 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'dart:async';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:go_router/go_router.dart';
+import '../core/l10n/l10n.dart';
+import '../core/session/session_store.dart';
+import '../core/services/suspension_gate.dart';
+import '../core/ui/chrome_controller.dart';
+import '../core/utils/providers.dart';
+import '../features/home/presentation/screens/home_screen.dart';
+import '../features/orion/presentation/screens/orion_store_screen.dart';
+import '../features/explore/presentation/screens/explore_screen.dart';
+import '../features/search/presentation/screens/search_screen.dart';
+import '../features/app_details/presentation/screens/app_details_screen.dart';
+import '../features/library/presentation/screens/library_screen.dart';
+import '../features/chat/presentation/screens/chat_screen.dart';
+import '../features/chat/presentation/screens/conversation_screen.dart';
+import '../features/profile/presentation/screens/profile_screen.dart';
+import '../features/settings/presentation/screens/settings_screen.dart';
+import '../features/notifications/presentation/screens/notifications_screen.dart';
+import '../features/splash/splash_screen.dart';
+import '../features/referral/presentation/screens/referral_screen.dart';
+import '../features/developer/presentation/screens/developer_profile_screen.dart';
+import '../features/submit/presentation/screens/submit_app_screen.dart';
+import '../features/collections/presentation/screens/collection_screen.dart';
+import '../features/auth/presentation/screens/auth_screen.dart';
+import '../features/auth/presentation/screens/email_verification_screen.dart';
+import '../features/auth/presentation/screens/suspension_screen.dart';
+import '../theme/palette.dart';
+
+
+final rootNavigatorKey = GlobalKey<NavigatorState>();
+
+/// Re-runs the router redirect whenever the sign-in state changes.
+class _AuthRefresh extends ChangeNotifier {
+  _AuthRefresh() {
+    _sub = FirebaseAuth.instance.authStateChanges().listen((_) => notifyListeners());
+    SessionStore.changed.addListener(notifyListeners);
+    SuspensionGate.suspended.addListener(notifyListeners);
+  }
+  late final StreamSubscription<User?> _sub;
+  @override
+  void dispose() {
+    SessionStore.changed.removeListener(notifyListeners);
+    SuspensionGate.suspended.removeListener(notifyListeners);
+    _sub.cancel();
+    super.dispose();
+  }
+}
+
+final appRouter = GoRouter(
+  navigatorKey: rootNavigatorKey,
+  initialLocation: '/splash',
+  refreshListenable: _AuthRefresh(),
+  // Same rule as the old Kotlin app: no real account -> login page first.
+  // (Anonymous Firebase users only exist so public data can be read.)
+  redirect: (context, state) {
+    final loc = state.matchedLocation;
+    if (loc == '/splash') return null; // splash decides how to open
+    // Before Firebase has answered, the saved snapshot of the last signed-in user
+    // decides (optimistic: open Home at once). Firebase then confirms or corrects it.
+    final loggedIn = SessionStore.isLoggedIn;
+    if (!loggedIn) return loc == '/login' ? null : '/login';
+    // Suspended account: nothing but the dedicated page. Lifted -> back to the app.
+    final sus = SuspensionGate.suspended.value;
+    if (sus && loc != '/suspended') return '/suspended';
+    if (!sus && loc == '/suspended') return '/apps';
+    if (loc == '/login') return '/apps';
+    return null;
+  },
+  routes: [
+    GoRoute(
+      path: '/splash',
+      builder: (_, __) => const SplashScreen(),
+    ),
+    GoRoute(
+      path: '/login',
+      builder: (_, __) => const AuthScreen(),
+    ),
+    StatefulShellRoute.indexedStack(
+      builder: (context, state, navigationShell) {
+        return _ScaffoldWithNav(navigationShell: navigationShell);
+      },
+      branches: [
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/games',
+              builder: (_, __) => const ExploreScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/apps',
+              builder: (_, __) => const HomeScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/library',
+              builder: (_, __) => const LibraryScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/chat',
+              builder: (_, __) => const ChatScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/profile',
+              builder: (_, __) => const ProfileScreen(),
+            ),
+          ],
+        ),
+      ],
+    ),
+    GoRoute(
+      path: '/search',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (c, s) => _BackSafe(
+          child: SearchScreen(initialQuery: s.uri.queryParameters['q'])),
+    ),
+    GoRoute(
+      path: '/app/:id',
+      parentNavigatorKey: rootNavigatorKey,
+      pageBuilder: (context, state) => CustomTransitionPage<void>(
+        key: state.pageKey,
+        child: _BackSafe(
+          child: AppDetailsScreen(
+            appId: state.pathParameters['id']!,
+            // Shared icon hand-off from storefront cards.
+            heroTag: state.extra is String ? state.extra as String : null,
+          ),
+        ),
+        transitionDuration: const Duration(milliseconds: 420),
+        reverseTransitionDuration: const Duration(milliseconds: 340),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInCubic,
+          );
+          return FadeTransition(
+            opacity: curved,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, .055),
+                end: Offset.zero,
+              ).animate(curved),
+              child: child,
+            ),
+          );
+        },
+      ),
+    ),
+    GoRoute(
+      path: '/orion',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (_, state) => _BackSafe(
+        child: OrionStoreScreen(
+          initialCategory: state.uri.queryParameters['category'],
+          initialUpdates: state.uri.queryParameters['updates'] == '1',
+        ),
+      ),
+    ),
+    GoRoute(
+      path: '/settings',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (_, __) => const _BackSafe(child: SettingsScreen()),
+    ),
+    GoRoute(
+      path: '/notifications',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (_, __) => const _BackSafe(child: NotificationsScreen()),
+    ),
+    GoRoute(
+      path: '/developer/:uid',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (c, s) =>
+          _BackSafe(child: DeveloperProfileScreen(uid: s.pathParameters['uid']!)),
+    ),
+    GoRoute(
+      path: '/collection/:id',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (_, s) => _BackSafe(
+          child: CollectionScreen(collectionId: s.pathParameters['id']!)),
+    ),
+    GoRoute(
+      path: '/submit',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (_, s) =>
+          SubmitAppScreen(updateAppId: s.uri.queryParameters['update']),
+    ),
+    GoRoute(
+      path: '/verify-email',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (_, __) => const EmailVerificationScreen(),
+    ),
+    GoRoute(
+      path: '/suspended',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (_, __) => const SuspensionScreen(),
+    ),
+
+    GoRoute(
+      path: '/referral',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (_, __) => const _BackSafe(child: ReferralScreen()),
+    ),
+    GoRoute(
+      path: '/conversation/:chatId',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) {
+        final chatId = state.pathParameters['chatId']!;
+        final q = state.uri.queryParameters;
+        return ConversationScreen(
+          chatId: chatId,
+          otherUid: q['uid'] ?? '',
+          otherName: q['name'] ?? 'User',
+          otherPhoto: q['photo'] ?? '',
+        );
+      },
+    ),
+  ],
+);
+
+/// Full-screen pages: when there is nothing to go back to (opened from a
+/// shared link) the system back button lands on the Apps home, not outside the app.
+class _BackSafe extends StatelessWidget {
+  final Widget child;
+  const _BackSafe({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: context.canPop(),
+      onPopInvokedWithResult: (didPop, _) {
+        // Only when THIS wrapper blocked the pop (nothing to go back to). A page
+        // with its own back handling (Settings: category -> hub) also makes
+        // didPop false; before, that sent the user all the way out.
+        if (!didPop && !context.canPop()) context.go('/apps');
+      },
+      child: child,
+    );
+  }
+}
+
+class _ScaffoldWithNav extends ConsumerWidget {
+  final StatefulNavigationShell navigationShell;
+  const _ScaffoldWithNav({required this.navigationShell});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final idx = navigationShell.currentIndex;
+    final unread = ref.watch(unreadChatCountProvider);
+
+    // ONE back policy for the whole tab shell (pages pushed on top of it,
+    // dialogs and sheets are separate routes and pop first, as usual):
+    //   other tab  -> Home
+    //   Home       -> "press back again to exit" (2 s), then close the app
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (idx != _kHomeTab) {
+          Chrome.showNav();
+          navigationShell.goBranch(_kHomeTab);
+          return;
+        }
+        final now = DateTime.now();
+        if (_lastBack != null &&
+            now.difference(_lastBack!) < const Duration(seconds: 2)) {
+          SystemNavigator.pop();
+          return;
+        }
+        _lastBack = now;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(
+            content: Text(tr('back_again')),
+            duration: const Duration(seconds: 2),
+          ));
+      },
+      child: Scaffold(
+      extendBody: true,
+      body: NotificationListener<ScrollNotification>(
+        // Chat keeps its bar (typing area); every other tab hides it on scroll.
+        onNotification: (n) => idx == 3 ? false : Chrome.onScroll(n),
+        child: navigationShell,
+      ),
+      bottomNavigationBar: ValueListenableBuilder<bool>(
+        valueListenable: Chrome.navVisible,
+        builder: (_, visible, child) => IgnorePointer(
+          ignoring: !visible,
+          child: AnimatedSlide(
+            offset: visible ? Offset.zero : const Offset(0, 1.5),
+            duration: const Duration(milliseconds: 260),
+            curve: visible ? Curves.easeOutCubic : Curves.easeInCubic,
+            child: AnimatedOpacity(
+              opacity: visible ? 1 : 0,
+              duration: const Duration(milliseconds: 200),
+              child: child,
+            ),
+          ),
+        ),
+        child: SafeArea(
+        minimum: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+        child: Container(
+          height: 64,
+          decoration: BoxDecoration(
+            color: Pal.surface,
+            borderRadius: BorderRadius.circular(32),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.10),
+                blurRadius: 20,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              _navItem(0, idx, Icons.sports_esports_outlined,
+                  Icons.sports_esports, ref.tr('nav_Games')),
+              _navItem(
+                  1, idx, Icons.home_outlined, Icons.home_rounded, ref.tr('nav_Apps')),
+              _navItem(2, idx, Icons.library_books_outlined,
+                  Icons.library_books, ref.tr('nav_Library')),
+              _navItem(3, idx, Icons.chat_bubble_outline, Icons.chat_bubble,
+                  ref.tr('nav_Chat'),
+                  badge: unread),
+              _navItem(
+                  4, idx, Icons.person_outline, Icons.person, ref.tr('nav_Profile')),
+            ],
+          ),
+        ),
+        ),
+      ),
+      ),
+    );
+  }
+
+  Widget _navItem(
+    int index,
+    int selected,
+    IconData icon,
+    IconData activeIcon,
+    String label, {
+    int badge = 0,
+  }) {
+    final sel = index == selected;
+    return Expanded(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          Chrome.showNav();
+          // Re-tapping the current tab scrolls it back to the top.
+          if (index == selected) Chrome.scrollTop(index);
+          navigationShell.goBranch(
+            index,
+            initialLocation: index == selected,
+          );
+        },
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              decoration: BoxDecoration(
+                color: sel ? Pal.accent : Colors.transparent,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Badge(
+                isLabelVisible: badge > 0,
+                label: Text(badge > 99 ? '99+' : '$badge'),
+                child: Icon(
+                  sel ? activeIcon : icon,
+                  size: 22,
+                  color: sel ? Colors.white : Pal.mute,
+                ),
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
+                color:
+                    sel ? Pal.accent : Pal.mute,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+
+/// Index of the Home tab in the bottom bar (Games, Apps, Library, Chat, Profile).
+const int _kHomeTab = 1;
+DateTime? _lastBack;

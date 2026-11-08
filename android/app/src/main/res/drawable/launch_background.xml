@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Same deep blue as the opening animation: no white/black flash while the app starts -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@android:color/transparent">
+        <shape android:shape="rectangle">
+            <solid android:color="#FF070B18" />
+        </shape>
+    </item>
+</layer-list>

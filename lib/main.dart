@@ -1,0 +1,390 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_database/firebase_database.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'theme/app_theme.dart';
+import 'navigation/app_router.dart';
+import 'core/services/update_service.dart';
+import 'core/services/push_service.dart';
+import 'core/services/chat_push_state.dart';
+import 'core/services/terms_service.dart';
+import 'core/services/auth_service.dart';
+import 'core/services/predictive_back_service.dart';
+import 'core/session/session_store.dart';
+import 'core/cache/cache_store.dart';
+import 'core/services/device_guard_service.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'core/l10n/l10n.dart';
+import 'core/services/user_service.dart';
+import 'data/supabase/sb.dart';
+import 'core/state/settings_providers.dart';
+import 'core/state/premium_providers.dart';
+import 'core/utils/providers.dart';
+import 'core/services/app_prefs.dart';
+import 'core/services/notifier_api.dart';
+import 'core/services/deep_link_service.dart';
+import 'core/services/notification_router.dart';
+import 'core/services/suspension_gate.dart';
+import 'core/services/ads_service.dart';
+import 'data/models/app_ads_config.dart';
+import 'core/services/event_service.dart';
+import 'widgets/event_popup.dart';
+import 'widgets/agreement_screen.dart';
+import 'widgets/app_dialog.dart';
+import 'widgets/update_dialog.dart';
+import 'theme/palette.dart';
+import 'boot/boot_gate.dart';
+
+/// Standard smooth page transitions (the system predictive-back animation is
+/// switched off in AndroidManifest; back is handled by the app itself).
+const PageTransitionsTheme _pageTransitions = PageTransitionsTheme(
+  builders: {
+    TargetPlatform.android: ZoomPageTransitionsBuilder(),
+    TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+  },
+);
+
+@pragma('vm:entry-point')
+Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  await Firebase.initializeApp();
+  await PushService.handleBackground(message);
+}
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.dark,
+    systemNavigationBarColor: Colors.white,
+    systemNavigationBarIconBrightness: Brightness.dark,
+  ));
+
+  // The opening animation is on screen at once; everything heavy happens in
+  // _boot() behind it (see BootGate).
+  runApp(BootGate(
+    boot: _boot,
+    builder: _buildApp,
+    onShown: () => unawaited(_backgroundInit()),
+  ));
+}
+
+/// Everything that used to run before the first frame.
+Future<List<String>> _boot() async {
+  await Firebase.initializeApp();
+  FirebaseDatabase.instance.databaseURL =
+      'https://dark-store-6836d-default-rtdb.asia-southeast1.firebasedatabase.app';
+
+  // Initialize predictive back gesture service
+  unawaited(PredictiveBackService.init());
+  // Firebase Realtime Database is only used for the store's own update check
+  // (DarkStoreUpdate) and the notifier URL; everything else is in Supabase.
+  try {
+    FirebaseDatabase.instance.setPersistenceEnabled(true);
+  } catch (_) {}
+  // Data layer (login stays on Firebase; its ID token is sent to Supabase).
+  try {
+    await Sb.init();
+  } catch (e) {
+    debugPrint('Supabase init failed: $e');
+  }
+
+  // Decoded images stay in memory longer: scrolling back / reopening a page
+  // shows them with no flash (default 100 MB / 1000 images is small for icons + screenshots).
+  PaintingBinding.instance.imageCache
+    ..maximumSizeBytes = 220 * 1024 * 1024
+    ..maximumSize = 1500;
+
+  await SessionStore.init(); // saved snapshot first, so Firebase's answer can be compared with it
+  SessionStore.startConfirming(); // Firebase confirms the saved login in the background
+  AuthService.trackSession();
+  FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+  PushService.onOpen = NotificationRouter.handle;
+  NotificationRouter.init();
+
+  // Only local work is awaited before the first frame (runs in parallel).
+  final boot = await Future.wait<String>([
+    L10n.loadSavedLanguage(),
+    AppPrefs.instance.themeMode(),
+    PremiumThemeNotifier.load(),
+    // local disk only: the saved login snapshot and the last app list / banners
+    // are ready before the first frame
+    CacheStore.init()
+        .then((_) => CacheStore.warm(['live_apps', 'live_banners', 'live_collections']))
+        .then((_) => ''),
+  ]);
+
+  return boot;
+}
+
+Widget _buildApp(List<String> boot) {
+  return ProviderScope(
+    overrides: [
+      initialLanguageProvider.overrideWithValue(boot[0]),
+      initialThemeKeyProvider.overrideWithValue(boot[1]),
+      initialPremiumThemeProvider.overrideWithValue(boot[2]),
+    ],
+    child: const DarkStoreApp(),
+  );
+}
+
+Future<void> _backgroundInit() async {
+  // Firebase's own answer about the saved login (usually a few ms). Nothing
+  // else is converted or restored any more: the old Kotlin session is gone.
+  try {
+    await SessionStore.ready.timeout(const Duration(seconds: 4));
+  } catch (_) {}
+  // Runs in parallel with Home; the router reacts when the answer arrives.
+  unawaited(SuspensionGate.check());
+  try {
+    // Providers that need auth wait for it themselves; on a normal launch the
+    // saved user is already there and this returns immediately.
+    await AuthService().ensureSignedIn();
+  } catch (_) {}
+  try {
+    final user = AuthService().currentUser;
+    if (user != null && !user.isAnonymous) {
+      // May hit a cold backend – must never block the UI.
+      unawaited(DeviceGuardService.instance.register().then((res) {
+        if (res['suspended'] == true) SuspensionGate.set(true);
+      }));
+    }
+  } catch (_) {}
+  try {
+    final u = AuthService().currentUser;
+    if (u != null && !u.isAnonymous) {
+      final cr = Sb.rows(await Sb.c
+          .from('app_config')
+          .select('value')
+          .eq('key', 'adsConfig')
+          .limit(1));
+      final v = cr.isEmpty ? null : cr.first['value'];
+      final c = AdsGlobalConfig.fromMap(v is Map ? v : const {});
+      if (c.enabled) {
+        unawaited(AdsService.instance.ensureInit(gameId: c.gameId, placementId: c.placementId, testMode: c.testMode));
+      }
+    }
+  } catch (_) {}
+  try {
+    await PushService.init();
+  } catch (e) {
+    debugPrint('PushService.init: $e');
+  }
+}
+
+class DarkStoreApp extends ConsumerStatefulWidget {
+  const DarkStoreApp({super.key});
+  @override
+  ConsumerState<DarkStoreApp> createState() => _DarkStoreAppState();
+}
+
+class _DarkStoreAppState extends ConsumerState<DarkStoreApp>
+    with WidgetsBindingObserver {
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Chat pushes are only hidden while the app is really on screen.
+    ChatPushState.appInForeground = state == AppLifecycleState.resumed;
+    // Coming back to the app: keep the saved FCM token fresh.
+    if (state == AppLifecycleState.resumed) {
+      // back from the Android installer: files are "ready" again (installed state comes from Android)
+      ref.read(downloadRepositoryProvider).settleAllInstalls();
+      // A chat that is open already shows its messages: clear its notification.
+      unawaited(PushService.cancelChat(ChatPushState.activeChatId));
+      unawaited(PushService.syncToken());
+      // Admin pushed a new version while the app was in the background: ask again (max every 5 min).
+      final ctx = rootNavigatorKey.currentContext;
+      if (ctx != null && DateTime.now().difference(_lastUpdateCheck) > const Duration(minutes: 5)) {
+        _lastUpdateCheck = DateTime.now();
+        unawaited(_maybeShowUpdate(ctx));
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      DeepLinkService.instance.attach(appRouter);
+      _bootstrapDialogs();
+    });
+  }
+
+  Future<void> _bootstrapDialogs() async {
+    // Start the event lookup right away; it never delays the app.
+    final eventFuture = EventService.instance.fetchOpenEvent();
+    // Wait until the splash has handed over to the home screen.
+    for (var i = 0; i < 50; i++) {
+      final loc = appRouter.routeInformationProvider.value.uri.path;
+      if (loc != '/splash' && loc != '/') break;
+      await Future.delayed(const Duration(milliseconds: 100));
+    }
+    await Future.delayed(const Duration(milliseconds: 250));
+    final ctx = rootNavigatorKey.currentContext;
+    if (ctx == null || !ctx.mounted) return;
+
+    final terms = TermsService();
+    final policy = await terms.fetchPolicy();
+    // The login page asks for the agreement itself, right before signing in.
+    final onLogin =
+        appRouter.routeInformationProvider.value.uri.path == '/login';
+    if (!onLogin && await terms.needsAcceptance(policy)) {
+      if (!ctx.mounted) return;
+      final ok = await showAgreement(ctx, policy: policy, required: true);
+      if (ok) await terms.accept(policy);
+    }
+
+    await _maybeShowUpdate(ctx);
+
+    // Launch event (photo/video). No open event → app just opens normally.
+    final event = await eventFuture;
+    final ctx2 = rootNavigatorKey.currentContext;
+    if (event != null && ctx2 != null && ctx2.mounted) {
+      await showEventPopup(ctx2, event);
+    }
+  }
+
+  Future<void> _maybeShowUpdate(BuildContext ctx) async {
+    final updates = UpdateService();
+    final cfg = await updates.fetchRemote();
+    if (cfg == null) return;
+    final needed = await updates.isUpdateNeeded(cfg);
+    if (!needed || !ctx.mounted) return;
+    if (_updateOpen) return;
+    _updateOpen = true;
+    await showDialog<void>(
+      context: ctx,
+      barrierDismissible: !cfg.forceUpdate,
+      builder: (_) => UpdateDialog(cfg: cfg),
+    );
+    _updateOpen = false;
+  }
+
+  bool _updateOpen = false;
+  DateTime _lastUpdateCheck = DateTime.now();
+
+  @override
+  Widget build(BuildContext context) {
+    // Keep the user's RTDB profile record in sync after every sign-in.
+    ref.listen<AsyncValue<User?>>(authStateProvider, (_, next) {
+      final u = next.valueOrNull;
+      if (u != null && !u.isAnonymous) {
+        UserService.instance.ensureRecord(u).catchError((Object e) {
+          debugPrint('ensureRecord failed: $e');
+        }).whenComplete(() => PushService.syncToken(force: true));
+      }
+    });
+
+    final themeKey = ref.watch(themeKeyProvider);
+    final mode = ref.watch(themeModeProvider);
+    ref.listen<AsyncValue<bool>>(suspendedProvider, (_, n) {
+      if (n.hasValue) SuspensionGate.set(n.value == true);
+    });
+    final maintenance = ref.watch(maintenanceProvider).valueOrNull;
+    final me = ref.watch(currentUserProvider);
+    final meIsAdmin = me != null && !me.isAnonymous && (ref.watch(userProfileProvider(me.uid)).valueOrNull?.isAdmin ?? false);
+    final isPremium = ref.watch(isPremiumProvider);
+    final premiumTheme = ref.watch(premiumThemeProvider);
+    Pal.accentId = isPremium ? premiumTheme : '';
+    final lightTheme = withProDialogs(AppTheme.light.copyWith(
+      colorScheme:
+          AppTheme.light.colorScheme.copyWith(primary: Pal.accent),
+      pageTransitionsTheme: _pageTransitions,
+    ));
+    final darkBase = themeKey == 'amoled' ? AppTheme.amoled : AppTheme.dark;
+    final darkTheme = withProDialogs(darkBase.copyWith(
+      // A Premium accent colours dark mode too.
+      colorScheme: Pal.accentId.isEmpty
+          ? darkBase.colorScheme
+          : darkBase.colorScheme.copyWith(primary: Pal.accent),
+      pageTransitionsTheme: _pageTransitions,
+    ));
+
+    return MaterialApp.router(
+      themeMode: mode,
+      title: 'DarkStore',
+      debugShowCheckedModeBanner: false,
+      theme: lightTheme,
+      darkTheme: darkTheme,
+      routerConfig: appRouter,
+      builder: (context, child) {
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        Pal.dark = isDark;
+        Pal.amoled = isDark && themeKey == 'amoled';
+        SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+          systemNavigationBarColor: Pal.bgBottom,
+          systemNavigationBarIconBrightness:
+              isDark ? Brightness.light : Brightness.dark,
+        ));
+        if (maintenance != null && maintenance.isEnabled && !meIsAdmin) {
+          return _MaintenanceScreen(message: maintenance.message);
+        }
+        // Re-key so every widget re-reads the palette when it changes.
+        final page = KeyedSubtree(
+          key: ValueKey('${isDark}_${Pal.amoled}_${Pal.accentId}'),
+          child: child ?? const SizedBox.shrink(),
+        );
+        // Admins are never locked out, so they could not tell that maintenance
+        // is ON. A small corner ribbon shows it (only to admins, only while ON).
+        if (maintenance != null && maintenance.isEnabled && meIsAdmin) {
+          return Banner(
+            message: 'MAINTENANCE ON',
+            location: BannerLocation.topEnd,
+            color: const Color(0xFFD63031),
+            child: page,
+          );
+        }
+        return page;
+      },
+    );
+  }
+}
+
+class _MaintenanceScreen extends StatelessWidget {
+  final String message;
+  const _MaintenanceScreen({required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: const Color(0xFFE8F4FC),
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.build_circle_outlined,
+                  size: 72, color: Pal.accent),
+              const SizedBox(height: 16),
+              Text(
+                'Under maintenance',
+                style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    color: Pal.ink),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Pal.sub),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
