@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/utils/providers.dart';
@@ -21,11 +22,33 @@ class _FdroidScreenState extends ConsumerState<FdroidScreen> {
   Timer? _debounce;
   String _query = '';
   String _category = 'All';
+  final _scroll = ScrollController();
+  List<AppModel> _filtered = const [];
+  List<String> _categories = const ['All'];
+  Object? _sourceIdentity;
+  String _filterKey = '';
+  bool _filtering = false;
+  int _visibleCount = 40;
+  int _filterGeneration = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    if (!_scroll.hasClients || _filtering) return;
+    if (_scroll.position.extentAfter < 700 && _visibleCount < _filtered.length) {
+      setState(() => _visibleCount = (_visibleCount + 30).clamp(0, _filtered.length).toInt());
+    }
+  }
 
   @override
   void dispose() {
     _debounce?.cancel();
     _ctrl.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -82,7 +105,11 @@ class _FdroidScreenState extends ConsumerState<FdroidScreen> {
                   onChanged: (v) {
                     _debounce?.cancel();
                     _debounce = Timer(const Duration(milliseconds: 300), () {
-                      if (mounted) setState(() => _query = v.trim());
+                      if (mounted) {
+                        setState(() { _query = v.trim(); _visibleCount = 40; });
+                        final current = ref.read(fdroidAppsProvider).valueOrNull;
+                        if (current != null) _ensureFilter(current);
+                      }
                     });
                   },
                   decoration: const InputDecoration(
@@ -124,24 +151,35 @@ class _FdroidScreenState extends ConsumerState<FdroidScreen> {
     );
   }
 
-  Widget _buildList(List<AppModel> apps) {
-    final counts = <String, int>{};
-    for (final a in apps) {
-      counts[a.category] = (counts[a.category] ?? 0) + 1;
-    }
-    final cats = counts.keys.toList()
-      ..sort((a, b) => counts[b]!.compareTo(counts[a]!));
-    final chips = ['All', ...cats];
+  void _ensureFilter(List<AppModel> apps) {
+    final key = '${identityHashCode(apps)}|$_query|$_category';
+    if (_sourceIdentity == apps && _filterKey == key) return;
+    _sourceIdentity = apps;
+    _filterKey = key;
+    final generation = ++_filterGeneration;
+    _filtering = true;
+    compute(_filterFdroidCatalog, <String, Object?>{
+      'apps': apps, 'query': _query, 'category': _category,
+    }).then((result) {
+      if (!mounted || generation != _filterGeneration) return;
+      final indices = (result['indices'] as List).cast<int>();
+      setState(() {
+        _filtered = [for (final i in indices) apps[i]];
+        _categories = (result['categories'] as List).cast<String>();
+        _visibleCount = 40;
+        _filtering = false;
+      });
+    }).catchError((Object e) {
+      if (!mounted || generation != _filterGeneration) return;
+      setState(() => _filtering = false);
+    });
+  }
 
-    final q = _query.toLowerCase();
-    final results = apps.where((a) {
-      if (_category != 'All' && a.category != _category) return false;
-      if (q.isEmpty) return true;
-      return a.name.toLowerCase().contains(q) ||
-          a.packageName.toLowerCase().contains(q) ||
-          a.developer.toLowerCase().contains(q) ||
-          a.description.toLowerCase().contains(q);
-    }).toList();
+  Widget _buildList(List<AppModel> apps) {
+    _ensureFilter(apps);
+    final chips = _categories;
+    final results = _filtered;
+    if (_filtering) return const Center(child: CircularProgressIndicator());
 
     return Column(
       children: [
@@ -156,7 +194,10 @@ class _FdroidScreenState extends ConsumerState<FdroidScreen> {
               final c = chips[i];
               final sel = c == _category;
               return GestureDetector(
-                onTap: () => setState(() => _category = c),
+                onTap: () {
+                  setState(() { _category = c; _visibleCount = 40; });
+                  _ensureFilter(apps);
+                },
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 180),
                   padding:
@@ -182,7 +223,7 @@ class _FdroidScreenState extends ConsumerState<FdroidScreen> {
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
           child: Align(
             alignment: Alignment.centerLeft,
-            child: Text('${results.length} apps',
+            child: Text('${results.length} apps · showing ${_visibleCount.clamp(0, results.length)}',
                 style: TextStyle(color: Pal.sub, fontSize: 12)),
           ),
         ),
@@ -190,10 +231,18 @@ class _FdroidScreenState extends ConsumerState<FdroidScreen> {
           child: results.isEmpty
               ? const EmptyView(message: 'No apps found.')
               : ListView.separated(
+                  controller: _scroll,
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 110),
-                  itemCount: results.length,
+                  itemCount: _visibleCount.clamp(0, results.length).toInt() +
+                      (results.length > _visibleCount ? 1 : 0),
                   separatorBuilder: (_, __) => const SizedBox(height: 10),
                   itemBuilder: (_, i) {
+                    if (i >= _visibleCount) {
+                      return const Padding(
+                        padding: EdgeInsets.all(20),
+                        child: Center(child: CircularProgressIndicator()),
+                      );
+                    }
                     final app = results[i];
                     return AppCard(
                       app: app,
@@ -205,4 +254,31 @@ class _FdroidScreenState extends ConsumerState<FdroidScreen> {
       ],
     );
   }
+}
+
+
+/// CPU-heavy catalogue filtering runs away from the UI isolate. Return row
+/// indices so the main isolate reuses its existing immutable AppModel objects.
+Map<String, Object?> _filterFdroidCatalog(Map<String, Object?> args) {
+  final apps = (args['apps'] as List).cast<AppModel>();
+  final query = (args['query'] as String).trim().toLowerCase();
+  final category = args['category'] as String;
+  final counts = <String, int>{};
+  for (final app in apps) {
+    counts[app.category] = (counts[app.category] ?? 0) + 1;
+  }
+  final categories = counts.keys.toList()
+    ..sort((a, b) => counts[b]!.compareTo(counts[a]!));
+  final indices = <int>[];
+  for (var i = 0; i < apps.length; i++) {
+    final app = apps[i];
+    if (category != 'All' && app.category != category) continue;
+    if (query.isNotEmpty &&
+        !app.name.toLowerCase().contains(query) &&
+        !app.packageName.toLowerCase().contains(query) &&
+        !app.developer.toLowerCase().contains(query) &&
+        !app.description.toLowerCase().contains(query)) continue;
+    indices.add(i);
+  }
+  return {'indices': indices, 'categories': ['All', ...categories]};
 }

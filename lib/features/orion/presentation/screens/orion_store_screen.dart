@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -40,6 +41,11 @@ class _OrionStoreScreenState extends ConsumerState<OrionStoreScreen> {
   /// new ids, so their entrance animation plays every time, not once.
   int _epoch = 0;
   bool _showTop = false;
+  List<OrionApp> _filteredApps = const [];
+  String _filterKey = '';
+  bool _filterBusy = false;
+  int _visibleCount = 40;
+  int _filterGeneration = 0;
 
   @override
   void initState() {
@@ -50,6 +56,10 @@ class _OrionStoreScreenState extends ConsumerState<OrionStoreScreen> {
     _scroll.addListener(() {
       final show = _scroll.hasClients && _scroll.offset > 900;
       if (show != _showTop) setState(() => _showTop = show);
+      if (_scroll.hasClients && _scroll.position.extentAfter < 700 &&
+          !_filterBusy && _visibleCount < _filteredApps.length) {
+        setState(() => _visibleCount = (_visibleCount + 30).clamp(0, _filteredApps.length).toInt());
+      }
     });
   }
 
@@ -78,6 +88,7 @@ class _OrionStoreScreenState extends ConsumerState<OrionStoreScreen> {
       _category = c;
       _updatesOnly = false;
       _epoch++;
+      _visibleCount = 40;
     });
     if (_scroll.hasClients) {
       _scroll.animateTo(0,
@@ -190,7 +201,9 @@ class _OrionStoreScreenState extends ConsumerState<OrionStoreScreen> {
                   icon: const Icon(Icons.close_rounded),
                   onPressed: () {
                     _search.clear();
-                    setState(() => _query = '');
+                    setState(() { _query = ''; _visibleCount = 40; });
+                    final current = ref.read(orionCatalogProvider).valueOrNull;
+                    if (current != null && !_isHome) _ensureFiltered(current.apps);
                   },
                 ),
         ),
@@ -236,6 +249,7 @@ class _OrionStoreScreenState extends ConsumerState<OrionStoreScreen> {
           onSelected: (s) => setState(() {
             _sort = s;
             _epoch++;
+            _visibleCount = 40;
           }),
           itemBuilder: (_) => [
             for (final s in OrionSort.values)
@@ -303,7 +317,9 @@ class _OrionStoreScreenState extends ConsumerState<OrionStoreScreen> {
       return _results(updates, title: 'Updates available');
     }
     if (!_isHome) {
-      return _results(searchApps(_query, _category, _sort, data.apps));
+      _ensureFiltered(data.apps);
+      if (_filterBusy) return const Center(child: CircularProgressIndicator());
+      return _results(_filteredApps);
     }
     final cols = ref.watch(orionStorefrontProvider);
     final cfg = data.config;
@@ -383,6 +399,23 @@ class _OrionStoreScreenState extends ConsumerState<OrionStoreScreen> {
         ]),
       );
 
+  void _ensureFiltered(List<OrionApp> apps) {
+    final key = '${identityHashCode(apps)}|$_query|$_category|${_sort.index}';
+    if (_filterKey == key) return;
+    _filterKey = key;
+    final generation = ++_filterGeneration;
+    _filterBusy = true;
+    compute(_filterOrionApps, <String, Object?>{
+      'apps': apps, 'query': _query, 'category': _category, 'sort': _sort.index,
+    }).then((result) {
+      if (!mounted || generation != _filterGeneration) return;
+      setState(() { _filteredApps = result; _filterBusy = false; _visibleCount = 40; });
+    }).catchError((Object e) {
+      if (!mounted || generation != _filterGeneration) return;
+      setState(() => _filterBusy = false);
+    });
+  }
+
   Widget _results(List<OrionApp> list, {String? title}) {
     if (list.isEmpty) {
       return ListView(
@@ -402,13 +435,20 @@ class _OrionStoreScreenState extends ConsumerState<OrionStoreScreen> {
       controller: _scroll,
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(top: 4, bottom: 96),
-      itemCount: list.length + 1,
+      itemCount: list.length.clamp(0, _visibleCount).toInt() +
+          1 + (list.length > _visibleCount ? 1 : 0),
       itemBuilder: (_, i) {
         if (i == 0) {
           return Padding(
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
             child: Text(title ?? '${list.length} apps',
                 style: TextStyle(color: Pal.sub, fontSize: 13)),
+          );
+        }
+        if (i == _visibleCount + 1 && list.length > _visibleCount) {
+          return const Padding(
+            padding: EdgeInsets.all(20),
+            child: Center(child: CircularProgressIndicator()),
           );
         }
         final k = i - 1;
@@ -425,4 +465,18 @@ class _OrionStoreScreenState extends ConsumerState<OrionStoreScreen> {
       },
     );
   }
+}
+
+
+/// Search, ranking and sorting for large Orion catalogues run on a worker
+/// isolate so typing and scroll frames remain responsive.
+List<OrionApp> _filterOrionApps(Map<String, Object?> args) {
+  final apps = (args['apps'] as List).cast<OrionApp>();
+  final sort = OrionSort.values[args['sort'] as int];
+  return searchApps(
+    args['query'] as String,
+    args['category'] as String,
+    sort,
+    apps,
+  );
 }
