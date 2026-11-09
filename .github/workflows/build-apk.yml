@@ -1,27 +1,43 @@
+
 name: Build DarkStore APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [main, master]
   pull_request:
-    branches: [ main, master ]
+    branches: [main, master]
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: darkstore-apk-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
+    name: Build Release APK
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
 
     steps:
+      # 1. Checkout source code
       - name: Checkout
         uses: actions/checkout@v4
 
+      # 2. Java setup
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
+      # 3. Gradle caching
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # 4. Flutter setup
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -29,52 +45,94 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Flutter pub get
+      # 5. Flutter dependencies
+      - name: Flutter Pub Get
         run: flutter pub get
 
+      # 6. Code analysis
       - name: Analyze
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
         continue-on-error: true
 
-      - name: Unit tests
+      # 7. Unit tests
+      - name: Unit Tests
         run: flutter test
         continue-on-error: true
 
-      - name: Check signing secrets
+      # 8. Verify signing configuration
+      - name: Check Signing Secrets
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           if [ -z "$KEYSTORE_PASSWORD" ]; then
-            echo "::error::Add the KEYSTORE_PASSWORD repository secret (Settings > Secrets and variables > Actions). Optional: KEY_ALIAS (default 'darkstore') and KEY_PASSWORD."
+            echo "::error::Missing KEYSTORE_PASSWORD secret"
             exit 1
           fi
-          test -f android/app/darkstore-release.keystore || { echo "::error::android/app/darkstore-release.keystore is missing"; exit 1; }
 
-      - name: Build release APK (stable keystore)
+          if [ ! -f android/app/darkstore-release.keystore ]; then
+            echo "::error::Release keystore not found"
+            exit 1
+          fi
+
+      # 9. Build release APK with retry
+      - name: Build Release APK
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+
           IMGBB_API_KEY: ${{ secrets.IMGBB_API_KEY }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           SECURITY_API: ${{ secrets.SECURITY_API }}
-        run: flutter build apk --release --dart-define=IMGBB_API_KEY=$IMGBB_API_KEY --dart-define=SUPABASE_URL=$SUPABASE_URL --dart-define=SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY --dart-define=SECURITY_API=$SECURITY_API
 
-      - name: Print APK signing certificate
         run: |
-          APK=build/app/outputs/flutter-apk/app-release.apk
-          echo "=== Must match Firebase SHA-1 ==="
-          keytool -printcert -jarfile "$APK" | grep -E "SHA1:|SHA256:|Owner:" || true
+          for attempt in 1 2 3; do
+            echo "Build attempt $attempt of 3"
+
+            if flutter build apk --release \
+              --dart-define="IMGBB_API_KEY=$IMGBB_API_KEY" \
+              --dart-define="SUPABASE_URL=$SUPABASE_URL" \
+              --dart-define="SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY" \
+              --dart-define="SECURITY_API=$SECURITY_API"; then
+
+              echo "APK build successful!"
+              exit 0
+            fi
+
+            if [ "$attempt" -lt 3 ]; then
+              echo "Build failed. Retrying in 20 seconds..."
+              sleep 20
+            fi
+          done
+
+          echo "::error::APK build failed after 3 attempts"
+          exit 1
+
+      # 10. Verify APK signature
+      - name: Verify APK Signing Certificate
+        run: |
+          APK="build/app/outputs/flutter-apk/app-release.apk"
+
+          echo "=== APK Certificate ==="
+
+          keytool -printcert -jarfile "$APK" \
+            | grep -E "SHA1:|SHA256:|Owner:" || true
+
           EXPECTED="F7:8D:C3:CC:EF:A3:7F:9F:57:37:DD:FC:08:30:8E:12:80:A0:09:2B"
-          ACTUAL=$(keytool -printcert -jarfile "$APK" | grep -m1 "SHA1:" | awk '{print $2}')
+
+          ACTUAL=$(keytool -printcert -jarfile "$APK" \
+            | grep -m1 "SHA1:" | awk '{print $2}')
+
           if [ "$ACTUAL" != "$EXPECTED" ]; then
-            echo "::error::APK is not signed with darkstore-release.keystore (SHA-1 $ACTUAL). Google Sign-In would fail."
+            echo "::error::APK signing certificate mismatch!"
             exit 1
           fi
-          echo "Signing certificate matches the Firebase SHA-1."
 
-      - name: Upload APK artifact
+          echo "Firebase SHA-1 verification successful!"
+
+      # 11. Upload APK
+      - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: darkstore-release-apk
