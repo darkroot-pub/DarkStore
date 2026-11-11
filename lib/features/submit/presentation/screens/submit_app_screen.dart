@@ -13,6 +13,7 @@ import '../../../../core/services/terms_service.dart';
 import '../../../../core/services/security_api.dart';
 import '../../../../core/utils/providers.dart';
 import '../../../../features/orion/presentation/widgets/orion_motion.dart' show Reveal;
+import '../../../../widgets/apk_link_check.dart';
 import '../../../../widgets/security_status.dart';
 import '../../../../data/models/app_model.dart';
 import '../../../../data/models/submission_model.dart';
@@ -292,7 +293,7 @@ class _SubmitAppScreenState extends ConsumerState<SubmitAppScreen> {
     }
     final name = _name.text.trim();
     final pkg = _package.text.trim();
-    final apk = _apk.text.trim();
+    final apk = ApkLink.normalize(_apk.text.trim()); // the direct link the backend will fetch
     final vName = _version.text.trim();
     final vCode = int.tryParse(_versionCode.text.trim()) ?? 0;
     if (name.isEmpty || pkg.isEmpty || vName.isEmpty) {
@@ -312,9 +313,12 @@ class _SubmitAppScreenState extends ConsumerState<SubmitAppScreen> {
       _say('Package name must look like com.example.app');
       return;
     }
-    if (apk.isNotEmpty && !apk.startsWith('http')) {
-      _say('APK link must start with http(s)://');
-      return;
+    if (apk.isNotEmpty) {
+      final bad = ApkLink.validate(_apk.text.trim());
+      if (bad != null) {
+        _say(bad);
+        return;
+      }
     }
     if (vCode < 1) {
       _say('Version code must be a positive number.');
@@ -396,7 +400,7 @@ class _SubmitAppScreenState extends ConsumerState<SubmitAppScreen> {
           return;
         }
         final pub = published.first;
-        final binaryChanged = apk != pub.apkUrl;
+        final binaryChanged = apk != ApkLink.normalize(pub.apkUrl);
         if (!_isUpdate) {
           _say('You already published this package. Use "Update" on it.');
           return;
@@ -787,6 +791,14 @@ class _SubmitAppScreenState extends ConsumerState<SubmitAppScreen> {
                       child: _section(Icons.cloud_download_rounded, 'Download', 'We fetch and scan this file', [
                         _field(_apk,
                             _upcoming ? 'APK download link (optional for upcoming)' : 'APK download link (https://…)'),
+                        ApkLinkPanel(
+                          controller: _apk,
+                          onSizeMb: (mb) {
+                            if (_size.text.trim().isEmpty) {
+                              setState(() => _size.text = '${mb.toStringAsFixed(1)} MB');
+                            }
+                          },
+                        ),
                         Container(
                           margin: const EdgeInsets.only(bottom: 10),
                           padding: const EdgeInsets.all(12),
@@ -797,7 +809,7 @@ class _SubmitAppScreenState extends ConsumerState<SubmitAppScreen> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                  'Use a direct link to the .apk file (GitHub release, Google Drive or Dropbox share link). Download pages such as MediaFire or APKPure cannot be scanned.',
+                                  'Direct links only: a GitHub release, a Google Drive file or a Dropbox file shared with "anyone with the link" (share links are converted for you). Download pages such as MediaFire or APKPure cannot be scanned. Maximum size $kMaxApkMb MB.',
                                   style: TextStyle(color: Pal.sub, fontSize: 12.5, height: 1.35)),
                             ),
                           ]),

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/catalog/catalog_providers.dart';
 import '../core/state/perf_settings.dart';
 import '../core/utils/providers.dart';
 import '../data/datasources/fdroid_datasource.dart';
@@ -28,41 +29,60 @@ class CatalogLoadBanner extends ConsumerStatefulWidget {
 class _CatalogLoadBannerState extends ConsumerState<CatalogLoadBanner> {
   bool _wasBusy = false;
   bool _hidden = false;
+  bool _late = false; // loading has lasted long enough to be worth showing
   Timer? _t;
+  Timer? _lateT;
 
   @override
   void dispose() {
+    _lateT?.cancel();
     _t?.cancel();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final orion = ref.watch(orionCatalogProvider);
-    final fd = ref.watch(fdroidAppsProvider);
+    final st = ref.watch(catalogStatusProvider);
     final prog = ref.watch(fdroidProgressProvider);
 
-    final orionBusy = orion.isLoading && !orion.hasValue;
-    final fdBusy = fd.isLoading && !fd.hasValue;
-    final busy = orionBusy || fdBusy;
-    final failed = (orion.hasError && !orion.hasValue) || (fd.hasError && !fd.hasValue);
+    final orionBusy = st.orionBusy;
+    final fdBusy = st.fdBusy;
+    final busy = st.busy;
+    final failed = (st.orionError || st.fdError) && !busy;
 
     if (busy) {
-      _wasBusy = true;
-      _hidden = false;
-      _t?.cancel();
-    } else if (_wasBusy && !_hidden && _t == null) {
-      // everything arrived: leave the "done" state visible for a moment, then fold away
-      _t = Timer(const Duration(milliseconds: 1600), () {
-        _t = null;
-        if (mounted) setState(() => _hidden = true);
+      // cached starts finish in a moment: show the card only if it takes longer
+      _lateT ??= Timer(const Duration(milliseconds: 1100), () {
+        if (mounted) setState(() => _late = true);
       });
+      if (_late) {
+        _wasBusy = true;
+        _hidden = false;
+        _t?.cancel();
+        _t = null;
+      }
+    } else {
+      _lateT?.cancel();
+      _lateT = null;
+      if (_wasBusy && !_hidden && _t == null) {
+        // everything arrived: leave the "done" state visible for a moment, then fold away
+        _t = Timer(const Duration(milliseconds: 1600), () {
+          _t = null;
+          if (mounted) {
+            setState(() {
+              _hidden = true;
+              _wasBusy = false;
+              _late = false;
+            });
+          }
+        });
+      } else if (!_wasBusy) {
+        _late = false;
+      }
     }
-    final show = (busy || failed || (_wasBusy && !_hidden));
+    final show = ((busy && _late) || failed || (_wasBusy && !_hidden));
 
-    _St orionSt = orionBusy
-        ? _St.loading
-        : (orion.hasError && !orion.hasValue ? _St.error : _St.ready);
+    _St orionSt = orionBusy ? _St.loading : (st.orionError ? _St.error : _St.ready);
     _St fdSt;
     String fdText;
     if (fdBusy) {
@@ -80,18 +100,18 @@ class _CatalogLoadBannerState extends ConsumerState<CatalogLoadBanner> {
           fdSt = orionBusy ? _St.waiting : _St.loading;
           fdText = orionBusy ? 'queued' : 'starting';
       }
-    } else if (fd.hasError && !fd.hasValue) {
+    } else if (st.fdError) {
       fdSt = _St.error;
       fdText = 'could not load';
     } else {
       fdSt = _St.ready;
-      fdText = '${_n(fd.valueOrNull?.length ?? 0)} apps';
+      fdText = '${_n(st.fdCount)} apps';
     }
     final orionText = orionBusy
         ? 'loading'
         : (orionSt == _St.error
             ? 'could not load'
-            : '${_n(orion.valueOrNull?.apps.length ?? 0)} apps');
+            : '${_n(st.orionCount)} apps');
 
     return AnimatedSize(
       duration: PerfSettings.noAnim.value ? Duration.zero : const Duration(milliseconds: 320),
@@ -138,10 +158,7 @@ class _CatalogLoadBannerState extends ConsumerState<CatalogLoadBanner> {
                     ),
                     if (failed && !busy)
                       TextButton(
-                        onPressed: () {
-                          if (orion.hasError) ref.invalidate(orionCatalogProvider);
-                          if (fd.hasError) ref.invalidate(fdroidAppsProvider);
-                        },
+                        onPressed: () => retryCatalog(ref),
                         child: const Text('Retry'),
                       ),
                   ]),

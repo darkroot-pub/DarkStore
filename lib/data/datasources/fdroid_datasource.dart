@@ -97,6 +97,30 @@ class FdroidDatasource {
     }
   }
 
+  /// Where the list cache lives (read by the catalogue worker isolate).
+  static Future<String> listCachePath() async =>
+      '${(await getApplicationSupportDirectory()).path}/fdroid_list.json';
+
+  /// Makes sure a fresh catalogue is ON DISK (downloads + parses in isolates when it
+  /// is missing or older than [cacheMaxAge]) WITHOUT handing the apps to the UI
+  /// thread. The catalogue worker reads the file itself.
+  Future<void> ensureCache({
+    bool force = false,
+    void Function(FdroidProgress)? onProgress,
+  }) async {
+    final dir = await _dir();
+    final listFile = File('$dir/fdroid_list.json');
+    final detailsFile = File('$dir/fdroid_details.ndjson');
+    if (!force && await listFile.exists()) {
+      final meta = await readMeta();
+      if (meta != null &&
+          DateTime.now().difference(meta.updated) < cacheMaxAge) {
+        return;
+      }
+    }
+    await _downloadAndParse(listFile, detailsFile, onProgress, wantModels: false);
+  }
+
   /// Returns every F-Droid app (light version, no long texts). Uses the
   /// on-disk cache while it is fresh.
   static bool _refreshing = false;
@@ -188,8 +212,10 @@ class FdroidDatasource {
   Future<List<AppModel>> _downloadAndParse(
     File listFile,
     File detailsFile,
-    void Function(FdroidProgress)? onProgress,
-  ) async {
+    void Function(FdroidProgress)? onProgress, {
+    // false: only refresh the files on disk, nothing is handed back to the UI thread
+    bool wantModels = true,
+  }) async {
     if (await AppPrefs.instance.wifiOnly()) {
       final nets = await Connectivity().checkConnectivity();
       final onWifi = nets.contains(ConnectivityResult.wifi) ||
@@ -236,8 +262,13 @@ class FdroidDatasource {
           'src$k': repos[ok[k]].id,
         },
       };
-      // parse the index AND build the models in the isolate
-      final rows = await compute(parseFdroidIndexModels, args);
+      // parse the index (and, when asked, build the models) in the isolate
+      var rows = const <AppModel>[];
+      if (wantModels) {
+        rows = await compute(parseFdroidIndexModels, args);
+      } else {
+        await compute(parseFdroidIndexCount, args);
+      }
       // Swap in the new details file only after parsing succeeded.
       if (await detailsFile.exists()) await detailsFile.delete();
       await newDetails.rename(detailsFile.path);
@@ -747,6 +778,13 @@ List<Map<String, dynamic>> parseFdroidIndex(Map<String, String> args) {
   }
   return out;
 }
+
+/// Parses the downloaded index (writing the caches) and returns only the count (isolate).
+int parseFdroidIndexCount(Map<String, String> args) => parseFdroidIndex(args).length;
+
+/// Models from a list-cache file; used by the catalogue worker isolate.
+List<AppModel> fdroidModelsFromCacheFile(String path) =>
+    _decodeCacheModels(path)?.apps ?? const <AppModel>[];
 
 /// Parses the downloaded index and returns ready-made models (isolate).
 List<AppModel> parseFdroidIndexModels(Map<String, String> args) =>

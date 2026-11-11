@@ -1,3 +1,5 @@
+import '../catalog/catalog_providers.dart';
+import '../catalog/catalog_worker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'game_categories.dart';
@@ -25,8 +27,6 @@ import '../../data/repositories/review_repository.dart';
 import '../../data/models/app_config_models.dart';
 import '../services/auth_service.dart';
 import '../services/notice_read_service.dart';
-import 'package:flutter/widgets.dart';
-import 'package:flutter/foundation.dart';
 
 final authServiceProvider = Provider((ref) => AuthService());
 
@@ -59,20 +59,31 @@ final appsProvider = StreamProvider<List<AppModel>>((ref) {
   return ref.watch(appRepositoryProvider).watchApprovedApps();
 });
 
+Future<AppModel?> _catalogLookup(Ref ref, String id) async {
+  try {
+    await ref.read(catalogBootProvider.future);
+    return await CatalogHub.byId(id);
+  } catch (_) {
+    return null;
+  }
+}
+
 final appByIdProvider =
     StreamProvider.family<AppModel?, String>((ref, id) {
   // F-Droid apps live in the F-Droid catalogue, not in Firebase.
   if (id.startsWith(FdroidDatasource.idPrefix)) {
-    // Captured now: providers may only be watched while they are being built.
-    final catalog = ref.watch(fdroidAppsProvider.future);
     final reviewDs = ref.read(reviewDatasourceProvider);
     return (() async* {
-      final apps = await catalog;
-      AppModel? app;
-      for (final a in apps) {
-        if (a.id == id) {
-          app = a;
-          break;
+      // The catalogue worker has the list: ask it for this ONE app instead of
+      // loading all ~5,800 into the UI thread (which froze the page opening).
+      AppModel? app = await _catalogLookup(ref, id);
+      if (app == null) {
+        final apps = await ref.read(fdroidAppsProvider.future); // fallback
+        for (final a in apps) {
+          if (a.id == id) {
+            app = a;
+            break;
+          }
         }
       }
       if (app == null) {
@@ -101,9 +112,13 @@ final appByIdProvider =
   }
   // Orion Store apps live in the public Orion catalog, not in Firebase.
   if (id.startsWith(OrionDatasource.idPrefix)) {
-    final catalog = ref.watch(orionAppsProvider.future);
     return (() async* {
-      final apps = await catalog;
+      final hit = await _catalogLookup(ref, id);
+      if (hit != null) {
+        yield hit;
+        return;
+      }
+      final apps = await ref.read(orionAppsProvider.future); // fallback
       for (final a in apps) {
         if (a.id == id) {
           yield a;
@@ -123,15 +138,20 @@ final fdroidForceRefreshProvider = StateProvider<bool>((ref) => false);
 final fdroidProgressProvider = StateProvider<FdroidProgress>(
     (ref) => const FdroidProgress(FdroidPhase.idle));
 
-/// Staged start-up: the first F-Droid index download is intentionally kept
-/// away from the first home-screen frames. It starts after Orion has settled
-/// and the user has had time to see and interact with the local/store content.
-/// Existing cached F-Droid data is still returned immediately by the datasource.
+/// Fires once the first screen has been drawn plus a short idle moment, so the
+/// catalogue work (Orion, F-Droid) never lands inside the first frames.
+final startupIdleProvider = FutureProvider<void>((ref) async {
+  await WidgetsBinding.instance.endOfFrame;
+  await Future<void>.delayed(const Duration(milliseconds: 450));
+});
+
+/// Staged start-up: on the very first run (nothing cached) the big F-Droid download
+/// waits until Orion has finished (or failed, or 30 s passed) plus a short idle
+/// moment, so the catalogues never fight each other and the UI for CPU/network.
 final fdroidGateProvider = FutureProvider<void>((ref) async {
-  try {
-    await ref.watch(orionCatalogProvider.future).timeout(const Duration(seconds: 30));
-  } catch (_) {}
-  await Future<void>.delayed(const Duration(seconds: 4));
+  // (the catalogue worker pipeline stages Orion -> F-Droid itself; this gate only keeps
+  // the lazy, UI-isolate F-Droid list from loading inside the first frames)
+  await ref.read(startupIdleProvider.future);
 });
 
 /// Whole F-Droid catalogue, light version (cached on disk for 24 h).
@@ -140,6 +160,12 @@ final fdroidAppsProvider = FutureProvider<List<AppModel>>((ref) async {
   final progress = ref.read(fdroidProgressProvider.notifier);
   // Providers must not change other providers while being built.
   await Future<void>.delayed(Duration.zero);
+  // Cached starts too: join after Orion and one idle moment, not in the first frames.
+  if (!force) {
+    try {
+      await ref.read(fdroidGateProvider.future);
+    } catch (_) {}
+  }
   try {
     final apps = await FdroidDatasource().load(
       force: force,
@@ -408,6 +434,7 @@ final orionCatalogProvider = FutureProvider<OrionCatalogData>((ref) async {
     if (identical(OrionCatalog.onRefreshed, refreshed)) OrionCatalog.onRefreshed = null;
   });
   final force = ref.read(orionForceRefreshProvider);
+  if (!force) await ref.read(startupIdleProvider.future);
   final d = await OrionCatalog.load(force: force);
   if (force) ref.read(orionForceRefreshProvider.notifier).state = false;
   return d;

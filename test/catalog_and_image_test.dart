@@ -3,10 +3,41 @@ import 'package:darkroot/core/utils/image_url.dart';
 import 'package:darkroot/data/models/app_model.dart';
 import 'package:darkroot/widgets/category_shelves.dart';
 import 'package:darkroot/widgets/app_bundles.dart';
+import 'package:darkroot/widgets/new_arrivals.dart';
+import 'package:darkroot/widgets/apk_link_check.dart';
 
 void main() {
   AppModel app(String id, String cat) =>
       AppModel(id: id, name: id, packageName: id, category: cat);
+
+  group('direct APK links (same rules as the security backend)', () {
+    test('share links become direct links', () {
+      expect(ApkLink.normalize('https://drive.google.com/file/d/ABCDEFGHIJK1234/view?usp=sharing'),
+          'https://drive.usercontent.google.com/download?id=ABCDEFGHIJK1234&export=download&confirm=t');
+      expect(ApkLink.normalize('https://www.dropbox.com/s/abc/app.apk?dl=0'),
+          'https://www.dropbox.com/s/abc/app.apk?dl=1');
+      expect(ApkLink.normalize('https://github.com/o/r/blob/main/app.apk'),
+          'https://github.com/o/r/raw/main/app.apk');
+    });
+    test('refused links explain why', () {
+      expect(ApkLink.validate('https://github.com/o/r/releases/download/v1/app.apk'), isNull);
+      expect(ApkLink.validate('http://a.com/x.apk'), contains('https'));
+      expect(ApkLink.validate('https://www.mediafire.com/file/x'), contains('MediaFire'));
+      expect(ApkLink.validate('https://192.168.1.5/a.apk'), contains('private'));
+      expect(ApkLink.validate('https://user:pw@host.com/a.apk'), contains('user name'));
+    });
+  });
+
+  group('new arrivals', () {
+    test('relative dates', () {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      expect(addedAgo(0), '');
+      expect(addedAgo(now), 'Added today');
+      expect(addedAgo(now - const Duration(days: 1, hours: 2).inMilliseconds), 'Added yesterday');
+      expect(addedAgo(now - const Duration(days: 5).inMilliseconds), 'Added 5 days ago');
+      expect(addedAgo(now - const Duration(days: 21).inMilliseconds), 'Added 3 weeks ago');
+    });
+  });
 
   group('bundles', () {
     test('built from keywords, DarkStore picks first, 4+ apps each', () {

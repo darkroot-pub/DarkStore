@@ -133,6 +133,44 @@ Why it froze: the heavy parts of both catalogues ran on the UI thread and all st
 - Shimmer system (`widgets/skeleton.dart`): ONE shared animation per `SkeletonScope`; every `Skeleton` block just paints from it
   (no rebuilds). Used by the Home skeleton, shelf placeholders and big image placeholders; still in Lite / no-animations.
 
+## 1k. Cold start analysis + New arrivals (v12)
+Findings (from the code and your recordings):
+1. `_boot()` ran its steps ONE AFTER THE OTHER (Firebase, then Supabase, then the saved login, then the local cache/theme/language):
+   the start-up time was their SUM. Now the local work starts at once and Supabase + saved login run side by side (`main.dart`).
+2. The 5.6 s opening animation played on EVERY cold start (also when opened from a notification). Now the full animation plays on the
+   first start of the day; other cold starts use the last 2.2 s of it (same animation, joined at the logo moment). Set
+   `kAlwaysFullIntro = true` in `splash_screen.dart` to always play it in full.
+3. Orion and F-Droid started loading in the very first Home frames even when cached, so their work landed inside the entry animation.
+   They now wait for the first frame + 450 ms (Orion) and for Orion + 900 ms (F-Droid), cached starts included
+   (`startupIdleProvider`, `fdroidGateProvider` in `providers.dart`). DarkStore apps still show instantly from the disk cache.
+4. The "Loading catalogues…" card flashed on every cached start; it now appears only when loading takes longer than 1.1 s.
+5. Image memory size was set twice (boot and PerfSettings); only PerfSettings sets it now.
+
+New: "New on DarkStore" shelf on Home (`widgets/new_arrivals.dart`): newest DarkStore apps first, big cards in the colour of each
+icon with parallax, a pulsing NEW tag on the 3 newest, a peek of the first screenshot and "Added 3 days ago"; the arrow opens the
+full list. `AppModel.addedAt` is filled from `created_at` of the `apps_public` view (`Sb.app`). If that view does not expose
+`created_at`, the shelf falls back to apps flagged "recent". Check in Supabase: `select created_at from apps_public limit 1;`
+
+## 1l. Start-up architecture: catalogue worker, no intro animation, direct APK links (v13)
+THE PROBLEM: F-Droid (~5,800 apps) and Orion (~1,200) were loaded as full lists into the UI isolate and many providers
+derived from them (index, filters, shelves, bundles, updates, installed badges). Whatever the timing, that work lands on
+the UI thread.
+THE FIX: the big catalogues never enter the UI isolate any more.
+- `core/catalog/catalog_worker.dart`: one long-lived WORKER ISOLATE reads the disk caches, keeps both lists in its own memory
+  and answers small questions: Home slice (category chips, shelves, bundles, Orion sections), pages of a shelf/bundle,
+  apps by id / by installed package, updates, Orion installed badges. Only dozens of apps cross to the UI thread.
+- `core/catalog/catalog_providers.dart`: the pipeline: first frame -> worker reads disk caches (Home fills at once) ->
+  Orion refreshed on disk -> F-Droid refreshed on disk (`ensureCache`: network + parsing in isolates, NO models returned) ->
+  worker re-reads. `homeFeedProvider(category)`, `savedAppsProvider`, status for the loading card.
+- Home (`home_screen.dart`) reads only DarkStore apps + the feed; "see all" sheets read pages from the worker (25 at a time);
+  updates deck, Library, saved shelf, banners, app-details lookup and Orion install badges no longer touch the big lists.
+- Opening animation REMOVED (`splash_screen.dart`): a static logo screen shown only as long as start-up really takes.
+- Still on the UI isolate, only when you open them: Search, Games tab, the F-Droid screen (next step: move them to the worker).
+Direct APK links (`widgets/apk_link_check.dart`, used in the submit form): the same rules as the backend downloader
+(https only, no credentials, public host, no web-page hosts, Drive/Dropbox/GitHub-blob share links converted to direct links,
+200 MB cap), live feedback while typing, and a "Check link" button that opens the link and verifies it is a real APK
+(ZIP header, size) before submitting. The stored link is the direct one.
+
 ## 2. Image architecture (one pipeline for the whole app)
 - `core/utils/image_cache.dart`: `ImageHub` = memory index -> disk cache (any address) -> network.
   Hedged request: if the first address is slow (3 s) the proxy/mirror starts in parallel, first one wins.
@@ -156,6 +194,8 @@ Why it froze: the heavy parts of both catalogues ran on the UI thread and all st
 New: widgets/smart_image.dart, widgets/category_shelves.dart, widgets/wishlist_button.dart,
      core/state/wishlist_providers.dart, test/catalog_and_image_test.dart
 New (v3/v4): widgets/updates_deck.dart, core/state/updates_providers.dart, widgets/home_banners.dart, widgets/app_bundles.dart
+New (v13): core/catalog/*, widgets/apk_link_check.dart; changed data/datasources/fdroid_datasource.dart, data/orion/orion_catalog.dart, core/state/updates_providers.dart, features/orion/state/orion_state.dart, features/library/.../library_screen.dart, widgets/category_shelves.dart, widgets/app_bundles.dart, widgets/catalog_load_banner.dart, widgets/home_banners.dart, boot/boot_gate.dart, features/splash/splash_screen.dart
+New (v12): widgets/new_arrivals.dart; changed main.dart, splash_screen.dart, core/state/perf_settings.dart, core/utils/providers.dart, data/models/app_model.dart, data/supabase/sb.dart, widgets/catalog_load_banner.dart, home_screen.dart
 New (v11): widgets/skeleton.dart, widgets/catalog_load_banner.dart; changed data/orion/orion_catalog.dart, data/datasources/fdroid_datasource.dart, core/utils/providers.dart, widgets/home_skeleton.dart, widgets/smart_image.dart, home_screen.dart
 New (v10): core/services/security_api.dart, core/state/security_providers.dart, widgets/security_status.dart, .github/workflows/build-apk.yml (SECURITY_API); changed submit_app_screen.dart, profile_screen.dart
 New (v8): boot/boot_gate.dart, widgets/home_skeleton.dart, res/drawable*/launch_background.xml; changed main.dart, navigation/app_router.dart

@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/state/perf_settings.dart';
 import '../core/utils/image_cache.dart';
 import '../features/splash/splash_screen.dart';
 
-/// First thing on screen: the opening animation, drawn on the very first frame.
+/// First thing on screen: a static logo screen, drawn on the very first frame.
 /// The heavy start-up work (Firebase, Supabase, saved login, last app list)
 /// runs behind it, in parallel with the animation, instead of in front of it.
 /// When BOTH are finished the real app fades in and the router skips its own
@@ -30,44 +30,28 @@ class BootGate extends StatefulWidget {
 class _BootGateState extends State<BootGate> {
   List<String>? _result;
   Object? _error;
-  bool _animDone = false;
   bool _shownCalled = false;
 
   @override
   void initState() {
     super.initState();
     unawaited(ImageDisk.init()); // so cached pictures are found synchronously
+    unawaited(PerfSettings.load()); // image memory + refresh rate, a few ms from disk
     _run();
   }
 
   Future<void> _run() async {
     try {
-      // Read the intro flag in parallel with essential startup work. The
-      // cinematic intro is a first-install experience, not a recurring delay.
-      final introFuture = SharedPreferences.getInstance()
-          .then((prefs) => prefs.getBool('darkstore_intro_seen_v1') != true)
-          .catchError((_) => true);
-      final bootFuture = widget.boot();
-      final values = await Future.wait<Object>([bootFuture, introFuture]);
-      final result = values[0] as List<String>;
-      final showIntro = values[1] as bool;
-      if (!showIntro) _animDone = true;
-      if (mounted) setState(() => _result = result);
+      final r = await widget.boot();
+      if (mounted) setState(() => _result = r);
     } catch (e) {
       if (mounted) setState(() => _error = e);
     }
   }
 
-  Future<void> _markIntroSeen() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool('darkstore_intro_seen_v1', true);
-    } catch (_) {}
-  }
-
   @override
   Widget build(BuildContext context) {
-    final ready = _result != null && _animDone;
+    final ready = _result != null;
     if (ready) {
       BootGate.introPlayed = true;
       if (!_shownCalled) {
@@ -76,7 +60,7 @@ class _BootGateState extends State<BootGate> {
       }
     }
     Widget child;
-    if (_error != null && _animDone) {
+    if (_error != null) {
       child = MaterialApp(
         debugShowCheckedModeBanner: false,
         home: Scaffold(
@@ -108,14 +92,11 @@ class _BootGateState extends State<BootGate> {
       child = MaterialApp(
         key: const ValueKey('intro'),
         debugShowCheckedModeBanner: false,
-        home: IntroAnimation(onFinished: () {
-          unawaited(_markIntroSeen());
-          if (mounted && !_animDone) setState(() => _animDone = true);
-        }),
+        home: const BootSplash(),
       );
     }
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 350),
+      duration: const Duration(milliseconds: 220),
       switchInCurve: Curves.easeOut,
       layoutBuilder: (cur, prev) =>
           Stack(fit: StackFit.expand, children: [...prev, if (cur != null) cur]),

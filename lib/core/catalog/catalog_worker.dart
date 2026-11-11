@@ -1,0 +1,343 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:isolate';
+
+import '../../data/datasources/fdroid_datasource.dart';
+import '../../data/datasources/orion_datasource.dart';
+import '../../data/models/app_model.dart';
+import '../../data/orion/orion_catalog.dart';
+import '../../data/orion/orion_logic.dart';
+import '../../data/orion/orion_models.dart';
+import '../../widgets/app_bundles.dart';
+import '../../widgets/category_shelves.dart';
+import '../utils/app_size.dart';
+import '../utils/game_categories.dart';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// The big catalogues (F-Droid ~5,800 apps, Orion ~1,200) are NEVER held by the UI
+// isolate. One long-lived worker isolate reads their disk caches, keeps the lists in
+// its own memory and answers small questions: "what does Home show?", "next 25 apps
+// of this shelf", "which of these installed packages are in the catalogues?".
+// Only a few dozen apps ever cross to the UI thread, so start-up and scrolling
+// stay smooth however large the sources grow.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/// Everything Home needs from the big catalogues for one category (small).
+class HomeFeed {
+  final Map<String, int> counts; // lower-case category -> apps
+  final List<String> labels; // category chips, best first
+  final List<ShelfData> shelves; // previews only; full lists stay in the worker
+  final List<BundleData> bundles;
+  final List<OrionCollection> orion; // Orion storefront sections ("All" only)
+  final int fdCount;
+  final int orionCount;
+  const HomeFeed({
+    this.counts = const {},
+    this.labels = const ['All'],
+    this.shelves = const [],
+    this.bundles = const [],
+    this.orion = const [],
+    this.fdCount = 0,
+    this.orionCount = 0,
+  });
+}
+
+/// One page of a shelf / bundle list, with the per-source counts for the chips.
+class ListPage {
+  final List<AppModel> items;
+  final int total;
+  final List<int> sourceCounts; // DarkStore, Orion, F-Droid (before filters but after the source tab)
+  const ListPage(this.items, this.total, this.sourceCounts);
+}
+
+/// Client side: talks to the worker (spawned on first use).
+class CatalogHub {
+  CatalogHub._();
+  static SendPort? _send;
+  static Future<void>? _starting;
+  static final Map<int, Completer<Object?>> _pending = {};
+  static int _next = 1;
+
+  static Future<void> _start() => _starting ??= () async {
+        final rp = ReceivePort();
+        await Isolate.spawn(_workerMain, rp.sendPort, debugName: 'catalog-worker');
+        final ready = Completer<SendPort>();
+        rp.listen((m) {
+          if (m is SendPort) {
+            ready.complete(m);
+          } else if (m is List) {
+            final c = _pending.remove(m[0] as int);
+            if (c == null) return;
+            if (m[2] != null) {
+              c.completeError(StateError('${m[2]}'));
+            } else {
+              c.complete(m[1]);
+            }
+          }
+        });
+        _send = await ready.future;
+      }();
+
+  static Future<Object?> _call(String cmd, Object? arg) async {
+    await _start();
+    final id = _next++;
+    final c = Completer<Object?>();
+    _pending[id] = c;
+    _send!.send([id, cmd, arg]);
+    return c.future;
+  }
+
+  /// (Re)reads both disk caches inside the worker. Returns [F-Droid apps, Orion apps].
+  static Future<List<int>> load() async {
+    final fd = await FdroidDatasource.listCachePath();
+    final orion = await OrionCatalog.cachePath();
+    final r = await _call('load', [fd, orion]);
+    return (r as List).cast<int>();
+  }
+
+  static Future<HomeFeed> home(String category, List<AppModel> darkStore) async =>
+      await _call('home', [category, darkStore]) as HomeFeed;
+
+  static Future<ListPage> page(
+    String key, {
+    int source = -1, // -1 all, 0 DarkStore, 1 Orion, 2 F-Droid
+    int sort = 0, // 0 top (as built), 1 A-Z, 2 rating
+    bool adFree = false,
+    bool small = false,
+    int offset = 0,
+    int limit = 25,
+  }) async =>
+      await _call('page', [key, source, sort, adFree, small, offset, limit]) as ListPage;
+
+  static Future<AppModel?> byId(String id) async =>
+      (await _call('byId', id)) as AppModel?;
+
+  static Future<List<AppModel>> byIds(List<String> ids) async =>
+      ((await _call('byIds', ids)) as List).cast<AppModel>();
+
+  /// Catalogue apps (Orion / F-Droid) for installed package names.
+  static Future<List<AppModel>> byPackages(List<String> pkgs) async =>
+      ((await _call('byPkgs', pkgs)) as List).cast<AppModel>();
+
+  /// package -> [versionCode, versionName]; returns Orion then F-Droid apps with a newer build.
+  static Future<List<AppModel>> updates(Map<String, List<Object>> installed) async =>
+      ((await _call('updates', installed)) as List).cast<AppModel>();
+
+  /// package -> versionName in, Orion catalogue id -> versionName out.
+  static Future<Map<String, String>> orionInstalled(Map<String, String> byPackage) async =>
+      ((await _call('orionInstalled', byPackage)) as Map).cast<String, String>();
+}
+
+// ───────────────────────── worker isolate ─────────────────────────
+
+void _workerMain(SendPort host) {
+  final rp = ReceivePort();
+  host.send(rp.sendPort);
+  final w = _Worker();
+  rp.listen((m) {
+    final id = m[0] as int;
+    try {
+      host.send([id, w.handle(m[1] as String, m[2]), null]);
+    } catch (e) {
+      host.send([id, null, '$e']);
+    }
+  });
+}
+
+class _Worker {
+  List<AppModel> _fd = const [];
+  List<AppModel> _fdOther = const []; // F-Droid without games (games have their own tab)
+  List<OrionApp> _orionApps = const [];
+  List<AppModel> _orion = const [];
+  List<OrionModule> _modules = const [];
+  Map<String, AppModel> _byId = {};
+  Map<String, AppModel> _byPkg = {};
+  final Map<String, List<AppModel>> _lists = {};
+
+  Object? handle(String cmd, Object? a) {
+    switch (cmd) {
+      case 'load':
+        return _load(a as List);
+      case 'home':
+        final l = a as List;
+        return _home(l[0] as String, (l[1] as List).cast<AppModel>());
+      case 'page':
+        return _page(a as List);
+      case 'byId':
+        return _byId[a as String];
+      case 'byIds':
+        return [for (final id in (a as List)) if (_byId['$id'] != null) _byId['$id']!];
+      case 'byPkgs':
+        return [for (final p in (a as List)) if (_byPkg['$p'] != null) _byPkg['$p']!];
+      case 'updates':
+        return _updates((a as Map).cast<String, List>());
+      case 'orionInstalled':
+        return _orionInstalled((a as Map).cast<String, String>());
+    }
+    throw ArgumentError('unknown command $cmd');
+  }
+
+  List<int> _load(List a) {
+    final fdPath = a[0] as String, orPath = a[1] as String;
+    _fd = File(fdPath).existsSync() ? fdroidModelsFromCacheFile(fdPath) : const [];
+    _fdOther = _fd.where((x) => !isGameCategory(x.category)).toList();
+    final oc = File(orPath).existsSync() ? readOrionCacheFile(orPath) : null;
+    _orionApps = oc?.apps ?? const [];
+    _modules = oc?.config?.modules ?? const [];
+    _orion = [for (final x in _orionApps) OrionDatasource.toAppModel(x)];
+    _byId = {for (final x in _orion) x.id: x};
+    for (final x in _fd) {
+      _byId.putIfAbsent(x.id, () => x);
+    }
+    _byPkg = {};
+    for (final x in [..._orion, ..._fd]) {
+      if (x.packageName.isNotEmpty) _byPkg.putIfAbsent(x.packageName, () => x);
+    }
+    _lists.clear();
+    return [_fd.length, _orion.length];
+  }
+
+  HomeFeed _home(String category, List<AppModel> ds) {
+    final want = category.toLowerCase();
+    bool inCat(AppModel x) => category == 'All'
+        ? true
+        : (want == 'games'
+            ? isGameCategory(x.category)
+            : x.category.toLowerCase() == want);
+
+    // category chips: counts over all three sources, best first
+    final seenIds = <String>{};
+    final counts = <String, int>{};
+    final labels = <String>['All'];
+    final seen = <String>{'all'};
+    var total = 0, games = 0;
+    for (final list in [ds, _orion, _fdOther]) {
+      for (final x in list) {
+        if (!seenIds.add(x.id)) continue;
+        total++;
+        final c = x.category.trim();
+        final key = c.toLowerCase();
+        if (key.isNotEmpty) counts[key] = (counts[key] ?? 0) + 1;
+        if (isGameCategory(x.category)) games++;
+        if (c.isNotEmpty && !isGameGenre(c) && seen.add(key)) labels.add(c);
+      }
+    }
+    counts['all'] = total;
+    counts['games'] = games;
+    if (games > 0 && seen.add('games')) labels.add('Games');
+    labels.sort((x, y) {
+      if (x.toLowerCase() == 'all') return -1;
+      if (y.toLowerCase() == 'all') return 1;
+      final byCount = (counts[y.toLowerCase()] ?? 0).compareTo(counts[x.toLowerCase()] ?? 0);
+      return byCount != 0 ? byCount : x.toLowerCase().compareTo(y.toLowerCase());
+    });
+
+    final dsC = ds.where((x) => !x.isFdroid && !x.isOrion && inCat(x)).toList();
+    final orC = _orion.where(inCat).toList();
+    final fdC = _fdOther.where(inCat).toList();
+
+    List<ShelfData> shelves;
+    var bundles = <BundleData>[];
+    if (category == 'All') {
+      shelves = mixShelves(
+        buildCategoryShelves(ds: dsC, orion: orC, fd: fdC),
+        buildThemedShelves(ds: dsC, orion: orC, fd: fdC),
+      );
+      bundles = buildBundles(ds: dsC, orion: orC, fd: fdC);
+    } else {
+      shelves = buildSourceShelves(category, ds: dsC, orion: orC, fd: fdC);
+    }
+
+    // full lists stay here; Home gets previews + a key to read them page by page
+    final light = <ShelfData>[];
+    for (final s in shelves) {
+      final key = '$category|${s.id}';
+      _lists[key] = s.full;
+      light.add(ShelfData(s.id, s.title, s.preview, const [],
+          subtitle: s.subtitle, listKey: key, fullCount: s.full.length));
+    }
+    final lightBundles = <BundleData>[];
+    for (final b in bundles) {
+      final key = 'bundle|${b.id}';
+      _lists[key] = b.full;
+      lightBundles.add(BundleData(b.id, b.title, b.description, b.badge, b.seed,
+          b.cover, const [],
+          listKey: key, fullCount: b.full.length));
+    }
+
+    return HomeFeed(
+      counts: counts,
+      labels: labels,
+      shelves: light,
+      bundles: lightBundles,
+      orion: category == 'All' && _orionApps.isNotEmpty
+          ? buildStorefront(_orionApps, modules: _modules)
+          : const [],
+      fdCount: _fd.length,
+      orionCount: _orion.length,
+    );
+  }
+
+  static int _srcOf(AppModel x) => x.isFdroid ? 2 : (x.isOrion ? 1 : 0);
+
+  ListPage _page(List a) {
+    final all = _lists[a[0] as String] ?? const <AppModel>[];
+    final src = a[1] as int, sort = a[2] as int;
+    final adFree = a[3] as bool, small = a[4] as bool;
+    final offset = a[5] as int, limit = a[6] as int;
+
+    final counts = [0, 0, 0];
+    for (final x in all) {
+      counts[_srcOf(x)]++;
+    }
+    var list = all.where((x) {
+      if (src >= 0 && _srcOf(x) != src) return false;
+      if (adFree && x.hasAds) return false;
+      if (small) {
+        final mb = AppSize.parse(x.size)?.mb;
+        if (mb == null || mb > 25) return false;
+      }
+      return true;
+    }).toList();
+    if (sort == 1) {
+      list.sort((x, y) => x.name.toLowerCase().compareTo(y.name.toLowerCase()));
+    } else if (sort == 2) {
+      list.sort((x, y) {
+        final c = y.rating.compareTo(x.rating);
+        return c != 0 ? c : x.name.toLowerCase().compareTo(y.name.toLowerCase());
+      });
+    }
+    final end = (offset + limit).clamp(0, list.length);
+    return ListPage(
+        offset >= list.length ? const [] : list.sublist(offset, end), list.length, counts);
+  }
+
+  List<AppModel> _updates(Map<String, List> installed) {
+    final out = <AppModel>[];
+    final seen = <String>{};
+    for (final o in _orionApps) {
+      final i = installed[o.packageName];
+      if (i == null) continue;
+      if (hasAvailableUpdate(o, '${i[1]}')) {
+        final m = _byId['${OrionDatasource.idPrefix}${o.id}'];
+        if (m != null && seen.add(m.packageName)) out.add(m);
+      }
+    }
+    for (final x in _fd) {
+      final i = installed[x.packageName];
+      if (i == null) continue;
+      final code = i[0] is num ? (i[0] as num).toInt() : 0;
+      if (x.versionCode > code && seen.add(x.packageName)) out.add(x);
+    }
+    return out;
+  }
+
+  Map<String, String> _orionInstalled(Map<String, String> byPackage) {
+    final out = <String, String>{};
+    for (final o in _orionApps) {
+      final v = byPackage[o.packageName];
+      if (o.packageName.isNotEmpty && v != null) out[o.id] = v;
+    }
+    return out;
+  }
+}

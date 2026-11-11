@@ -299,6 +299,8 @@ class Sb {
         'isOnHold': r['is_on_hold'] == true,
         'holdReason': s(r['hold_reason']),
         'holdAt': ms(r['hold_at']),
+        // when the app was added (the apps_public view carries created_at)
+        'addedAt': ms(r['created_at']),
       };
 
   static Map<String, dynamic> user(Map<String, dynamic> r) => {

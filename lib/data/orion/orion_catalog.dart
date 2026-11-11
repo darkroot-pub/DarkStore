@@ -117,6 +117,28 @@ class OrionCatalog {
     }
   }
 
+  /// Where the catalogue cache lives (read by the catalogue worker isolate).
+  static Future<String> cachePath() async => (await _file(_catalogFile)).path;
+
+  /// Makes sure a fresh catalogue is ON DISK without keeping it in the UI isolate
+  /// (the catalogue worker reads the file itself). No-op while the file is fresh.
+  static Future<void> ensureCache() async {
+    try {
+      final f = await _file(_catalogFile);
+      if (await f.exists()) {
+        final age = DateTime.now().difference(await f.lastModified());
+        if (age < _fresh) return;
+      }
+    } catch (_) {}
+    final cached = await _readCache();
+    try {
+      final fresh = await _fetch(cached?.apps ?? const <OrionApp>[]);
+      await _writeCache(fresh);
+    } catch (e) {
+      if (cached == null) rethrow; // an old copy on disk keeps working
+    }
+  }
+
   /// Set by the provider: called when a quiet background refresh brought new data.
   static void Function()? onRefreshed;
   static bool _refreshing = false;
@@ -389,3 +411,7 @@ void _writeCacheIsolate((String, OrionCatalogData) a) {
     'apps': d.apps.map((x) => x.toMap()).toList(),
   }));
 }
+
+
+/// Catalogue from a cache file; used by the catalogue worker isolate.
+OrionCatalogData? readOrionCacheFile(String path) => _readCacheIsolate(path);

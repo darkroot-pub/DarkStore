@@ -24,7 +24,10 @@ import '../../../../widgets/app_bundles.dart';
 import '../../../../widgets/home_banners.dart';
 import '../../../../widgets/home_skeleton.dart';
 import '../../../../widgets/catalog_load_banner.dart';
+import '../../../../widgets/new_arrivals.dart';
 import '../../../../widgets/updates_deck.dart';
+import '../../../../core/catalog/catalog_providers.dart';
+import '../../../../core/catalog/catalog_worker.dart';
 import '../../../../core/state/wishlist_providers.dart';
 import '../../../../widgets/wishlist_button.dart';
 
@@ -41,103 +44,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   /// Bumped on every category pick; list rows and shelves get new reveal ids,
   /// so their entrance animation replays each time instead of only once.
   int _catEpoch = 0;
-  /// "Top in <category>" shelves, rebuilt only when the sources change.
-  List<ShelfData> _shelves = const [];
-  Timer? _shelfTimer;
-  int _shelfGen = 0;
-  bool _shelvesBusy = true;
-  List<AppModel>? _srcApps, _srcFd, _srcOrion;
-  String _srcCategory = '';
-  List<AppModel> _darkMemo = const [];
-  List<AppModel> _orionMemo = const [];
-  List<AppModel> _fdMemo = const [];
-  // Cache category aggregation too: the F-Droid catalogue can contain
-  // thousands of entries and download progress may rebuild the home screen.
-  List<AppModel>? _categoryAppsSource;
-  List<AppModel>? _categoryFdSource;
-  List<AppModel>? _categoryOrionSource;
-  List<AppModel> _categoryAppsMemo = const [];
-  List<String> _categoryLabelsMemo = const [];
-  Map<String, int> _categoryCountsMemo = const {};
-  List<AppModel>? _fdFiltSrc;
-  String _fdFiltCat = '';
-  List<AppModel> _fdFiltMemo = const [];
-  /// Curated "Recommended App Bundles" over all sources (built once per change).
-  List<BundleData> _bundles = const [];
-
-  // Keep all home-feed projections stable across unrelated Riverpod updates
-  // (for example banners, wishlist, auth or notification changes).
-  List<AppModel>? _homeListSource;
-  String _homeListCategory = '';
-  List<AppModel> _filteredMemo = const [];
-  List<AppModel> _popularMemo = const [];
-  List<AppModel> _recentMemo = const [];
-  List<AppModel> _upcomingMemo = const [];
-  List<AppModel> _recommendedMemo = const [];
-
-  void _refreshHomeLists(List<AppModel> apps) {
-    if (identical(apps, _homeListSource) && _homeListCategory == _category) {
-      return;
-    }
-    final category = _category.toLowerCase();
-    final filtered = _category == 'All'
-        ? apps
-        : apps.where((a) => category == 'games'
-            ? isGameCategory(a.category)
-            : a.category.toLowerCase() == category).toList(growable: false);
-    final popular = filtered.where((a) => a.isPopular).toList(growable: false);
-    final featured = filtered.where((a) => a.isFeatured).toList(growable: false);
-    _filteredMemo = filtered;
-    _popularMemo = popular;
-    _recentMemo = filtered.where((a) => a.isRecent).toList(growable: false);
-    _upcomingMemo = filtered.where((a) => a.isUpcoming).toList(growable: false);
-    _recommendedMemo = featured.isNotEmpty
-        ? featured
-        : popular.take(8).toList(growable: false);
-    _homeListSource = apps;
-    _homeListCategory = _category;
-  }
-
   @override
   void initState() {
     super.initState();
     initFeedScroll(1);
   }
 
-  /// Builds the category shelves + bundles ~0.35 s after the sources stop
-  /// changing, in chunks that hand the UI thread back between steps.
-  void _scheduleShelves(String category, List<AppModel> ds,
-      List<AppModel> orion, List<AppModel> fd) {
-    _shelfTimer?.cancel();
-    final gen = ++_shelfGen;
-    _shelfTimer = Timer(const Duration(milliseconds: 350), () async {
-      if (!mounted || gen != _shelfGen) return;
-      List<ShelfData> shelves;
-      var bundles = const <BundleData>[];
-      if (category == 'All') {
-        final cats =
-            await buildCategoryShelvesAsync(ds: ds, orion: orion, fd: fd);
-        if (!mounted || gen != _shelfGen) return;
-        final themed =
-            await buildThemedShelvesAsync(ds: ds, orion: orion, fd: fd);
-        if (!mounted || gen != _shelfGen) return;
-        shelves = mixShelves(cats, themed);
-        bundles = await buildBundlesAsync(ds: ds, orion: orion, fd: fd);
-      } else {
-        shelves = buildSourceShelves(category, ds: ds, orion: orion, fd: fd);
-      }
-      if (!mounted || gen != _shelfGen) return;
-      setState(() {
-        _shelves = shelves;
-        _bundles = bundles;
-        _shelvesBusy = false;
-      });
-    });
-  }
-
   @override
   void dispose() {
-    _shelfTimer?.cancel();
     disposeFeedScroll();
     super.dispose();
   }
@@ -146,13 +60,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   Widget build(BuildContext context) {
     final appsAsync = ref.watch(appsProvider);
     final bannersAsync = ref.watch(bannersProvider);
-    final fdApps = ref.watch(fdroidOtherProvider);
-    final orionAsync = ref.watch(orionAppsProvider);
-    final orionAll = orionAsync.valueOrNull ?? const <AppModel>[];
-    final fdAsync = ref.watch(fdroidAppsProvider);
-    // "first load": nothing to show yet (a silent refresh over an old copy is not loading)
-    final fdLoading = fdAsync.isLoading && !fdAsync.hasValue;
-    final sourcesLoading = (orionAsync.isLoading && !orionAsync.hasValue) || fdLoading;
+    // The big catalogues (F-Droid, Orion) live in the catalogue worker isolate: Home
+    // only receives the small slice it shows (category chips, shelves, bundles,
+    // Orion sections). Until that arrives, DarkStore's own content is already on screen.
+    final feed = ref.watch(homeFeedProvider(_category)).valueOrNull;
+    final sourcesLoading = feed == null || ref.watch(catalogStatusProvider).busy;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -166,113 +78,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               onRetry: () => ref.invalidate(appsProvider),
             ),
             data: (apps) {
-              // Build the category catalogue from both sources. Orion's native
-              // implementation derives category chips from actual catalogue counts
-              // (not zero placeholders), sorts the most useful categories first,
-              // and keeps game genres grouped under one Games category.
-              if (!identical(apps, _categoryAppsSource) ||
-                  !identical(fdApps, _categoryFdSource) ||
-                  !identical(orionAll, _categoryOrionSource)) {
-                final categoryAppsById = <String, AppModel>{};
-                for (final app in apps) {
-                  categoryAppsById.putIfAbsent(app.id, () => app);
-                }
-                for (final app in orionAll) {
-                  categoryAppsById.putIfAbsent(app.id, () => app);
-                }
-                for (final app in fdApps) {
-                  categoryAppsById.putIfAbsent(app.id, () => app);
-                }
-                _categoryAppsMemo = categoryAppsById.values.toList(growable: false);
-                final counts = <String, int>{};
-                final labels = <String>['All'];
-                final seen = <String>{'all'};
-                for (final app in _categoryAppsMemo) {
-                  final category = app.category.trim();
-                  final key = category.toLowerCase();
-                  if (key.isNotEmpty) counts[key] = (counts[key] ?? 0) + 1;
-                  if (category.isNotEmpty && !isGameGenre(category) && seen.add(key)) {
-                    labels.add(category);
-                  }
-                }
-                counts['all'] = _categoryAppsMemo.length;
-                counts['games'] = _categoryAppsMemo
-                    .where((a) => isGameCategory(a.category)).length;
-                if (counts['games']! > 0 && seen.add('games')) labels.add('Games');
-                // Orion's homepageCategoryCards ranks category cards by the
-                // number of matching apps, then alphabetically for stable ties.
-                labels.sort((a, b) {
-                  if (a.toLowerCase() == 'all') return -1;
-                  if (b.toLowerCase() == 'all') return 1;
-                  final byCount = (counts[b.toLowerCase()] ?? 0)
-                      .compareTo(counts[a.toLowerCase()] ?? 0);
-                  return byCount != 0
-                      ? byCount
-                      : a.toLowerCase().compareTo(b.toLowerCase());
-                });
-                _categoryCountsMemo = counts;
-                _categoryLabelsMemo = labels;
-                _categoryAppsSource = apps;
-                _categoryFdSource = fdApps;
-                _categoryOrionSource = orionAll;
-              }
-              final cats = _categoryLabelsMemo;
-              final categoryCounts = _categoryCountsMemo;
+              final cats = feed?.labels ?? const ['All'];
+              final categoryCounts = feed?.counts ?? <String, int>{'all': apps.length};
 
-              _refreshHomeLists(apps);
-              final filtered = _filteredMemo;
-              if (!identical(fdApps, _fdFiltSrc) || _fdFiltCat != _category) {
-                final want = _category.toLowerCase();
-                _fdFiltMemo = _category == 'All'
-                    ? fdApps
-                    : fdApps.where((a) => want == 'games'
-                        ? isGameCategory(a.category)
-                        : a.category.toLowerCase() == want).toList();
-                _fdFiltSrc = fdApps;
-                _fdFiltCat = _category;
-              }
-              final fdFiltered = _fdFiltMemo;
-
-              // Three independent, de-duplicated sources, DarkStore first.
-              if (!identical(apps, _srcApps) ||
-                  !identical(fdFiltered, _srcFd) ||
-                  !identical(orionAll, _srcOrion) ||
-                  _srcCategory != _category) {
-                List<AppModel> uniq(Iterable<AppModel> l) {
-                  final m = <String, AppModel>{};
-                  for (final a in l) {
-                    m.putIfAbsent(a.id, () => a);
-                  }
-                  return m.values.toList(growable: false);
-                }
-                bool inCat(AppModel a) => _category == 'All'
-                    ? true
-                    : (_category.toLowerCase() == 'games'
-                        ? isGameCategory(a.category)
-                        : a.category.toLowerCase() == _category.toLowerCase());
-                _darkMemo = uniq(filtered.where((a) => !a.isFdroid && !a.isOrion));
-                _orionMemo = uniq(orionAll.where(inCat));
-                _fdMemo = uniq([
-                  ...filtered.where((a) => a.isFdroid),
-                  ...fdFiltered,
-                ]);
-                if (_srcCategory != _category) {
-                  _shelves = const [];
-                  _bundles = const [];
-                  _shelvesBusy = true;
-                }
-                _srcApps = apps;
-                _srcFd = fdFiltered;
-                _srcOrion = orionAll;
-                _srcCategory = _category;
-                // Shelves and bundles are heavy (thousands of apps): they are built
-                // in small slices AFTER the data has settled, never inside a frame.
-                _scheduleShelves(_category, _darkMemo, _orionMemo, _fdMemo);
-              }
-              final popular = _popularMemo;
-              final recent = _recentMemo;
-              final upcoming = _upcomingMemo;
-              final recommended = _recommendedMemo;
+              final filtered = _category == 'All'
+                  ? apps
+                  : apps.where((a) => _category.toLowerCase() == 'games'
+                      ? isGameCategory(a.category)
+                      : a.category.toLowerCase() == _category.toLowerCase()).toList();
+              final popular = filtered.where((a) => a.isPopular).toList();
+              final featured = filtered.where((a) => a.isFeatured).toList();
+              final recent = filtered.where((a) => a.isRecent).toList();
+              final upcoming = filtered.where((a) => a.isUpcoming).toList();
+              // DarkStore's own newest apps (by the date they were added; when no date
+              // is available yet, the ones flagged "recent")
+              final dsOnly = filtered
+                  .where((a) => !a.isFdroid && !a.isOrion && !a.isUpcoming && a.isPublic)
+                  .toList();
+              final dated = dsOnly.where((a) => a.addedAt > 0).toList()
+                ..sort((a, b) => b.addedAt.compareTo(a.addedAt));
+              final newest = dated.length >= 2
+                  ? dated
+                  : dsOnly.where((a) => a.isRecent).toList();
+              final recommended =
+                  featured.isNotEmpty ? featured : popular.take(8).toList();
 
               return FeedFade(
                 hidden: feedHidden,
@@ -280,7 +109,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 controller: feedScroll,
                 physics: const BouncingScrollPhysics(
                     parent: AlwaysScrollableScrollPhysics()),
-                cacheExtent: 280,
+                cacheExtent: 600,
                 slivers: [
                   // Header + search bar are ONE floating block, so they hide and
                   // return together (two separate ones overlapped each other).
@@ -360,6 +189,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   if (_category == 'All')
                     const SliverToBoxAdapter(child: CollectionStrip()),
                   SliverToBoxAdapter(child: _SavedShelf(epoch: _catEpoch)),
+                  if (newest.length >= 2)
+                    SliverToBoxAdapter(
+                      child: Reveal(
+                        id: 'home-new-arrivals-$_catEpoch',
+                        index: 0,
+                        child: NewArrivals(apps: newest.take(10).toList(), all: newest),
+                      ),
+                    ),
                   if (recommended.isNotEmpty) ...[
                     SliverToBoxAdapter(
                         child: SectionTitle(ref.tr('sec_recommended'))),
@@ -378,34 +215,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     _hList(recent.take(12).toList(), from: 'recent'),
                   ],
                   // Order: DarkStore first, then bundles, Orion, then categories.
-                  if (_category == 'All' && _bundles.isNotEmpty)
+                  if (feed != null && _category == 'All' && feed.bundles.isNotEmpty)
                     SliverToBoxAdapter(
                       child: Reveal(
                         id: 'home-bundles-$_catEpoch',
-                        child: AppBundlesSection(bundles: _bundles),
+                        child: AppBundlesSection(bundles: feed.bundles),
                       ),
                     ),
-                  if (_category == 'All') ..._orionHomeSections(context, ref),
-                  for (var i = 0; i < _shelves.length; i++)
-                    SliverToBoxAdapter(
-                      child: CategoryShelf(
-                        data: _shelves[i],
-                        index: i,
-                        revealId: 'home-shelf-$_catEpoch-${_shelves[i].id}',
+                  if (feed != null && _category == 'All') ..._orionSections(context, ref, feed.orion),
+                  if (feed != null)
+                    for (var i = 0; i < feed.shelves.length; i++)
+                      SliverToBoxAdapter(
+                        child: CategoryShelf(
+                          data: feed.shelves[i],
+                          index: i,
+                          revealId: 'home-shelf-$_catEpoch-${feed.shelves[i].id}',
+                        ),
                       ),
-                    ),
-                  if (sourcesLoading ||
-                      (_shelves.isEmpty &&
-                          _shelvesBusy &&
-                          (_darkMemo.isNotEmpty || _orionMemo.isNotEmpty || _fdMemo.isNotEmpty)))
-                    const SliverToBoxAdapter(child: ShelfSkeleton()),
-                  if (_shelves.isEmpty && !_shelvesBusy && _darkMemo.isEmpty && _orionMemo.isEmpty && _fdMemo.isEmpty)
-                    const SliverToBoxAdapter(
-                      child: Padding(
-                        padding: EdgeInsets.all(32),
-                        child: Center(child: Text('No apps in this category yet.')),
-                      ),
-                    ),
+                  // placeholders while the catalogues are still being read / refreshed
+                  if (sourcesLoading) const SliverToBoxAdapter(child: ShelfSkeleton()),
                   const SliverToBoxAdapter(child: SizedBox(height: 110)),
                 ],
               ));
@@ -457,28 +285,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   /// Orion storefront sections (hero, lanes, ranked, categories, bundles)
   /// rendered inline in Dark Store — no separate entry card or curated list.
-  List<Widget> _orionHomeSections(BuildContext context, WidgetRef ref) {
-    final async = ref.watch(orionCatalogProvider);
-    final cols = ref.watch(orionStorefrontProvider);
-
-    if (async.isLoading && cols.isEmpty) {
-      return [
-        const SliverToBoxAdapter(
-          child: Padding(
-            padding: EdgeInsets.symmetric(vertical: 24),
-            child: Center(
-              child: SizedBox(
-                width: 22,
-                height: 22,
-                child: CircularProgressIndicator(strokeWidth: 2.2),
-              ),
-            ),
-          ),
-        ),
-      ];
-    }
-    if (cols.isEmpty) return const [];
-
+  List<Widget> _orionSections(
+      BuildContext context, WidgetRef ref, List<OrionCollection> cols) {
     final out = <Widget>[];
     var i = 0;
     for (final c in cols) {
@@ -537,7 +345,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           height: 136,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
-            cacheExtent: 160,
+            cacheExtent: 400,
             addAutomaticKeepAlives: false,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             itemCount: apps.length,
@@ -707,11 +515,7 @@ class _SavedShelf extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ids = ref.watch(wishlistProvider);
     if (ids.isEmpty) return const SizedBox.shrink();
-    final index = ref.watch(appIndexProvider);
-    final apps = [
-      for (final id in ids)
-        if (index[id] != null) index[id]!
-    ];
+    final apps = ref.watch(savedAppsProvider(ids)).valueOrNull ?? const <AppModel>[];
     if (apps.isEmpty) return const SizedBox.shrink();
     return CategoryShelf(
       data: ShelfData('saved', 'Saved for later', apps.take(12).toList(), apps),

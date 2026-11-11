@@ -75,11 +75,20 @@ const List<_Def> _defs = [
 class BundleData {
   final String id, title, description;
   final String? badge;
-  final Color seed;
+  final int seedValue; // (an int so the object can cross isolates)
   final List<AppModel> cover; // four icons on the card
-  final List<AppModel> full; // DarkStore -> Orion -> F-Droid
-  const BundleData(this.id, this.title, this.description, this.badge, this.seed,
-      this.cover, this.full);
+  final List<AppModel> full; // DarkStore -> Orion -> F-Droid (empty when paged by the worker)
+
+  /// Set when the full list lives in the catalogue worker (see [ShelfData.listKey]).
+  final String? listKey;
+  final int fullCount;
+  BundleData(this.id, this.title, this.description, this.badge, Color seed,
+      this.cover, this.full,
+      {this.listKey, this.fullCount = -1})
+      : seedValue = seed.value;
+
+  Color get seed => Color(seedValue);
+  int get count => fullCount >= 0 ? fullCount : full.length;
 }
 
 /// Up to [max] curated bundles over ALL sources (needs [minApps] apps each).
@@ -192,7 +201,7 @@ class AppBundlesSection extends StatelessWidget {
           height: 236,
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
-            cacheExtent: 160,
+            cacheExtent: 400,
             padding: const EdgeInsets.symmetric(horizontal: 12),
             itemCount: bundles.length,
             itemBuilder: (ctx, i) => _BundleCard(
@@ -201,7 +210,9 @@ class AppBundlesSection extends StatelessWidget {
                 ctx,
                 ShelfData('bundle-${bundles[i].id}', bundles[i].title, const [],
                     bundles[i].full,
-                    subtitle: bundles[i].description),
+                    subtitle: bundles[i].description,
+                    listKey: bundles[i].listKey,
+                    fullCount: bundles[i].fullCount),
               ),
             ),
           ),
@@ -287,7 +298,7 @@ class _BundleCard extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: Text('${b.full.length} apps',
+              child: Text('${b.count} apps',
                   style: TextStyle(color: Pal.sub, fontSize: 12)),
             ),
           ]),

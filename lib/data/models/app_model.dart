@@ -37,6 +37,9 @@ class AppModel extends Equatable {
   final String reportsJson;
   final String versionHistoryJson;
 
+  /// When the app was added to the store (ms since epoch, 0 = unknown).
+  final int addedAt;
+
   const AppModel({
     required this.id,
     required this.name,
@@ -71,6 +74,7 @@ class AppModel extends Equatable {
     this.suspensionReason = '',
     this.reportsJson = '',
     this.versionHistoryJson = '',
+    this.addedAt = 0,
   });
 
   /// "18" / "18.5" / "18 MB" -> "18 MB"; empty stays empty.
@@ -154,6 +158,7 @@ class AppModel extends Equatable {
         suspensionReason: suspensionReason,
         reportsJson: reportsJson,
         versionHistoryJson: versionHistoryJson,
+        addedAt: addedAt,
       );
 
   /// Visible in the public catalogue (approved, not suspended, not on hold).
@@ -225,6 +230,7 @@ class AppModel extends Equatable {
       suspensionReason: map['suspensionReason']?.toString() ?? '',
       reportsJson: map['reportsJson']?.toString() ?? '',
       versionHistoryJson: map['versionHistoryJson']?.toString() ?? '',
+      addedAt: parseInt(map['addedAt'], 0),
     );
   }
 
@@ -261,6 +267,7 @@ class AppModel extends Equatable {
         'suspensionReason': suspensionReason,
         'reportsJson': reportsJson,
         'versionHistoryJson': versionHistoryJson,
+        'addedAt': addedAt,
       };
 
   @override

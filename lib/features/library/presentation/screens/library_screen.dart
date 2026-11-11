@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/services/install_status_service.dart';
+import '../../../../core/catalog/catalog_providers.dart';
+import '../../../../core/catalog/catalog_worker.dart';
 import '../../../../core/state/updates_providers.dart';
 import '../../../../data/models/app_model.dart';
 import '../../../../core/utils/providers.dart';
@@ -29,12 +31,22 @@ final installedEntriesProvider =
   if (installed.isEmpty) return const [];
   final updates = await ref.watch(allUpdatesProvider.future);
   final updateByPkg = {for (final a in updates) a.packageName: a};
-  final index = ref.watch(appIndexProvider);
+  final dsAll = ref.watch(appsProvider).valueOrNull ?? const <AppModel>[];
+
+  // DarkStore apps from memory; Orion / F-Droid apps for the installed packages are
+  // looked up in the catalogue worker (the big lists never reach the UI thread).
+  await ref.watch(catalogBootProvider.future);
+  ref.watch(catalogVersionProvider);
+  final others = await CatalogHub.byPackages(installed.keys.toList());
 
   final ds = <AppModel>[], orion = <AppModel>[], fd = <AppModel>[];
-  for (final a in index.values) {
-    if (a.packageName.isEmpty || !installed.containsKey(a.packageName)) continue;
-    (a.isFdroid ? fd : (a.isOrion ? orion : ds)).add(a);
+  for (final a in dsAll) {
+    if (!a.isFdroid && !a.isOrion && a.packageName.isNotEmpty && installed.containsKey(a.packageName)) {
+      ds.add(a);
+    }
+  }
+  for (final a in others) {
+    (a.isFdroid ? fd : orion).add(a);
   }
   final seen = <String>{};
   final list = <InstalledEntry>[];
@@ -71,10 +83,14 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   @override
   Widget build(BuildContext context) {
     final repo = ref.watch(downloadRepositoryProvider);
-    final idx = ref.watch(appIndexProvider);
     ref.watch(languageProvider);
     final allInstalled =
         ref.watch(installedEntriesProvider).valueOrNull ?? const <InstalledEntry>[];
+    // small lookup for the download rows: DarkStore apps + the installed apps
+    final idx = <String, AppModel>{
+      for (final a in ref.watch(appsProvider).valueOrNull ?? const <AppModel>[]) a.id: a,
+      for (final e in allInstalled) e.app.id: e.app,
+    };
     final counts = [0, 0, 0];
     for (final e in allInstalled) {
       counts[_srcOf(e.app)]++;

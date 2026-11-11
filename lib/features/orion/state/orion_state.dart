@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/catalog/catalog_providers.dart';
+import '../../../core/catalog/catalog_worker.dart';
 import '../../../core/state/installed_snapshot.dart';
 import '../../../core/utils/providers.dart';
 import '../../../data/orion/orion_logic.dart';
@@ -25,15 +27,14 @@ final orionInstalledProvider = FutureProvider<Map<String, String>>((ref) async {
           t.status == DownloadStatus.completed ||
           t.status == DownloadStatus.installing)
       .length));
-  final d = await ref.watch(orionCatalogProvider.future);
-  // one native call for the whole phone (was ~1,200 calls on the UI thread)
+  // one native call for the whole phone; the catalogue worker matches the packages
+  // (the UI isolate never needs the whole Orion catalogue just to show a badge)
   final snap = await ref.watch(installedSnapshotProvider.future);
-  final out = <String, String>{};
-  for (final a in d.apps) {
-    final i = a.packageName.isEmpty ? null : snap[a.packageName];
-    if (i != null) out[a.id] = i.versionName;
-  }
-  return out;
+  await ref.watch(catalogBootProvider.future);
+  ref.watch(catalogVersionProvider);
+  return CatalogHub.orionInstalled({
+    for (final e in snap.entries) e.key: e.value.versionName,
+  });
 });
 
 /// Apps with a newer release than the installed build.

@@ -347,7 +347,10 @@ class HomeHeroBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final index = ref.watch(appIndexProvider);
+    // banners point to DarkStore apps: no need for the big catalogues here
+    final index = {
+      for (final a in ref.watch(appsProvider).valueOrNull ?? const <AppModel>[]) a.id: a
+    };
     final items = <HeroItem>[];
     for (final b in banners) {
       final target = b.targetType == 'app' ? index[b.targetValue] : null;

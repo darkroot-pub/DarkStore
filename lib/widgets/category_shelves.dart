@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/catalog/catalog_worker.dart' show CatalogHub;
 import '../core/state/premium_providers.dart';
 import '../core/utils/app_size.dart';
 import '../core/utils/game_categories.dart';
@@ -24,7 +25,15 @@ class ShelfData {
   final List<AppModel> preview;
   final List<AppModel> full;
   final String? subtitle;
-  const ShelfData(this.id, this.title, this.preview, this.full, {this.subtitle});
+
+  /// Set when the full list lives in the catalogue worker isolate and is read page
+  /// by page ([CatalogHub.page]); then [full] is empty and [fullCount] is the size.
+  final String? listKey;
+  final int fullCount;
+  const ShelfData(this.id, this.title, this.preview, this.full,
+      {this.subtitle, this.listKey, this.fullCount = -1});
+
+  int get count => fullCount >= 0 ? fullCount : full.length;
 }
 
 const int _kPreview = 12;
@@ -75,7 +84,7 @@ List<ShelfData> buildCategoryShelves({
   required List<AppModel> fd,
   bool mergeGames = true,
   int minApps = 4,
-  int maxShelves = 10,
+  int maxShelves = 14,
 }) {
   final groups = <String, _G>{};
   final lists = [ds, orion, fd];
@@ -112,7 +121,7 @@ Future<List<ShelfData>> buildCategoryShelvesAsync({
   required List<AppModel> fd,
   bool mergeGames = true,
   int minApps = 4,
-  int maxShelves = 10,
+  int maxShelves = 14,
 }) async {
   final groups = <String, _G>{};
   final lists = [ds, orion, fd];
@@ -271,25 +280,25 @@ class _CategoryShelfState extends State<CategoryShelf> {
     final data = widget.data;
     final revealId = widget.revealId;
     final index = widget.index;
-    final more = data.full.length > data.preview.length;
+    final more = data.count > data.preview.length;
     final body = Padding(
         padding: const EdgeInsets.only(top: 18),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           OrionSectionTitle(data.title,
-              subtitle: '${data.full.length} apps',
+              subtitle: '${data.count} apps',
               onMore: () => showShelfSheet(context, data)),
           SizedBox(
             height: 160,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
-              cacheExtent: 180,
+              cacheExtent: 500,
               addAutomaticKeepAlives: false,
               padding: const EdgeInsets.symmetric(horizontal: 12),
               itemCount: data.preview.length + (more ? 1 : 0),
               itemBuilder: (ctx, i) {
                 if (i == data.preview.length) {
                   return _SeeAllTile(
-                      count: data.full.length - data.preview.length,
+                      count: data.count - data.preview.length,
                       onTap: () => showShelfSheet(ctx, data));
                 }
                 return RepaintBoundary(child: _ShelfTile(app: data.preview[i]));
@@ -406,12 +415,55 @@ class _ShelfSheetState extends ConsumerState<_ShelfSheet> {
   bool _adFree = false, _small = false;
   int _shown = _step;
 
+  // Remote mode: the full list lives in the catalogue worker and is read page by page.
+  List<AppModel> _items = const [];
+  int _total = 0;
+  List<int> _remoteCounts = const [0, 0, 0];
+  bool _fetching = false;
+  int _gen = 0;
+  bool get _remote => widget.data.listKey != null;
+
   static int _srcOf(AppModel a) => a.isFdroid ? 2 : (a.isOrion ? 1 : 0);
 
-  void _reset(VoidCallback f) => setState(() {
-        f();
-        _shown = _step;
+  @override
+  void initState() {
+    super.initState();
+    if (_remote) _fetch(reset: true);
+  }
+
+  Future<void> _fetch({required bool reset}) async {
+    final gen = ++_gen;
+    setState(() => _fetching = true);
+    try {
+      final premium = ref.read(isPremiumProvider);
+      final p = await CatalogHub.page(
+        widget.data.listKey!,
+        source: _src,
+        sort: _sort.index,
+        adFree: _adFree && premium,
+        small: _small && premium,
+        offset: reset ? 0 : _items.length,
+        limit: _step,
+      );
+      if (!mounted || gen != _gen) return;
+      setState(() {
+        _items = reset ? p.items : [..._items, ...p.items];
+        _total = p.total;
+        _remoteCounts = p.sourceCounts;
+        _fetching = false;
       });
+    } catch (_) {
+      if (mounted && gen == _gen) setState(() => _fetching = false);
+    }
+  }
+
+  void _reset(VoidCallback f) {
+    setState(() {
+      f();
+      _shown = _step;
+    });
+    if (_remote) _fetch(reset: true);
+  }
 
   void _gate() {
     final m = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
@@ -459,34 +511,45 @@ class _ShelfSheetState extends ConsumerState<_ShelfSheet> {
   @override
   Widget build(BuildContext context) {
     final premium = ref.watch(isPremiumProvider);
-    final all = widget.data.full;
-    final counts = [0, 0, 0];
-    for (final a in all) {
-      counts[_srcOf(a)]++;
+    final remote = _remote;
+    final all = remote ? const <AppModel>[] : widget.data.full;
+    var counts = [0, 0, 0];
+    if (remote) {
+      counts = _remoteCounts;
+    } else {
+      for (final a in all) {
+        counts[_srcOf(a)]++;
+      }
     }
     final multi = counts.where((c) => c > 0).length > 1;
     final adFree = _adFree && premium, small = _small && premium;
-    var list = all.where((a) {
-      if (_src >= 0 && _srcOf(a) != _src) return false;
-      if (adFree && a.hasAds) return false;
-      if (small) {
-        final mb = AppSize.parse(a.size)?.mb;
-        if (mb == null || mb > 25) return false;
+    var list = remote
+        ? _items
+        : all.where((a) {
+            if (_src >= 0 && _srcOf(a) != _src) return false;
+            if (adFree && a.hasAds) return false;
+            if (small) {
+              final mb = AppSize.parse(a.size)?.mb;
+              if (mb == null || mb > 25) return false;
+            }
+            return true;
+          }).toList();
+    if (!remote) {
+      switch (_sort) {
+        case _Sort.top:
+          break;
+        case _Sort.az:
+          list.sort(_byName);
+        case _Sort.rating:
+          list.sort((a, b) {
+            final c = b.rating.compareTo(a.rating);
+            return c != 0 ? c : _byName(a, b);
+          });
       }
-      return true;
-    }).toList();
-    switch (_sort) {
-      case _Sort.top:
-        break;
-      case _Sort.az:
-        list.sort(_byName);
-      case _Sort.rating:
-        list.sort((a, b) {
-          final c = b.rating.compareTo(a.rating);
-          return c != 0 ? c : _byName(a, b);
-        });
     }
-    final shown = math.min(_shown, list.length);
+    final totalCount = remote ? _total : list.length;
+    final shown = remote ? list.length : math.min(_shown, list.length);
+    final allCount = remote ? counts.fold<int>(0, (x, y) => x + y) : all.length;
     const names = ['DarkStore', 'Orion', 'F-Droid'];
 
     return DraggableScrollableSheet(
@@ -507,7 +570,7 @@ class _ShelfSheetState extends ConsumerState<_ShelfSheet> {
                     color: Pal.line, borderRadius: BorderRadius.circular(4))),
           ),
           OrionSectionTitle(widget.data.title,
-              subtitle: widget.data.subtitle ?? '${all.length} apps'),
+              subtitle: widget.data.subtitle ?? '${widget.data.count} apps'),
           SizedBox(
             height: 44,
             child: ListView(
@@ -517,7 +580,7 @@ class _ShelfSheetState extends ConsumerState<_ShelfSheet> {
                 if (multi) ...[
                   _chip('All',
                       on: _src < 0,
-                      count: all.length,
+                      count: allCount,
                       onTap: () => _reset(() => _src = -1)),
                   for (var s = 0; s < 3; s++)
                     if (counts[s] > 0)
@@ -546,7 +609,12 @@ class _ShelfSheetState extends ConsumerState<_ShelfSheet> {
               ],
             ),
           ),
-          if (list.isEmpty)
+          if (remote && _fetching && list.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(40),
+              child: Center(child: CircularProgressIndicator(strokeWidth: 2.4)),
+            )
+          else if (list.isEmpty)
             Padding(
               padding: const EdgeInsets.all(32),
               child: Center(
@@ -563,14 +631,21 @@ class _ShelfSheetState extends ConsumerState<_ShelfSheet> {
                 router.push('/app/${a.id}');
               },
             ),
-          if (shown < list.length)
+          if (shown < totalCount)
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
               child: FilledButton.tonal(
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                onPressed: () => setState(() => _shown += _step),
-                child: Text(
-                    'Show ${math.min(_step, list.length - shown)} more · ${list.length - shown} left'),
+                onPressed: remote
+                    ? (_fetching ? null : () => _fetch(reset: false))
+                    : () => setState(() => _shown += _step),
+                child: _fetching && remote
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2))
+                    : Text(
+                        'Show ${math.min(_step, totalCount - shown)} more · ${totalCount - shown} left'),
               ),
             ),
         ],

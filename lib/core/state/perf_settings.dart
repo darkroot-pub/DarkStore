@@ -24,6 +24,7 @@ class PerfSettings {
   static final ValueNotifier<bool> highRefresh = ValueNotifier(true);
   static const MethodChannel _display = MethodChannel('com.darkstore.darkroot/display');
   static bool lowEnd = false;
+
   static bool _loaded = false;
 
   static PerfMode get effective => mode.value == PerfMode.auto
