@@ -223,7 +223,10 @@ class _PublishedApps extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final all = ref.watch(appsProvider).valueOrNull ?? const <AppModel>[];
-    final mine = all.where((a) => a.ownerUid == uid).toList();
+    final mail = email.toLowerCase();
+final mine = mail.isEmpty
+    ? const <AppModel>[]
+    : all.where((a) => a.submittedBy.toLowerCase() == mail).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
