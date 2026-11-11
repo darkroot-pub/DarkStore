@@ -1,6 +1,7 @@
 import '../catalog/catalog_providers.dart';
 import '../catalog/catalog_worker.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'game_categories.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -141,7 +142,7 @@ final fdroidProgressProvider = StateProvider<FdroidProgress>(
 /// Fires once the first screen has been drawn plus a short idle moment, so the
 /// catalogue work (Orion, F-Droid) never lands inside the first frames.
 final startupIdleProvider = FutureProvider<void>((ref) async {
-  await WidgetsBinding.instance.endOfFrame;
+  await SchedulerBinding.instance.endOfFrame;
   await Future<void>.delayed(const Duration(milliseconds: 450));
 });
 
