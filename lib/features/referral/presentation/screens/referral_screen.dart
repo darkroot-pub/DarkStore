@@ -88,7 +88,7 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
                 padding: const EdgeInsets.fromLTRB(8, 4, 12, 8),
                 child: Row(
                   children: [
-                    IconButton(
+                    IconButton(tooltip: 'Back', 
                       onPressed: () => Navigator.pop(context),
                       icon: const Icon(Icons.arrow_back_ios_new, size: 20),
                     ),
@@ -167,7 +167,7 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
                                           ),
                                         ),
                                       ),
-                                      IconButton(
+                                      IconButton(tooltip: 'Copy', 
                                         onPressed: () {
                                           Clipboard.setData(
                                               ClipboardData(text: code));
@@ -177,7 +177,7 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
                                         },
                                         icon: const Icon(Icons.copy),
                                       ),
-                                      IconButton(
+                                      IconButton(tooltip: 'Share', 
                                         onPressed: () {
                                           Share.share(
                                             'Join DarkRoot Store with my code $code\n${ShareLinks.inviteLink(code)}',

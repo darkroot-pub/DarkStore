@@ -341,7 +341,6 @@ class _AppDetailsScreenState extends ConsumerState<AppDetailsScreen>
                 ),
               ),
               SliverToBoxAdapter(child: AppFactsCard(app: app)),
-              SliverToBoxAdapter(child: AppNotesCard(appId: app.id)),
               SliverToBoxAdapter(
                 // Only this block listens to the download (≤4 updates/s); the
                 // rest of the page is not rebuilt while a download runs.
@@ -629,6 +628,7 @@ class _AppDetailsScreenState extends ConsumerState<AppDetailsScreen>
 
               SliverToBoxAdapter(child: WhatsNewSection(app: app)),
               SliverToBoxAdapter(child: DeveloperCard(app: app)),
+              SliverToBoxAdapter(child: AppNotesCard(appId: app.id)),
               SliverToBoxAdapter(child: MoreFromDeveloper(app: app)),
 
               // Reviews header
@@ -825,7 +825,7 @@ class _AppDetailsScreenState extends ConsumerState<AppDetailsScreen>
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: List.generate(5, (i) {
-                      return IconButton(
+                      return IconButton(tooltip: '${i + 1} ${i == 0 ? 'star' : 'stars'}', 
                         onPressed: () => setDialogState(() => stars = i + 1),
                         icon: Icon(
                           i < stars

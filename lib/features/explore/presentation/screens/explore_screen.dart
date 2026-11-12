@@ -223,7 +223,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
               ],
             ),
           ),
-          IconButton(
+          IconButton(tooltip: 'Search', 
             onPressed: () => context.push('/search'),
             icon: Icon(Icons.search_rounded, color: Pal.ink, size: 26),
           ),

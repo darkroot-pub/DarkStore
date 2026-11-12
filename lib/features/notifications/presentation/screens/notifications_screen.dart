@@ -81,7 +81,7 @@ class NotificationsScreen extends ConsumerWidget {
                       },
                       icon: const Icon(Icons.done_all_rounded),
                     ),
-                    IconButton(
+                    IconButton(tooltip: 'Refresh', 
                       onPressed: () => ref.invalidate(noticesProvider),
                       icon: const Icon(Icons.refresh_rounded),
                     ),

@@ -219,7 +219,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
                 child: Row(
                   children: [
-                    IconButton(
+                    IconButton(tooltip: 'Back', 
                       onPressed: () => context.safeBack(),
                       icon: const Icon(Icons.arrow_back_ios_new, size: 20),
                     ),

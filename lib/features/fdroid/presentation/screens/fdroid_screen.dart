@@ -71,7 +71,7 @@ class _FdroidScreenState extends ConsumerState<FdroidScreen> {
                 padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
                 child: Row(
                   children: [
-                    IconButton(
+                    IconButton(tooltip: 'Back', 
                       onPressed: () => context.pop(),
                       icon: const Icon(Icons.arrow_back_ios_new, size: 20),
                     ),

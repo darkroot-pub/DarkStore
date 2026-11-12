@@ -543,24 +543,39 @@ class _CatalogPagerState extends ConsumerState<CatalogPager> {
   }
 
   Widget _pageBar(int page, int pages, int from, int to, int total) {
-    Widget arrow(IconData i, bool on, VoidCallback t) => GestureDetector(
-          onTap: on ? t : null,
-          child: Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: Pal.surface,
-              shape: BoxShape.circle,
-              border: Border.all(color: Pal.line),
+    Widget arrow(IconData i, bool on, VoidCallback t, String label) => Semantics(
+          button: true,
+          enabled: on,
+          label: label,
+          excludeSemantics: true,
+          child: SizedBox(
+            width: 48,
+            height: 48,
+            child: Center(
+              child: Material(
+                color: Pal.surface,
+                shape: CircleBorder(side: BorderSide(color: Pal.line)),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: on ? t : null,
+                  child: SizedBox(
+                    width: 40,
+                    height: 40,
+                    child: Icon(i,
+                        size: 22,
+                        color: on ? Pal.ink : Pal.mute.withOpacity(.4)),
+                  ),
+                ),
+              ),
             ),
-            child: Icon(i, size: 20, color: on ? Pal.ink : Pal.mute.withOpacity(.4)),
           ),
         );
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 14, 12, 0),
       child: Column(children: [
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          arrow(Icons.chevron_left_rounded, page > 0, () => _goPage(page - 1)),
+          arrow(Icons.chevron_left_rounded, page > 0, () => _goPage(page - 1),
+              'Previous page'),
           const SizedBox(width: 6),
           Flexible(
             child: SingleChildScrollView(
@@ -571,25 +586,44 @@ class _CatalogPagerState extends ConsumerState<CatalogPager> {
                       ? Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 4),
                           child: Text('…', style: TextStyle(color: Pal.mute)))
-                      : GestureDetector(
-                          onTap: () => _goPage(p),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            curve: Curves.easeOutCubic,
-                            constraints: const BoxConstraints(minWidth: 36),
-                            height: 36,
-                            margin: const EdgeInsets.symmetric(horizontal: 2),
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: p == page ? Pal.accent : Colors.transparent,
-                              borderRadius: BorderRadius.circular(18),
+                      : Semantics(
+                          button: true,
+                          selected: p == page,
+                          label: 'Page ${p + 1}',
+                          excludeSemantics: true,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(24),
+                            onTap: () => _goPage(p),
+                            child: SizedBox(
+                              height: 48,
+                              child: Center(
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 200),
+                                  curve: Curves.easeOutCubic,
+                                  constraints:
+                                      const BoxConstraints(minWidth: 36),
+                                  height: 36,
+                                  margin:
+                                      const EdgeInsets.symmetric(horizontal: 2),
+                                  padding:
+                                      const EdgeInsets.symmetric(horizontal: 8),
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: p == page
+                                        ? Pal.accent
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(18),
+                                  ),
+                                  child: Text('${p + 1}',
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 13,
+                                          color: p == page
+                                              ? Colors.white
+                                              : Pal.ink)),
+                                ),
+                              ),
                             ),
-                            child: Text('${p + 1}',
-                                style: TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 13,
-                                    color: p == page ? Colors.white : Pal.ink)),
                           ),
                         ),
               ]),
@@ -597,7 +631,7 @@ class _CatalogPagerState extends ConsumerState<CatalogPager> {
           ),
           const SizedBox(width: 6),
           arrow(Icons.chevron_right_rounded, page < pages - 1,
-              () => _goPage(page + 1)),
+              () => _goPage(page + 1), 'Next page'),
         ]),
         const SizedBox(height: 8),
         GestureDetector(

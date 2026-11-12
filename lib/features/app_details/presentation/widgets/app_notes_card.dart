@@ -78,7 +78,7 @@ class _AppNotesCardState extends ConsumerState<AppNotesCard> {
     final premium = ref.watch(isPremiumProvider);
     final gold = Pal.gold;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       child: AnimatedSize(
         duration: const Duration(milliseconds: 220),
         curve: Curves.easeOutCubic,

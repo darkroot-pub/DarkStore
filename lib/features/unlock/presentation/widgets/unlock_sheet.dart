@@ -208,7 +208,7 @@ class _UnlockSheetState extends ConsumerState<UnlockSheet> {
             AppIcon(url: widget.app.logo, size: 56, radius: 14),
             const SizedBox(width: 12),
             Expanded(child: Text(widget.app.name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800))),
-            IconButton(onPressed: busy ? null : () => Navigator.pop(context, false), icon: const Icon(Icons.close)),
+            IconButton(tooltip: 'Close', onPressed: busy ? null : () => Navigator.pop(context, false), icon: const Icon(Icons.close)),
           ]),
           const SizedBox(height: 14),
           if (p == _P.success) ..._success() else ...[

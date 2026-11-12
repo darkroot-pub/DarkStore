@@ -227,7 +227,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                                         child: Text(tr('install')),
                                       ),
                                     const Spacer(),
-                                    IconButton(
+                                    IconButton(tooltip: 'Delete', 
                                       onPressed: () async {
                                         await repo.deleteDownload(t.appId);
                                         if (!mounted) return;

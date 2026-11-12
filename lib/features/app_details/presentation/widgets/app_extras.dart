@@ -533,38 +533,96 @@ Future<void> showScreenshotViewer(
 ) {
   return showDialog<void>(
     context: context,
-    builder: (ctx) {
-      final ctrl = PageController(initialPage: initial);
-      return Dialog.fullscreen(
-        backgroundColor: Colors.black,
-        child: Stack(
-          children: [
-            PageView.builder(
-              controller: ctrl,
-              itemCount: urls.length,
-              itemBuilder: (_, i) => InteractiveViewer(
-                maxScale: 5,
-                child: Center(
-                  child: NetImage(urls[i], fit: BoxFit.contain),
-                ),
-              ),
-            ),
-            Positioned(
-              top: 12,
-              right: 12,
-              child: SafeArea(
-                child: IconButton(
-                  tooltip: MaterialLocalizations.of(ctx).closeButtonTooltip,
-                  onPressed: () => Navigator.pop(ctx),
-                  icon: const Icon(Icons.close, color: Colors.white),
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    },
+    builder: (ctx) => _ShotPager(urls: urls, initial: initial),
   );
+}
+
+/// Owns (and disposes) the page controller, which the old dialog builder leaked on
+/// every open.
+class _ShotPager extends StatefulWidget {
+  final List<String> urls;
+  final int initial;
+  const _ShotPager({required this.urls, required this.initial});
+
+  @override
+  State<_ShotPager> createState() => _ShotPagerState();
+}
+
+class _ShotPagerState extends State<_ShotPager> {
+  late final PageController _ctrl = PageController(initialPage: widget.initial);
+  late int _page = widget.initial;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final urls = widget.urls;
+    return Dialog.fullscreen(
+      backgroundColor: Colors.black,
+      child: Stack(
+        children: [
+          PageView.builder(
+            controller: _ctrl,
+            itemCount: urls.length,
+            onPageChanged: (i) => setState(() => _page = i),
+            itemBuilder: (_, i) => InteractiveViewer(
+              maxScale: 5,
+              child: Center(
+                child: NetImage(urls[i], fit: BoxFit.contain),
+              ),
+            ),
+          ),
+          Positioned(
+            top: 12,
+            right: 12,
+            child: SafeArea(
+              child: IconButton(
+                tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.close, color: Colors.white),
+              ),
+            ),
+          ),
+          if (urls.length > 1)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: Semantics(
+                    label: 'Screenshot ${_page + 1} of ${urls.length}',
+                    excludeSemantics: true,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        for (var i = 0; i < urls.length; i++)
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            curve: Curves.easeOut,
+                            margin: const EdgeInsets.symmetric(horizontal: 3),
+                            width: i == _page ? 18 : 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: i == _page ? Colors.white : Colors.white38,
+                              borderRadius: BorderRadius.circular(3),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Small tile used in the info row (size / version / ads / reviews).

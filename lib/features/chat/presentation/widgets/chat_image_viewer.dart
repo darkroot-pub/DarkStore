@@ -49,7 +49,7 @@ class _ViewerState extends State<_Viewer> {
         ),
         SafeArea(
           child: Row(children: [
-            IconButton(icon: const Icon(Icons.close, color: Colors.white), onPressed: () => Navigator.pop(context)),
+            IconButton(tooltip: 'Close', icon: const Icon(Icons.close, color: Colors.white), onPressed: () => Navigator.pop(context)),
             Expanded(child: Text(widget.urls.length > 1 ? '${_i + 1} / ${widget.urls.length}' : '', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70))),
             IconButton(tooltip: 'Copy link', icon: const Icon(Icons.link, color: Colors.white), onPressed: () => copyLink(context, url)),
             IconButton(tooltip: 'Open in browser', icon: const Icon(Icons.open_in_new, color: Colors.white), onPressed: () => openLink(context, url)),

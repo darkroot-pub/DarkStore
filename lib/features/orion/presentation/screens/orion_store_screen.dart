@@ -140,7 +140,7 @@ class _OrionStoreScreenState extends ConsumerState<OrionStoreScreen> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
       child: Row(children: [
-        IconButton(
+        IconButton(tooltip: 'Back', 
           onPressed: () {
             // updates opened from inside this screen go back to the storefront;
             // opened directly from Home they go back to Home
@@ -197,7 +197,7 @@ class _OrionStoreScreenState extends ConsumerState<OrionStoreScreen> {
           icon: Icon(Icons.search_rounded, color: Pal.sub),
           suffixIcon: _query.isEmpty
               ? null
-              : IconButton(
+              : IconButton(tooltip: 'Close', 
                   icon: const Icon(Icons.close_rounded),
                   onPressed: () {
                     _search.clear();

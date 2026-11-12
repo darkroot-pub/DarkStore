@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import '../../../auth/presentation/screens/email_verification_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/services/push_service.dart';
 import '../../../../core/services/user_service.dart';
@@ -20,6 +19,7 @@ import '../../../../theme/palette.dart';
 import '../../../../widgets/app_dialog.dart';
 import '../../../../widgets/smart_image.dart';
 import '../../../../widgets/security_status.dart';
+import '../../../../widgets/link_chip.dart';
 import '../../../../core/state/perf_settings.dart';
 import '../../../orion/presentation/widgets/orion_motion.dart' show Reveal, SpringTap, orionBlob, orionTonal;
 
@@ -244,15 +244,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
     if (!ok) return;
     await _run(() => ref.read(authServiceProvider).signOut());
-  }
-
-  Future<void> _open(String url) async {
-    var u = url.trim();
-    if (!u.startsWith('http')) u = 'https://$u';
-    final uri = Uri.tryParse(u);
-    if (uri == null || !await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-      _toast('Could not open $url');
-    }
   }
 
   @override
@@ -481,23 +472,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       if ((profile?.devWebsite ?? '').isNotEmpty ||
           (profile?.devGithub ?? '').isNotEmpty) ...[
         const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          children: [
+        LinkChipRow(
+          alignment: WrapAlignment.center,
+          chips: [
             if (profile!.devWebsite.isNotEmpty)
-              ActionChip(
-                avatar: const Icon(Icons.language, size: 16),
-                label: const Text('Website'),
-                onPressed: () => _open(profile.devWebsite),
-              ),
+              LinkChip(url: profile.devWebsite, kind: LinkKind.website),
             if (profile.devGithub.isNotEmpty)
-              ActionChip(
-                avatar: const Icon(Icons.code, size: 16),
-                label: const Text('GitHub'),
-                onPressed: () => _open(profile.devGithub.startsWith('http')
-                    ? profile.devGithub
-                    : 'github.com/${profile.devGithub}'),
-              ),
+              LinkChip(
+                  url: profile.devGithub,
+                  kind: LinkKind.github,
+                  githubHandle: true),
           ],
         ),
       ],

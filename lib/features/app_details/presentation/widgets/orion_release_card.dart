@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../data/models/app_model.dart';
 import '../../../../data/orion/orion_arch.dart';
@@ -7,6 +6,7 @@ import '../../../../data/orion/orion_catalog.dart';
 import '../../../../data/orion/orion_models.dart';
 import '../../../../data/orion/orion_service.dart';
 import '../../../../theme/palette.dart';
+import '../../../../widgets/link_chip.dart';
 
 /// Release block of an Orion app: stream (Stable / Beta / Alpha / Nightly),
 /// version, date, the CPU build that will be installed, release notes,
@@ -50,12 +50,6 @@ class _OrionReleaseCardState extends State<OrionReleaseCard> {
     if (b == null || b <= 0) return '';
     final mb = b / (1024 * 1024);
     return mb >= 1 ? '${mb.toStringAsFixed(1)} MB' : '${(b / 1024).round()} KB';
-  }
-
-  Future<void> _open(String url) async {
-    final u = Uri.tryParse(url);
-    if (u == null || !(u.isScheme('http') || u.isScheme('https'))) return;
-    await launchUrl(u, mode: LaunchMode.externalApplication);
   }
 
   String _releasePage(OrionApp o, OrionVersionOption opt) {
@@ -253,25 +247,14 @@ class _OrionReleaseCardState extends State<OrionReleaseCard> {
 
   Widget _links(OrionApp o, OrionVersionOption? opt) {
     final page = opt == null ? '' : _releasePage(o, opt);
-    return Wrap(spacing: 4, children: [
-      if (page.isNotEmpty)
-        TextButton.icon(
-          onPressed: () => _open(page),
-          icon: const Icon(Icons.open_in_new, size: 16),
-          label: const Text('Release page'),
-        ),
+    return LinkChipRow(chips: [
+      if (page.isNotEmpty) LinkChip(url: page, kind: LinkKind.release),
       if (o.repoUrl.isNotEmpty)
-        TextButton.icon(
-          onPressed: () => _open(o.repoUrl),
-          icon: const Icon(Icons.code, size: 16),
-          label: const Text('Source'),
-        ),
+        LinkChip(
+            url: o.repoUrl,
+            kind: o.repoUrl.contains('github.com') ? LinkKind.github : LinkKind.source),
       if (o.officialSite.isNotEmpty)
-        TextButton.icon(
-          onPressed: () => _open(o.officialSite),
-          icon: const Icon(Icons.language, size: 16),
-          label: const Text('Website'),
-        ),
+        LinkChip(url: o.officialSite, kind: LinkKind.website),
     ]);
   }
 }

@@ -381,14 +381,15 @@ class AppTileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    final shape = BorderRadius.circular(20);
+    return Semantics(
+      button: onTap != null,
+      label: subtitle.isEmpty ? name : '$name, $subtitle',
+      excludeSemantics: true,
       onTap: onTap,
-      child: Container(
-        width: 112,
-        padding: const EdgeInsets.fromLTRB(10, 12, 10, 10),
+      child: DecoratedBox(
         decoration: BoxDecoration(
-          color: Pal.surface,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: shape,
           boxShadow: [
             BoxShadow(
               color: Colors.black.withOpacity(0.05),
@@ -397,6 +398,16 @@ class AppTileCard extends StatelessWidget {
             ),
           ],
         ),
+        // Material + InkWell so the tile ripples (a bare GestureDetector gives no feedback).
+        child: Material(
+          color: Pal.surface,
+          borderRadius: shape,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Container(
+              width: 112,
+              padding: const EdgeInsets.fromLTRB(10, 12, 10, 10),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
@@ -414,39 +425,56 @@ class AppTileCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            Text(
-              name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: Pal.ink,
-                height: 1.2,
+            // Always two lines tall, so one-line and two-line names leave the
+            // subtitle / rating on the same baseline across the whole grid row.
+            SizedBox(
+              height: MediaQuery.textScalerOf(context).scale(29),
+              width: double.infinity,
+              child: Center(
+                child: Text(
+                  name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: Pal.ink,
+                    height: 1.2,
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: 6),
-            if (rating != null && rating! > 0)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    rating!.toStringAsFixed(1),
-                    style: TextStyle(fontSize: 11, color: Pal.sub),
-                  ),
-                  const SizedBox(width: 2),
-                  const Icon(Icons.star_rounded, size: 13, color: Color(0xFFFFB800)),
-                ],
-              )
-            else if (subtitle.isNotEmpty)
-              Text(
-                subtitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 11, color: Pal.mute),
+            SizedBox(
+              height: MediaQuery.textScalerOf(context).scale(16),
+              width: double.infinity,
+              child: Center(
+                child: rating != null && rating! > 0
+                    ? Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            rating!.toStringAsFixed(1),
+                            style: TextStyle(fontSize: 11, color: Pal.sub),
+                          ),
+                          const SizedBox(width: 2),
+                          const Icon(Icons.star_rounded,
+                              size: 13, color: Color(0xFFFFB800)),
+                        ],
+                      )
+                    : Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 11, color: Pal.mute),
+                      ),
               ),
+            ),
           ],
+        ),
+            ),
+          ),
         ),
       ),
     );

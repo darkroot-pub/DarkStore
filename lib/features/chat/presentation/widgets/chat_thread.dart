@@ -605,7 +605,7 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
                       ),
                     ),
                   ),
-                  IconButton(
+                  IconButton(tooltip: 'Cancel edit', 
                     visualDensity: VisualDensity.compact,
                     icon: const Icon(Icons.close, size: 18),
                     onPressed: () => setState(() {
@@ -621,7 +621,7 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
           Row(
             children: [
               if (editing == null)
-                IconButton(
+                IconButton(tooltip: 'Attach photo', 
                   onPressed: (_sending || _uploading) ? null : _attach,
                   icon: Icon(Icons.add_photo_alternate_outlined,
                       color: Pal.sub),
@@ -653,7 +653,7 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       ),
                     )
-                  : IconButton(
+                  : IconButton(tooltip: editing != null ? 'Save edit' : 'Send', 
                       onPressed: _pending.isNotEmpty ? _sendPhotos : _send,
                       icon: Icon(
                         editing != null

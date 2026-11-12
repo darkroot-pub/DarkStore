@@ -220,7 +220,7 @@ class _AgreementScreenState extends State<AgreementScreen> {
                       ),
                     ),
                     if (!widget.required)
-                      IconButton(
+                      IconButton(tooltip: 'Close', 
                         onPressed: () => Navigator.of(context).pop(false),
                         icon: Icon(Icons.close_rounded, color: Pal.sub),
                       ),

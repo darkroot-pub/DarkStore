@@ -147,7 +147,7 @@ class _DownloadTile extends StatelessWidget {
                 const SizedBox(width: 8),
               ],
               const Spacer(),
-              IconButton(
+              IconButton(tooltip: 'Delete', 
                 onPressed: onDelete,
                 icon: const Icon(Icons.delete_outline, size: 20),
                 color: Pal.mute,
