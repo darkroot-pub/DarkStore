@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import '../../data/datasources/supabase_extra_datasource.dart';
+import '../../data/supabase/sb.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -98,6 +99,53 @@ class TermsService {
       return false;
     }
     return stored != key;
+  }
+
+  // ---- per account (the agreement is shown after sign-in / sign-up) ----
+  static String _uidKey(String uid) => 'terms_accepted_key_$uid';
+
+  /// True when [uid] has not accepted this text yet (on this phone).
+  Future<bool> needsAcceptanceFor(String uid, Map<String, String> policy) async {
+    final stored = (await SharedPreferences.getInstance()).getString(_uidKey(uid));
+    if (policy['fallback'] == '1') return stored == null; // offline: any earlier acceptance counts
+    return stored != keyOf(policy);
+  }
+
+  /// Did this account already accept exactly this text (on another phone)?
+  Future<bool> acceptedOnServer(String uid, Map<String, String> policy) async {
+    if (policy['fallback'] == '1') return false;
+    try {
+      final row = await Sb.c
+          .from('terms_agreements')
+          .select('version')
+          .eq('uid', uid)
+          .maybeSingle()
+          .timeout(const Duration(seconds: 4));
+      return row != null && row['version'] == keyOf(policy);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> rememberFor(String uid, Map<String, String> policy) async {
+    final p = await SharedPreferences.getInstance();
+    if (policy['fallback'] != '1') await p.setString(_uidKey(uid), keyOf(policy));
+    await p.setBool(_kLegacy, true);
+  }
+
+  /// Saves the acceptance on the phone and (best effort) in `terms_agreements`.
+  Future<void> acceptFor(String uid, Map<String, String> policy,
+      {String email = '', String name = ''}) async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_uidKey(uid),
+        policy['fallback'] == '1' ? 'offline' : keyOf(policy));
+    await accept(policy);
+    try {
+      await SupabaseExtraDatasource().saveTermsAgreement(
+          id: uid, email: email, name: name, version: keyOf(policy));
+    } catch (e) {
+      debugPrint('saveTermsAgreement: $e');
+    }
   }
 
   Future<void> accept([Map<String, String>? policy]) async {

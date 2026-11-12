@@ -122,20 +122,23 @@ class OrionCatalog {
 
   /// Makes sure a fresh catalogue is ON DISK without keeping it in the UI isolate
   /// (the catalogue worker reads the file itself). No-op while the file is fresh.
-  static Future<void> ensureCache() async {
+  /// Returns true only when the file on disk was actually replaced.
+  static Future<bool> ensureCache() async {
     try {
       final f = await _file(_catalogFile);
       if (await f.exists()) {
         final age = DateTime.now().difference(await f.lastModified());
-        if (age < _fresh) return;
+        if (age < _fresh) return false;
       }
     } catch (_) {}
     final cached = await _readCache();
     try {
       final fresh = await _fetch(cached?.apps ?? const <OrionApp>[]);
       await _writeCache(fresh);
+      return true;
     } catch (e) {
       if (cached == null) rethrow; // an old copy on disk keeps working
+      return false;
     }
   }
 

@@ -22,6 +22,7 @@ import '../../../../core/services/install_status_service.dart';
 import 'package:flutter/services.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../widgets/app_extras.dart';
+import '../widgets/app_notes_card.dart';
 import '../widgets/orion_release_card.dart';
 import '../../../../data/orion/orion_service.dart';
 import '../../../unlock/presentation/widgets/unlock_sheet.dart';
@@ -340,6 +341,7 @@ class _AppDetailsScreenState extends ConsumerState<AppDetailsScreen>
                 ),
               ),
               SliverToBoxAdapter(child: AppFactsCard(app: app)),
+              SliverToBoxAdapter(child: AppNotesCard(appId: app.id)),
               SliverToBoxAdapter(
                 // Only this block listens to the download (≤4 updates/s); the
                 // rest of the page is not rebuilt while a download runs.

@@ -12,8 +12,6 @@ import '../../../../core/services/auth_service.dart';
 import '../../../../core/services/device_guard_service.dart';
 import '../../../../core/session/session_store.dart';
 import '../../../../core/services/push_service.dart';
-import '../../../../core/services/terms_service.dart';
-import '../../../../widgets/agreement_screen.dart';
 import '../../../../widgets/app_dialog.dart';
 
 enum _Mode { login, signup, forgot }
@@ -89,23 +87,6 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
-  /// Terms & Community Agreement before the first sign-in / sign-up.
-  Future<bool> _agreed() async {
-    final terms = TermsService();
-    // Already accepted this exact text on this phone: no waiting for the network, refresh quietly.
-    final cached = await terms.cachedPolicy();
-    if (cached != null && !await terms.needsAcceptance(cached)) {
-      unawaited(terms.fetchPolicy());
-      return true;
-    }
-    final policy = await terms.fetchPolicy();
-    if (!await terms.needsAcceptance(policy)) return true;
-    if (!mounted) return false;
-    final ok = await showAgreement(context, policy: policy, required: true);
-    if (ok) await terms.accept(policy);
-    return ok;
-  }
-
   Future<void> _run(Future<void> Function() fn) async {
     setState(() => _busy = true);
     final sw = Stopwatch()..start();
@@ -165,7 +146,6 @@ class _AuthScreenState extends State<AuthScreen> {
       _toast('Please enter a display name.');
       return;
     }
-    if (!await _agreed()) return;
     final router = GoRouter.of(context);
 
     await _run(() async {
@@ -193,7 +173,6 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   Future<void> _google() async {
-    if (!await _agreed()) return;
     await _run(() async {
       try {
         final cred = await _auth.signInWithGoogle();

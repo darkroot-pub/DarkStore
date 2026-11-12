@@ -44,6 +44,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   /// Bumped on every category pick; list rows and shelves get new reveal ids,
   /// so their entrance animation replays each time instead of only once.
   int _catEpoch = 0;
+  final Map<String, HomeFeed> _feedCache = {};
   @override
   void initState() {
     super.initState();
@@ -63,7 +64,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     // The big catalogues (F-Droid, Orion) live in the catalogue worker isolate: Home
     // only receives the small slice it shows (category chips, shelves, bundles,
     // Orion sections). Until that arrives, DarkStore's own content is already on screen.
-    final feed = ref.watch(homeFeedProvider(_category)).valueOrNull;
+    // Each category has its own provider instance (it starts empty). Remember the last answer per
+    // category so switching back is instant and the shelves never vanish while it reloads.
+    final fresh = ref.watch(homeFeedProvider(_category)).valueOrNull;
+    if (fresh != null) _feedCache[_category] = fresh;
+    final feed = fresh ?? _feedCache[_category];
     final sourcesLoading = feed == null || ref.watch(catalogStatusProvider.select((s) => s.busy));
 
     return Scaffold(
@@ -172,17 +177,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                             ),
                         ],
                       ),
-                      onPick: (category) {
+                      onPick: (category) async {
+                        if (category == _category) return;
+                        // Scroll up FIRST, then swap the content: changing the list height while
+                        // the scroll position is animating made the page jump and flicker.
+                        if (feedScroll.hasClients && feedScroll.offset > 8) {
+                          await feedScroll.animateTo(0,
+                              duration: const Duration(milliseconds: 280),
+                              curve: Curves.easeOutCubic);
+                          if (!mounted) return;
+                        }
                         setState(() {
                           _category = category;
                           _catEpoch++;
                         });
-
-                        if (feedScroll.hasClients) {
-                          feedScroll.animateTo(0,
-                            duration: const Duration(milliseconds: 360),
-                            curve: Curves.easeOutCubic);
-                        }
                       },
                     ),
                   ),

@@ -13,6 +13,7 @@ const _benefits = <List<String>>[
   ['Ad-light catalog', 'Hide promotional ad badges on app cards while browsing the store.'],
   ['Priority support chat', 'Message developers with a premium indicator so they can prioritise replies.'],
   ['Smart catalogue filters', 'Ad-free and Under 25 MB filters inside every category list.'],
+  ['Private app notes', 'Write a private note on any app (compatibility, reminders). Saved on your phone, only you see it.'],
   ['Unlimited saved apps', 'Free members can save 10 apps for later; Premium saves without a limit.'],
   ['Early feature access', 'Try new DarkStore tools (collections, update center) as they roll out.'],
 ];

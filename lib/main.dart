@@ -33,7 +33,7 @@ import 'core/services/ads_service.dart';
 import 'data/models/app_ads_config.dart';
 import 'core/services/event_service.dart';
 import 'widgets/event_popup.dart';
-import 'widgets/agreement_screen.dart';
+import 'core/services/agreement_gate.dart';
 import 'widgets/app_dialog.dart';
 import 'widgets/update_dialog.dart';
 import 'theme/palette.dart';
@@ -211,6 +211,7 @@ class _DarkStoreAppState extends ConsumerState<DarkStoreApp>
 
   @override
   void dispose() {
+    _authSub?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -219,6 +220,13 @@ class _DarkStoreAppState extends ConsumerState<DarkStoreApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _authSub = FirebaseAuth.instance.authStateChanges().listen((u) {
+      if (u == null || u.isAnonymous) {
+        AgreementGate.reset();
+      } else {
+        unawaited(AgreementGate.run()); // just signed in / signed up
+      }
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       DeepLinkService.instance.attach(appRouter);
       _bootstrapDialogs();
@@ -238,16 +246,8 @@ class _DarkStoreAppState extends ConsumerState<DarkStoreApp>
     final ctx = rootNavigatorKey.currentContext;
     if (ctx == null || !ctx.mounted) return;
 
-    final terms = TermsService();
-    final policy = await terms.fetchPolicy();
-    // The login page asks for the agreement itself, right before signing in.
-    final onLogin =
-        appRouter.routeInformationProvider.value.uri.path == '/login';
-    if (!onLogin && await terms.needsAcceptance(policy)) {
-      if (!ctx.mounted) return;
-      final ok = await showAgreement(ctx, policy: policy, required: true);
-      if (ok) await terms.accept(policy);
-    }
+    // The Terms & Community Agreement is asked right AFTER sign-in / sign-up (see AgreementGate).
+    await AgreementGate.run();
 
     await _maybeShowUpdate(ctx);
 
@@ -276,6 +276,7 @@ class _DarkStoreAppState extends ConsumerState<DarkStoreApp>
   }
 
   bool _updateOpen = false;
+  StreamSubscription<User?>? _authSub;
   String _themeSig = '';
   ThemeData? _lightTheme;
   ThemeData? _darkTheme;

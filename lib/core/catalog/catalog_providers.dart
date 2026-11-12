@@ -77,18 +77,21 @@ Future<void> _refresh(Ref ref) async {
     n.state = f(n.state);
   }
 
+  // Second and later starts: the files on disk are fresh, nothing changed, so there is nothing to
+  // re-read. (Before, every start re-read both catalogues and rebuilt Home twice for no reason.)
+  var downloaded = false;
   try {
-    await OrionCatalog.ensureCache();
-    await _reload(ref);
+    downloaded = await OrionCatalog.ensureCache();
+    if (downloaded) await _reload(ref);
     set((s) => s.copyWith(orionBusy: false, orionError: false));
   } catch (_) {
     set((s) => s.copyWith(orionBusy: false, orionError: s.orionCount == 0));
   }
-  await Future<void>.delayed(const Duration(milliseconds: 900));
+  if (downloaded) await Future<void>.delayed(const Duration(milliseconds: 900));
   try {
-    await FdroidDatasource().ensureCache(
+    final fdChanged = await FdroidDatasource().ensureCache(
         onProgress: (p) => ref.read(fdroidProgressProvider.notifier).state = p);
-    await _reload(ref);
+    if (fdChanged) await _reload(ref);
     set((s) => s.copyWith(fdBusy: false, fdError: false));
   } catch (_) {
     set((s) => s.copyWith(fdBusy: false, fdError: s.fdCount == 0));

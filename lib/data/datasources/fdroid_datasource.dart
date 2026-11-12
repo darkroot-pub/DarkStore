@@ -104,7 +104,8 @@ class FdroidDatasource {
   /// Makes sure a fresh catalogue is ON DISK (downloads + parses in isolates when it
   /// is missing or older than [cacheMaxAge]) WITHOUT handing the apps to the UI
   /// thread. The catalogue worker reads the file itself.
-  Future<void> ensureCache({
+  /// Returns true only when the files on disk were actually replaced.
+  Future<bool> ensureCache({
     bool force = false,
     void Function(FdroidProgress)? onProgress,
   }) async {
@@ -115,10 +116,11 @@ class FdroidDatasource {
       final meta = await readMeta();
       if (meta != null &&
           DateTime.now().difference(meta.updated) < cacheMaxAge) {
-        return;
+        return false;
       }
     }
     await _downloadAndParse(listFile, detailsFile, onProgress, wantModels: false);
+    return true;
   }
 
   /// Returns every F-Droid app (light version, no long texts). Uses the
