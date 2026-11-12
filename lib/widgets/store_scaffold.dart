@@ -10,6 +10,7 @@ import '../core/state/premium_providers.dart';
 import '../core/utils/providers.dart';
 import '../theme/app_theme.dart';
 import '../theme/palette.dart';
+import 'tappable.dart';
 
 /// Soft blue → lavender gradient used across DarkStore screens.
 class StoreBackground extends StatelessWidget {
@@ -128,7 +129,8 @@ class StoreHeader extends ConsumerWidget {
           const SizedBox(width: 8),
           _circleBtn(Icons.settings_outlined, onSettings),
           const SizedBox(width: 8),
-          GestureDetector(
+          Tappable(
+            radius: BorderRadius.circular(20), label: 'Profile',
             onTap: onProfile,
             child: Container(
               width: 40,
@@ -164,7 +166,8 @@ class StoreHeader extends ConsumerWidget {
   }
 
   Widget _circleBtn(IconData icon, VoidCallback? onTap) {
-    return GestureDetector(
+    return Tappable(
+      radius: BorderRadius.circular(20),
       onTap: onTap,
       child: Container(
         width: 40,
@@ -276,10 +279,12 @@ class StoreSearchBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return GestureDetector(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+      child: Tappable(
+      radius: BorderRadius.circular(28), label: 'Search apps',
       onTap: onTap,
       child: Container(
-        margin: const EdgeInsets.fromLTRB(16, 10, 16, 12),
         padding: const EdgeInsets.only(left: 16, right: 4),
         height: 48,
         decoration: BoxDecoration(
@@ -317,7 +322,7 @@ class StoreSearchBar extends ConsumerWidget {
           ],
         ),
       ),
-    );
+    ));
   }
 }
 
@@ -343,7 +348,8 @@ class SectionTitle extends StatelessWidget {
             ),
           ),
           if (onMore != null)
-            GestureDetector(
+            Tappable(
+              radius: BorderRadius.circular(8), minSize: 48,
               onTap: onMore,
               child: Text(
                 tr('more_arrow'),

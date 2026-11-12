@@ -7,6 +7,7 @@ import '../../../../data/orion/orion_models.dart';
 import '../../../../data/orion/orion_service.dart';
 import '../../../../theme/palette.dart';
 import '../../../../widgets/link_chip.dart';
+import '../../../../widgets/tappable.dart';
 
 /// Release block of an Orion app: stream (Stable / Beta / Alpha / Nightly),
 /// version, date, the CPU build that will be installed, release notes,
@@ -64,7 +65,8 @@ class _OrionReleaseCardState extends State<OrionReleaseCard> {
   }
 
   Widget _chip(String t, {bool on = false, VoidCallback? onTap, String? sub}) {
-    return GestureDetector(
+    return Tappable(
+      radius: BorderRadius.circular(20), selected: on,
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
@@ -211,7 +213,8 @@ class _OrionReleaseCardState extends State<OrionReleaseCard> {
                 overflow: _notesOpen ? null : TextOverflow.ellipsis,
                 style: TextStyle(color: Pal.sub, fontSize: 13, height: 1.4)),
             if (long)
-              GestureDetector(
+              Tappable(
+                radius: BorderRadius.circular(8), minSize: 48,
                 onTap: () => setState(() => _notesOpen = !_notesOpen),
                 child: Padding(
                   padding: const EdgeInsets.only(top: 4),

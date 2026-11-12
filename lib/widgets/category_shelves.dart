@@ -16,6 +16,7 @@ import '../features/orion/presentation/widgets/orion_sections.dart'
 import '../theme/palette.dart';
 import 'app_icon.dart';
 import 'wishlist_button.dart';
+import 'tappable.dart';
 
 /// One shelf: a short horizontal preview plus the full list for "See all".
 /// [full] is ordered DarkStore -> Orion -> F-Droid.
@@ -477,11 +478,13 @@ class _ShelfSheetState extends ConsumerState<_ShelfSheet> {
       int? count,
       bool locked = false}) {
     final fg = on ? Colors.white : Pal.ink;
-    return GestureDetector(
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Tappable(
+      radius: BorderRadius.circular(20), selected: on,
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        margin: const EdgeInsets.only(right: 8),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
           color: on ? Pal.accent : Colors.transparent,
@@ -505,7 +508,7 @@ class _ShelfSheetState extends ConsumerState<_ShelfSheet> {
           ],
         ]),
       ),
-    );
+    ));
   }
 
   @override

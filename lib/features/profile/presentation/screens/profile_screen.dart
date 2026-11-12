@@ -22,6 +22,8 @@ import '../../../../widgets/security_status.dart';
 import '../../../../widgets/link_chip.dart';
 import '../../../../core/state/perf_settings.dart';
 import '../../../orion/presentation/widgets/orion_motion.dart' show Reveal, SpringTap, orionBlob, orionTonal;
+import '../../../../core/utils/dispose_later.dart';
+import '../../../../widgets/tappable.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -164,8 +166,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
     final email = emailCtrl.text.trim();
     final pass = passCtrl.text;
-    emailCtrl.dispose();
-    passCtrl.dispose();
+    disposeLater(emailCtrl);
+    disposeLater(passCtrl);
     if (result == null) return;
     if (email.isEmpty) {
       _toast('Enter your e-mail first.');
@@ -215,6 +217,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       ),
     );
     final name = nameCtrl.text.trim();
+    disposeLater(nameCtrl);
     if (ok != true) return;
     if (name.length < 2) {
       _toast('Developer name is too short.');
@@ -352,7 +355,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(18, 62, 18, 18),
           child: Column(children: [
-            GestureDetector(
+            Tappable(
+              radius: BorderRadius.circular(50), label: 'Edit profile',
               onTap: isGuest || user == null
                   ? null
                   : () => showEditProfileSheet(
@@ -911,6 +915,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       ),
     );
     final text = reason.text;
+    disposeLater(reason);
     if (ok != true || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     try {

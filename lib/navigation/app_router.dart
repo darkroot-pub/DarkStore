@@ -29,6 +29,7 @@ import '../features/auth/presentation/screens/auth_screen.dart';
 import '../features/auth/presentation/screens/email_verification_screen.dart';
 import '../features/auth/presentation/screens/suspension_screen.dart';
 import '../theme/palette.dart';
+import '../widgets/tappable.dart';
 
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -363,8 +364,8 @@ class _ScaffoldWithNav extends ConsumerWidget {
   }) {
     final sel = index == selected;
     return Expanded(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: Tappable(
+        radius: BorderRadius.circular(16), selected: sel,
         onTap: () {
           Chrome.showNav();
           // Re-tapping the current tab scrolls it back to the top.

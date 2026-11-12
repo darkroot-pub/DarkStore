@@ -11,6 +11,7 @@ import '../../../../widgets/store_scaffold.dart';
 import '../widgets/chat_avatar.dart';
 import '../widgets/chat_thread.dart';
 import '../../../../theme/palette.dart';
+import '../../../../widgets/tappable.dart';
 
 /// Chat hub: Inbox (1:1), Global room, Developers directory.
 class ChatScreen extends ConsumerStatefulWidget {
@@ -143,7 +144,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         button: true,
         selected: sel,
         label: label,
-        child: GestureDetector(
+        child: Tappable(
+          radius: BorderRadius.circular(24), selected: sel,
           onTap: () => setState(() => _tab = i),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),

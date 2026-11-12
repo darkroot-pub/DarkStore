@@ -12,6 +12,7 @@ import '../data/models/submission_model.dart';
 import '../features/orion/presentation/widgets/orion_motion.dart' show SpringTap;
 import '../theme/palette.dart';
 import 'app_icon.dart';
+import 'tappable.dart';
 
 const Color _green = Color(0xFF22C55E);
 const Color _amber = Color(0xFFF59E0B);
@@ -914,7 +915,8 @@ class _SecuritySheetState extends ConsumerState<_SecuritySheet> {
   }
 
   Widget _fact(String label, String value, {VoidCallback? onTap}) {
-    return GestureDetector(
+    return Tappable(
+      radius: BorderRadius.circular(14),
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),

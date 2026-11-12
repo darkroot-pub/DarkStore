@@ -15,6 +15,8 @@ import '../features/fdroid/presentation/widgets/fdroid_feed.dart'
 import '../features/orion/presentation/widgets/orion_motion.dart' show Reveal;
 import '../theme/palette.dart';
 import 'store_scaffold.dart' show AppTileCard;
+import '../core/utils/dispose_later.dart';
+import 'tappable.dart';
 
 enum CatalogSource { all, darkstore, orion, fdroid, saved }
 
@@ -378,12 +380,13 @@ class _CatalogPagerState extends ConsumerState<CatalogPager> {
       bool locked = false,
       IconData? icon}) {
     final fg = selected ? Colors.white : Pal.ink;
-    return GestureDetector(
+    return Padding(padding: const EdgeInsets.only(right: 8), child: Tappable(
+radius: BorderRadius.circular(20), selected: selected,
+
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         curve: Curves.easeOutCubic,
-        margin: const EdgeInsets.only(right: 8),
         padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
         decoration: BoxDecoration(
           color: selected ? Pal.accent : Pal.surface,
@@ -412,7 +415,7 @@ class _CatalogPagerState extends ConsumerState<CatalogPager> {
           ],
         ]),
       ),
-    );
+    ));
   }
 
   static String _fmt(int n) => n >= 1000
@@ -519,12 +522,13 @@ class _CatalogPagerState extends ConsumerState<CatalogPager> {
         padding: const EdgeInsets.fromLTRB(16, 0, 8, 4),
         children: [
           for (final k in keys)
-            GestureDetector(
+            Padding(padding: const EdgeInsets.only(right: 4), child: Tappable(
+radius: BorderRadius.circular(10), label: 'Jump to $k',
+
               onTap: () => _goPage((_firsts[k]! ~/ size)),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 180),
                 width: 30,
-                margin: const EdgeInsets.only(right: 4),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: k == cur ? Pal.accent.withOpacity(.16) : Colors.transparent,
@@ -536,7 +540,7 @@ class _CatalogPagerState extends ConsumerState<CatalogPager> {
                         fontWeight: FontWeight.w800,
                         color: k == cur ? Pal.accent : Pal.sub)),
               ),
-            ),
+            )),
         ],
       ),
     );
@@ -634,7 +638,9 @@ class _CatalogPagerState extends ConsumerState<CatalogPager> {
               () => _goPage(page + 1), 'Next page'),
         ]),
         const SizedBox(height: 8),
-        GestureDetector(
+        Tappable(
+minSize: 48, radius: BorderRadius.circular(8),
+
           onTap: pages > 1 ? () => _askPage(pages, page) : null,
           child: Text(
             '${from + 1}–$to of $total${pages > 1 ? '  ·  tap to go to a page' : ''}',
@@ -667,7 +673,7 @@ class _CatalogPagerState extends ConsumerState<CatalogPager> {
         ],
       ),
     );
-    c.dispose();
+    disposeLater(c);
     if (go != null && mounted) _goPage((go - 1).clamp(0, pages - 1).toInt());
   }
 }

@@ -34,6 +34,8 @@ import '../../../../theme/palette.dart';
 import '../../../orion/presentation/widgets/orion_motion.dart' show OrionSkeleton;
 import '../../../../data/datasources/orion_datasource.dart';
 import '../../../../data/datasources/fdroid_datasource.dart';
+import '../../../../core/utils/dispose_later.dart';
+import '../../../../widgets/tappable.dart';
 
 class AppDetailsScreen extends ConsumerStatefulWidget {
   final String appId;
@@ -582,7 +584,8 @@ class _AppDetailsScreenState extends ConsumerState<AppDetailsScreen>
                             final url = app.screenshots[i];
                             return Align(
                               alignment: Alignment.center,
-                              child: GestureDetector(
+                              child: Tappable(
+                                radius: BorderRadius.circular(12), label: 'View screenshot ${i + 1}',
                                 onTap: () => showScreenshotViewer(
                                     context, app.screenshots, i),
                                 child: AdaptiveShot(url, height: 220),
@@ -783,7 +786,7 @@ class _AppDetailsScreenState extends ConsumerState<AppDetailsScreen>
     int stars = 5;
     final controller = TextEditingController();
 
-    showDialog(
+    showDialog<void>(
       context: context,
       builder: (ctx) {
         return StatefulBuilder(
@@ -851,7 +854,7 @@ class _AppDetailsScreenState extends ConsumerState<AppDetailsScreen>
           },
         );
       },
-    );
+    ).whenComplete(() => disposeLater(controller));
   }
 }
 

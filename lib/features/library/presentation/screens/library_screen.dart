@@ -14,6 +14,7 @@ import '../../../../data/repositories/download_repository.dart';
 import '../../../../widgets/store_scaffold.dart';
 import '../../../../widgets/error_view.dart';
 import '../../../../theme/palette.dart';
+import '../../../../widgets/tappable.dart';
 
 /// A store app that is installed on this phone, with its installed version.
 class InstalledEntry {
@@ -252,11 +253,13 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
 
   Widget _srcChip(String label, int value, int count) {
     final on = _src == value;
-    return GestureDetector(
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Tappable(
+      radius: BorderRadius.circular(20), selected: on,
       onTap: () => setState(() => _src = value),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        margin: const EdgeInsets.only(right: 8),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
           color: on ? Pal.accent : Pal.surface,
@@ -269,7 +272,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 fontSize: 13,
                 fontWeight: FontWeight.w700)),
       ),
-    );
+    ));
   }
 
   Widget _installedTile(InstalledEntry e) {

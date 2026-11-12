@@ -8,6 +8,7 @@ import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../core/utils/video_utils.dart';
 import '../theme/palette.dart';
+import 'tappable.dart';
 
 /// Origin / referrer the embedded player is told it lives on.
 ///
@@ -50,7 +51,8 @@ class _InlineTrailerState extends State<InlineTrailer> {
             ? (ytId != null
                 ? _YouTubePlayer(videoId: ytId, originalUrl: url)
                 : _DirectPlayer(url: url, autoPlay: true))
-            : GestureDetector(
+            : Tappable(
+              label: 'Play video',
                 onTap: () => setState(() => _playing = true),
                 child: Stack(
                   fit: StackFit.expand,

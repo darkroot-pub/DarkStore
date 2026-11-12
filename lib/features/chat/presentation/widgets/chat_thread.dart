@@ -18,6 +18,7 @@ import 'chat_image_viewer.dart';
 import '../../../../widgets/link_text.dart';
 import '../../../../widgets/net_image.dart';
 import '../../../../theme/palette.dart';
+import '../../../../widgets/tappable.dart';
 
 const List<String> kQuickReactions = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
@@ -262,7 +263,8 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
               Positioned(
                 top: -6,
                 right: -6,
-                child: GestureDetector(
+                child: Tappable(
+                  radius: BorderRadius.circular(10), label: 'Remove photo',
                   onTap: () => setState(() => _pending.remove(p)),
                   child: const CircleAvatar(radius: 10, backgroundColor: Colors.black87, child: Icon(Icons.close, size: 13, color: Colors.white)),
                 ),
@@ -760,7 +762,8 @@ class _MessageBubble extends StatelessWidget {
   Widget _image(String url) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
-      child: GestureDetector(
+      child: Tappable(
+        radius: BorderRadius.circular(12), label: 'Open photo',
         onTap: () => onImage(url),
         child: Hero(
           tag: 'chatimg_${message.id}_$url',
@@ -835,7 +838,8 @@ class _MessageBubble extends StatelessWidget {
         spacing: 4,
         children: [
           for (final e in counts.entries)
-            GestureDetector(
+            Tappable(
+              radius: BorderRadius.circular(12), label: 'Reaction',
               onTap: () => onReact(e.key),
               child: Container(
                 padding:
@@ -883,7 +887,8 @@ class _MessageBubble extends StatelessWidget {
             mine ? MainAxisAlignment.end : MainAxisAlignment.start,
         children: [
           if (showSender) ...[
-            GestureDetector(
+            Tappable(
+              radius: BorderRadius.circular(15), label: 'Open profile',
               onTap: onOpenProfile,
               child: ChatAvatar(
                   url: m.senderPhoto, name: m.senderName, radius: 15),

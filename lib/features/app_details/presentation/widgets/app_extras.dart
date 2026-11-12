@@ -15,6 +15,7 @@ import '../../../../data/models/app_model.dart';
 import '../../../../data/models/review_model.dart';
 import '../../../chat/presentation/widgets/chat_avatar.dart';
 import '../../../../theme/palette.dart';
+import '../../../../widgets/tappable.dart';
 
 
 /// Red notice shown when an app has been suspended by the admins.
@@ -329,8 +330,8 @@ class DeveloperCard extends ConsumerWidget {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
+            child: Tappable(
+              radius: BorderRadius.circular(8),
               onTap: dev == null
                   ? null
                   : () => context.push('/developer/${dev.uid}'),

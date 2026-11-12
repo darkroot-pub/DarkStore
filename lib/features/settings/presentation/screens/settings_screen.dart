@@ -22,6 +22,7 @@ import '../../../../widgets/report_app_sheet.dart';
 import '../../../../widgets/store_scaffold.dart';
 import '../../../../theme/palette.dart';
 import '../../../premium/presentation/widgets/premium_card.dart';
+import '../../../../widgets/tappable.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -327,7 +328,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
 
   /// Orion's "Selectable": the selected card rounds up and tints.
   Widget _selectable(bool selected, String title, String? meta, VoidCallback onTap) {
-    return GestureDetector(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Tappable(
+      radius: BorderRadius.circular(selected ? 28 : 16), selected: selected,
       onTap: () {
         PerfSettings.tick();
         onTap();
@@ -335,7 +339,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 260),
         curve: Curves.easeOutCubic,
-        margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
           color: selected ? Pal.accent.withOpacity(.14) : Pal.surface,
@@ -355,7 +358,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
               color: selected ? Pal.accent : Pal.sub),
         ]),
       ),
-    );
+    ));
   }
 
   Widget _caption(String t) => Padding(

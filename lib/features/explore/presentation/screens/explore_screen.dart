@@ -14,6 +14,7 @@ import '../../../../widgets/error_view.dart';
 import '../../../fdroid/presentation/widgets/fdroid_feed.dart';
 import '../../../../widgets/category_shelves.dart';
 import '../../../../widgets/smart_image.dart';
+import '../../../../widgets/tappable.dart';
 
 enum _GameSort { all, popular, fresh, top }
 
@@ -328,7 +329,8 @@ class _HeroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bg = game.screenshots.isNotEmpty ? game.screenshots.first : game.logo;
-    return GestureDetector(
+    return Tappable(
+      radius: BorderRadius.circular(24),
       onTap: () => context.push('/app/${game.id}'),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(24),

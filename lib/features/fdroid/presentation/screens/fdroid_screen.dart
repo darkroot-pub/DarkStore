@@ -9,6 +9,7 @@ import '../../../../theme/palette.dart';
 import '../../../../widgets/app_card.dart';
 import '../../../../widgets/error_view.dart';
 import '../../../../widgets/store_scaffold.dart';
+import '../../../../widgets/tappable.dart';
 
 /// Browse the free & open-source apps from F-Droid.
 class FdroidScreen extends ConsumerStatefulWidget {
@@ -193,7 +194,8 @@ class _FdroidScreenState extends ConsumerState<FdroidScreen> {
             itemBuilder: (_, i) {
               final c = chips[i];
               final sel = c == _category;
-              return GestureDetector(
+              return Tappable(
+                radius: BorderRadius.circular(20), selected: sel,
                 onTap: () {
                   setState(() { _category = c; _visibleCount = 40; });
                   _ensureFilter(apps);
