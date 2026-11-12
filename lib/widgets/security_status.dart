@@ -367,7 +367,14 @@ class SecurityStatusCard extends ConsumerWidget {
         ? ''
         : (error != null
             ? '$error'
-            : (st!.summary.isNotEmpty && state != SecState.published ? st.summary : v.body));
+            : (state == SecState.published
+                ? v.body
+                // The backend's summary is cut at ~140 characters; the full first reason fits the card better.
+                : (st!.reasons.isNotEmpty
+                    ? (st.reasons.length == 1
+                        ? st.reasons.first
+                        : '${st.reasons.first}  (+${st.reasons.length - 1} more, tap Details)')
+                    : (st.summary.isNotEmpty ? st.summary : v.body))));
     final color = error != null ? Pal.mute : v.color;
 
     return SpringTap(
@@ -563,6 +570,21 @@ class _SecuritySheetState extends ConsumerState<_SecuritySheet> {
     }
   }
 
+  void _copyReport(SecurityStatus? st, SecurityReport? rep) {
+    final b = StringBuffer()
+      ..writeln('${widget.sub.name} (${widget.sub.packageName}) v${widget.sub.version}')
+      ..writeln('Status: ${secVisual(st?.state ?? SecState.unknown).title}');
+    for (final r in st?.reasons ?? const <String>[]) {
+      b.writeln('- $r');
+    }
+    for (final c in rep?.failedChecks ?? const <SecCheck>[]) {
+      b.writeln('[${_checkSev(c.severity).label}] ${_checkTitle(c.code)}: ${c.message}');
+    }
+    if (rep != null && rep.apkSha256.isNotEmpty) b.writeln('SHA-256: ${rep.apkSha256}');
+    Clipboard.setData(ClipboardData(text: b.toString().trim()));
+    _toast('Report copied');
+  }
+
   Widget _appear(int i, Widget child) => TweenAnimationBuilder<double>(
         tween: Tween(begin: 0, end: 1),
         duration: Duration(milliseconds: 320 + i * 70),
@@ -623,6 +645,11 @@ class _SecuritySheetState extends ConsumerState<_SecuritySheet> {
                       style: TextStyle(color: Pal.sub, fontSize: 13)),
                 ]),
               ),
+              IconButton(
+                tooltip: 'Copy the full report',
+                onPressed: st == null ? null : () => _copyReport(st, rep),
+                icon: Icon(Icons.copy_all_rounded, color: Pal.sub),
+              ),
             ]),
           ),
           const SizedBox(height: 16),
@@ -662,9 +689,20 @@ class _SecuritySheetState extends ConsumerState<_SecuritySheet> {
                         Text(v.title,
                             style: TextStyle(color: Pal.ink, fontSize: 18, fontWeight: FontWeight.w800)),
                         const SizedBox(height: 4),
+                        // The backend's one-line summary cuts long reasons short ("…(+1 more)"); when the full
+                        // reasons are listed below, this card only says what the state means.
                         Text(
-                            (st != null && st.summary.isNotEmpty) ? st.summary : v.body,
+                            (st != null && st.reasons.isEmpty && st.summary.isNotEmpty) ? st.summary : v.body,
                             style: TextStyle(color: Pal.sub, fontSize: 13.5, height: 1.4)),
+                        if (st != null && st.reasons.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Text(
+                                st.reasons.length == 1
+                                    ? 'The full reason is below.'
+                                    : 'All ${st.reasons.length} reasons are listed in full below.',
+                                style: TextStyle(color: v.color, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                          ),
                       ],
                     ),
                   ),
@@ -680,27 +718,18 @@ class _SecuritySheetState extends ConsumerState<_SecuritySheet> {
               child: Text('${status.error}', style: TextStyle(color: Pal.sub)),
             ),
           if (st != null && st.reasons.isNotEmpty) ...[
-            _section('Why'),
+            _section(st.reasons.length == 1 ? 'Why' : 'Why (${st.reasons.length} reasons)'),
             _appear(
               3,
               Column(children: [
-                for (final r in st.reasons)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Icon(Icons.chevron_right_rounded, size: 20, color: v.color),
-                      const SizedBox(width: 4),
-                      Expanded(
-                          child: Text(r,
-                              style: TextStyle(color: Pal.ink, fontSize: 13.5, height: 1.4))),
-                    ]),
-                  ),
+                for (var i = 0; i < st.reasons.length; i++) _reasonCard(i + 1, st.reasons[i], v.color),
               ]),
             ),
           ],
           if (rep != null && rep.failedChecks.isNotEmpty) ...[
-            _section('Checks that need attention'),
-            for (final c in rep.failedChecks) _appear(4, _checkRow(c)),
+            _section('What was found (${rep.failedChecks.length})'),
+            for (final c in ([...rep.failedChecks]..sort((x, y) => _checkSev(x.severity).rank.compareTo(_checkSev(y.severity).rank))))
+              _appear(4, _checkRow(c)),
           ],
           if (report.isLoading && rep == null) ...[
             _section('Report'),
@@ -754,15 +783,13 @@ class _SecuritySheetState extends ConsumerState<_SecuritySheet> {
         if (r.packageName.isNotEmpty) _fact('Package', r.packageName),
         if (r.versionName.isNotEmpty)
           _fact('Version', '${r.versionName}${r.versionCode > 0 ? ' (${r.versionCode})' : ''}'),
-        if (r.apkSha256.isNotEmpty)
-          _fact('SHA-256', '${r.apkSha256.substring(0, math.min(16, r.apkSha256.length))}…',
-              onTap: () {
-            Clipboard.setData(ClipboardData(text: r.apkSha256));
-            _toast('SHA-256 copied');
-          }),
         if (r.permissionRisk.isNotEmpty) _riskFact(r.permissionRisk),
+        if (r.completedAt != null) _fact('Checked', _ago(r.completedAt)),
       ]),
     ));
+    if (r.apkSha256.isNotEmpty) {
+      out.add(Padding(padding: const EdgeInsets.only(top: 8), child: _hashCard(r.apkSha256)));
+    }
     // signature
     if (r.signatureSchemes.isNotEmpty || r.signatureVerified != null) {
       out.add(_section('Signature'));
@@ -841,31 +868,104 @@ class _SecuritySheetState extends ConsumerState<_SecuritySheet> {
     );
   }
 
-  Widget _checkRow(SecCheck c) {
-    final isFail = c.severity.toLowerCase().startsWith('fail');
-    final color = isFail ? _red : _amber;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: color.withOpacity(.10),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(_checkIcon(c.code), color: color, size: 20),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(_checkTitle(c.code),
-                style: TextStyle(color: Pal.ink, fontWeight: FontWeight.w800, fontSize: 13.5)),
-            if (c.message.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Text(c.message,
-                    style: TextStyle(color: Pal.sub, fontSize: 12.5, height: 1.35)),
-              ),
+  Widget _reasonCard(int n, String text, Color color) => Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(color: Pal.field.withOpacity(.6), borderRadius: BorderRadius.circular(16)),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+            width: 24,
+            height: 24,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: color.withOpacity(.16), shape: BoxShape.circle),
+            child: Text('$n', style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w800)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: SelectableText(text, style: TextStyle(color: Pal.ink, fontSize: 13.5, height: 1.45)),
+          ),
+        ]),
+      );
+
+  Widget _hashCard(String sha) => Tappable(
+        radius: BorderRadius.circular(14),
+        label: 'Copy SHA-256',
+        onTap: () {
+          Clipboard.setData(ClipboardData(text: sha));
+          _toast('SHA-256 copied');
+        },
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          decoration: BoxDecoration(color: Pal.field.withOpacity(.6), borderRadius: BorderRadius.circular(14)),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('SHA-256 · tap to copy', style: TextStyle(color: Pal.mute, fontSize: 11)),
+                const SizedBox(height: 3),
+                Text(sha,
+                    style: TextStyle(
+                        color: Pal.ink, fontSize: 11.5, height: 1.35, fontFamily: 'monospace', fontWeight: FontWeight.w600)),
+              ]),
+            ),
+            const SizedBox(width: 8),
+            Icon(Icons.copy_rounded, size: 18, color: Pal.sub),
           ]),
         ),
+      );
+
+  /// failure = blocks publishing, review = an admin must look, warning = only a note (the app can still be approved).
+  static ({String label, Color color, IconData icon, int rank}) _checkSev(String severity) {
+    final s = severity.toLowerCase();
+    if (s.startsWith('fail')) return (label: 'Blocking', color: _red, icon: Icons.block_rounded, rank: 0);
+    if (s.startsWith('rev')) return (label: 'Needs review', color: _amber, icon: Icons.pause_circle_outline_rounded, rank: 1);
+    return (label: 'Note', color: Pal.accent, icon: Icons.info_outline_rounded, rank: 2);
+  }
+
+  Widget _checkRow(SecCheck c) {
+    final sv = _checkSev(c.severity);
+    final advice = _checkAdvice(c.code);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: sv.color.withOpacity(.09),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: sv.color.withOpacity(.25)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(_checkIcon(c.code), color: sv.color, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(_checkTitle(c.code),
+                style: TextStyle(color: Pal.ink, fontWeight: FontWeight.w800, fontSize: 14)),
+          ),
+          const SizedBox(width: 8),
+          _chip(sv.label, sv.color, sv.icon),
+        ]),
+        if (c.message.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: SelectableText(c.message,
+                style: TextStyle(color: Pal.ink.withOpacity(.85), fontSize: 13, height: 1.45)),
+          ),
+        if (advice.isNotEmpty)
+          Container(
+            margin: const EdgeInsets.only(top: 10),
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(color: Pal.surface, borderRadius: BorderRadius.circular(12)),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(Icons.lightbulb_outline_rounded, size: 17, color: sv.color),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text.rich(TextSpan(children: [
+                  TextSpan(text: 'What you can do: ', style: TextStyle(color: Pal.ink, fontWeight: FontWeight.w800)),
+                  TextSpan(text: advice, style: TextStyle(color: Pal.sub)),
+                ]), style: const TextStyle(fontSize: 12.5, height: 1.4)),
+              ),
+            ]),
+          ),
       ]),
     );
   }
@@ -877,19 +977,27 @@ class _SecuritySheetState extends ConsumerState<_SecuritySheet> {
       case 'download_failed':
         return 'The APK could not be downloaded';
       case 'package_name_format':
+        return 'Package name is not valid';
       case 'package_name_match':
-        return 'Package name problem';
+        return 'Package name differs from the form';
+      case 'package_owner':
+        return 'This package belongs to another developer';
       case 'version_name_match':
+        return 'Version name differs from the APK';
       case 'version_code_match':
-        return 'Version does not match the APK';
+        return 'Version code differs from the APK';
       case 'version_code_increase':
-        return 'Version code must go up';
+        return 'Version code is not higher than the live one';
+      case 'version_code_present':
+        return 'The APK has no version code';
       case 'signature_valid':
         return 'Signature check';
       case 'signing_identity':
-        return 'Signing certificate changed';
+        return 'Signing certificate';
+      case 'release_signing_key':
+        return 'Public test / debug signing key';
       case 'not_debuggable':
-        return 'Debug build';
+        return 'Debuggable build';
       case 'not_test_only':
         return 'Test-only build';
       case 'virustotal_detections':
@@ -900,17 +1008,57 @@ class _SecuritySheetState extends ConsumerState<_SecuritySheet> {
       case 'permission_risk':
         return 'Risky permissions';
       default:
-        return code.replaceAll('_', ' ');
+        final t = code.replaceAll('_', ' ');
+        return t.isEmpty ? 'Check' : t[0].toUpperCase() + t.substring(1);
+    }
+  }
+
+  /// A short, practical next step for each kind of finding ('' = nothing useful to add).
+  static String _checkAdvice(String code) {
+    switch (code) {
+      case 'invalid_apk':
+        return 'Build the APK again and make sure the link opens the .apk file itself, not a web page.';
+      case 'download_failed':
+        return 'Check that the link is public and downloads the APK directly, then press Scan again.';
+      case 'package_name_match':
+        return 'Use the same package name that is inside the APK (its applicationId).';
+      case 'package_owner':
+        return 'Submit it from the account that first published the app, or contact an administrator.';
+      case 'version_name_match':
+      case 'version_code_match':
+        return 'Nothing is required. The store shows the version declared inside the APK.';
+      case 'version_code_increase':
+        return 'Nothing is required to be approved. Raise the version code if phones that have the old build should be offered this one as an update.';
+      case 'signature_valid':
+        return 'Sign the APK with your own key (Android Studio or apksigner) and submit it again.';
+      case 'signing_identity':
+        return 'Sign with the same key as your earlier version. If you lost it, contact an administrator.';
+      case 'release_signing_key':
+        return 'A public test/debug key does not identify you. Sign release builds with your own key.';
+      case 'not_debuggable':
+        return 'Build the release variant (debuggable off) for the public.';
+      case 'not_test_only':
+        return 'Remove android:testOnly from the manifest and rebuild.';
+      case 'virustotal_detections':
+        return 'Open the VirusTotal report and see which engines flagged it. A few detections on a clean app are often false positives.';
+      case 'virustotal_confirmed_malware':
+        return 'Remove the flagged code or library, rebuild, and submit again.';
+      case 'permission_risk':
+        return 'Remove permissions the app does not need, and explain sensitive ones in the description.';
+      default:
+        return '';
     }
   }
 
   static IconData _checkIcon(String code) {
     if (code.startsWith('virustotal')) return Icons.shield_moon_rounded;
     if (code.startsWith('version')) return Icons.numbers_rounded;
+    if (code == 'package_owner') return Icons.person_off_outlined;
     if (code.startsWith('package')) return Icons.inventory_2_outlined;
-    if (code.startsWith('signature') || code == 'signing_identity') return Icons.key_rounded;
+    if (code.startsWith('signature') || code == 'signing_identity' || code == 'release_signing_key') return Icons.key_rounded;
     if (code == 'permission_risk') return Icons.privacy_tip_outlined;
     if (code == 'download_failed') return Icons.cloud_off_rounded;
+    if (code == 'not_debuggable') return Icons.bug_report_outlined;
     return Icons.error_outline_rounded;
   }
 
