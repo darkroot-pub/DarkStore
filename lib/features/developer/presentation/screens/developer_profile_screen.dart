@@ -142,7 +142,7 @@ class DeveloperProfileScreen extends ConsumerWidget {
                                   ? u.devGithub
                                   : 'https://github.com/${u.devGithub}'),
                         _PublishedApps(
-                            email: u.email, developerName: name),
+                            uid: uid, email: u.email, developerName: name),
                       ],
                     ),
                   ),
@@ -214,19 +214,28 @@ class DeveloperProfileScreen extends ConsumerWidget {
 }
 
 
-/// Every public app published by this developer (matched by account e-mail).
+/// Every public app published by this developer (matched by owner uid).
 class _PublishedApps extends ConsumerWidget {
+  final String uid;
   final String email;
   final String developerName;
-  const _PublishedApps({required this.email, required this.developerName});
+  const _PublishedApps(
+      {required this.uid, required this.email, required this.developerName});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final all = ref.watch(appsProvider).valueOrNull ?? const <AppModel>[];
     final mail = email.toLowerCase();
-final mine = mail.isEmpty
-    ? const <AppModel>[]
-    : all.where((a) => a.submittedBy.toLowerCase() == mail).toList();
+// Match by the owner's uid: other people's profiles come from `public_profiles`,
+    // which has no e-mail, so an e-mail match was always empty there. The e-mail
+    // stays as a fallback for old apps that have no owner uid.
+    final mine = all
+        .where((a) =>
+            (a.ownerUid.isNotEmpty && a.ownerUid == uid) ||
+            (a.ownerUid.isEmpty &&
+                mail.isNotEmpty &&
+                a.submittedBy.toLowerCase() == mail))
+        .toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

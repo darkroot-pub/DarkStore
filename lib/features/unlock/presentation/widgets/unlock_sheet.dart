@@ -130,6 +130,7 @@ class _UnlockSheetState extends ConsumerState<UnlockSheet> {
       if (out == AdOutcome.completed) {
         await _savePending(t);
         await NotifierApi.instance.post('/ads/reward/event', {'txId': t, 'event': 'completed'});
+        if (!mounted) return;
         setState(() => p = _P.verifying);
         await _poll();
       } else {

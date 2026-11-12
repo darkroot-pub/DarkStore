@@ -14,6 +14,8 @@ import 'package:path_provider/path_provider.dart';
 ///    file is simply ignored and deleted
 ///  * NOT SharedPreferences: that is loaded completely into memory at start-up,
 ///    which makes every launch slower the more is cached in it
+Object? _decodeJson(String s) => jsonDecode(s);
+
 class CacheStore {
   CacheStore._();
 
@@ -53,7 +55,9 @@ class CacheStore {
     if (f == null) return null;
     try {
       if (!await f.exists()) return null;
-      final v = jsonDecode(await f.readAsString());
+      final text = await f.readAsString();
+      // a big list (all apps) must not be parsed on the UI isolate while the app is starting
+      final v = text.length > 32 * 1024 ? await compute(_decodeJson, text) : jsonDecode(text);
       _mem[key] = v;
       return v;
     } catch (_) {

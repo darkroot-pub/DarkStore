@@ -44,6 +44,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
     });
     try {
       await FirebaseAuth.instance.currentUser?.sendEmailVerification();
+      if (!mounted) return;
       setState(() => _msg = 'Verification email sent.');
     } catch (e) {
       setState(() => _msg = '$e');

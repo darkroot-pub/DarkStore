@@ -152,6 +152,7 @@ class _AuthScreenState extends State<AuthScreen> {
         await FirebaseAuth.instance.sendPasswordResetEmail(email: email);
         if (!mounted) return;
         await _resetSentDialog(email);
+        if (!mounted) return;
         setState(() => _mode = _Mode.login);
       });
       return;

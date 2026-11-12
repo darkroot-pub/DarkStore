@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -134,6 +135,9 @@ Widget _buildApp(List<String> boot) {
 }
 
 Future<void> _backgroundInit() async {
+  // Let Home draw its first frames before the network / platform-channel work starts.
+  await SchedulerBinding.instance.endOfFrame;
+  await Future<void>.delayed(const Duration(milliseconds: 350));
   // Firebase's own answer about the saved login (usually a few ms). Nothing
   // else is converted or restored any more: the old Kotlin session is gone.
   try {
@@ -272,6 +276,10 @@ class _DarkStoreAppState extends ConsumerState<DarkStoreApp>
   }
 
   bool _updateOpen = false;
+  String _themeSig = '';
+  ThemeData? _lightTheme;
+  ThemeData? _darkTheme;
+  String _chromeSig = '';
   DateTime _lastUpdateCheck = DateTime.now();
 
   @override
@@ -292,24 +300,32 @@ class _DarkStoreAppState extends ConsumerState<DarkStoreApp>
       if (n.hasValue) SuspensionGate.set(n.value == true);
     });
     final maintenance = ref.watch(maintenanceProvider).valueOrNull;
-    final me = ref.watch(currentUserProvider);
-    final meIsAdmin = me != null && !me.isAnonymous && (ref.watch(userProfileProvider(me.uid)).valueOrNull?.isAdmin ?? false);
+    // Only the two facts the root needs: a profile refresh must not rebuild the whole MaterialApp.
+    final meUid = ref.watch(currentUserProvider.select((u) => (u == null || u.isAnonymous) ? '' : u.uid));
+    final meIsAdmin = meUid.isNotEmpty &&
+        ref.watch(userProfileProvider(meUid).select((v) => v.valueOrNull?.isAdmin ?? false));
     final isPremium = ref.watch(isPremiumProvider);
     final premiumTheme = ref.watch(premiumThemeProvider);
     Pal.accentId = isPremium ? premiumTheme : '';
-    final lightTheme = withProDialogs(AppTheme.light.copyWith(
-      colorScheme:
-          AppTheme.light.colorScheme.copyWith(primary: Pal.accent),
-      pageTransitionsTheme: _pageTransitions,
-    ));
-    final darkBase = themeKey == 'amoled' ? AppTheme.amoled : AppTheme.dark;
-    final darkTheme = withProDialogs(darkBase.copyWith(
-      // A Premium accent colours dark mode too.
-      colorScheme: Pal.accentId.isEmpty
-          ? darkBase.colorScheme
-          : darkBase.colorScheme.copyWith(primary: Pal.accent),
-      pageTransitionsTheme: _pageTransitions,
-    ));
+    // Building a ThemeData is not free: only rebuild it when the choice really changed.
+    final sig = '$themeKey|${Pal.accentId}';
+    if (sig != _themeSig) {
+      _themeSig = sig;
+      _lightTheme = withProDialogs(AppTheme.light.copyWith(
+        colorScheme: AppTheme.light.colorScheme.copyWith(primary: Pal.accent),
+        pageTransitionsTheme: _pageTransitions,
+      ));
+      final darkBase = themeKey == 'amoled' ? AppTheme.amoled : AppTheme.dark;
+      _darkTheme = withProDialogs(darkBase.copyWith(
+        // A Premium accent colours dark mode too.
+        colorScheme: Pal.accentId.isEmpty
+            ? darkBase.colorScheme
+            : darkBase.colorScheme.copyWith(primary: Pal.accent),
+        pageTransitionsTheme: _pageTransitions,
+      ));
+    }
+    final lightTheme = _lightTheme!;
+    final darkTheme = _darkTheme!;
 
     return MaterialApp.router(
       themeMode: mode,
@@ -322,13 +338,17 @@ class _DarkStoreAppState extends ConsumerState<DarkStoreApp>
         final isDark = Theme.of(context).brightness == Brightness.dark;
         Pal.dark = isDark;
         Pal.amoled = isDark && themeKey == 'amoled';
-        SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
-          statusBarColor: Colors.transparent,
-          statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
-          systemNavigationBarColor: Pal.bgBottom,
-          systemNavigationBarIconBrightness:
-              isDark ? Brightness.light : Brightness.dark,
-        ));
+        final chrome = '$isDark|${Pal.bgBottom.value}';
+        if (chrome != _chromeSig) {
+          _chromeSig = chrome;
+          SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
+            statusBarColor: Colors.transparent,
+            statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+            systemNavigationBarColor: Pal.bgBottom,
+            systemNavigationBarIconBrightness:
+                isDark ? Brightness.light : Brightness.dark,
+          ));
+        }
         if (maintenance != null && maintenance.isEnabled && !meIsAdmin) {
           return _MaintenanceScreen(message: maintenance.message);
         }

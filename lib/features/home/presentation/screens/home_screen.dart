@@ -64,7 +64,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     // only receives the small slice it shows (category chips, shelves, bundles,
     // Orion sections). Until that arrives, DarkStore's own content is already on screen.
     final feed = ref.watch(homeFeedProvider(_category)).valueOrNull;
-    final sourcesLoading = feed == null || ref.watch(catalogStatusProvider).busy;
+    final sourcesLoading = feed == null || ref.watch(catalogStatusProvider.select((s) => s.busy));
 
     return Scaffold(
       backgroundColor: Colors.transparent,

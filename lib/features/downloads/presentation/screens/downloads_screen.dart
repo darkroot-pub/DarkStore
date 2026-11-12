@@ -44,6 +44,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                   task: t,
                   onCancel: () async {
                     await repo.cancelDownload(t.appId);
+                    if (!mounted) return;
                     setState(() {});
                   },
                   onInstall: () async {
@@ -59,6 +60,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                   },
                   onDelete: () async {
                     await repo.deleteDownload(t.appId);
+                    if (!mounted) return;
                     setState(() {});
                   },
                 );

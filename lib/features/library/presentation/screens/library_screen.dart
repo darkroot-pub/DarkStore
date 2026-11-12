@@ -230,6 +230,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                                     IconButton(
                                       onPressed: () async {
                                         await repo.deleteDownload(t.appId);
+                                        if (!mounted) return;
                                         setState(() {});
                                       },
                                       icon: const Icon(Icons.delete_outline),
