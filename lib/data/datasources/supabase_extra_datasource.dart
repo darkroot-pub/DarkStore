@@ -574,6 +574,35 @@ class SupabaseExtraDatasource {
     });
   }
 
+  /// Owner-only edit of a published app's store page (name, description, icon, screenshots, video, ads,
+  /// size). Goes through the `update_my_app` function (docs/supabase_edit_app.sql); version, approval and
+  /// the APK link cannot be changed this way.
+  Future<void> updateMyApp({
+    required String appId,
+    required String name,
+    required String description,
+    required String category,
+    required String logo,
+    required List<String> screenshots,
+    String videoUrl = '',
+    bool hasAds = false,
+    String size = '',
+    String expectedRelease = '',
+  }) async {
+    await Sb.c.rpc('update_my_app', params: {
+      'p_app_id': appId,
+      'p_name': name,
+      'p_description': description,
+      'p_category': category,
+      'p_logo': logo,
+      'p_screenshots': screenshots,
+      'p_video_url': videoUrl,
+      'p_has_ads': hasAds,
+      'p_size': size.isEmpty ? null : size,
+      'p_expected_release': expectedRelease.isEmpty ? null : expectedRelease,
+    });
+  }
+
   // ===================================================== submissions
   List<SubmissionModel> _subs(Object raw) {
     final list = <SubmissionModel>[];

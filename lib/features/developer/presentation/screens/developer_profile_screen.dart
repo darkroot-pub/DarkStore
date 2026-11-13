@@ -185,52 +185,75 @@ class DeveloperProfileScreen extends ConsumerWidget {
   }
 }
 
-/// Public list of a developer's approved apps (matched by owner uid, or by
-/// submitter e-mail / developer name as a fallback for older records).
+
+/// Every public app published by this developer (matched by owner uid).
 class _PublishedApps extends ConsumerWidget {
   final String uid;
   final String email;
   final String developerName;
-  const _PublishedApps({
-    required this.uid,
-    required this.email,
-    required this.developerName,
-  });
+  const _PublishedApps(
+      {required this.uid, required this.email, required this.developerName});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final async = ref.watch(appsProvider);
-    final all = async.valueOrNull ?? const <AppModel>[];
-    final mail = email.trim().toLowerCase();
-
-    final apps = all.where((a) {
-      if (a.isFdroid) return false;
-      if (a.ownerUid.isNotEmpty && a.ownerUid == uid) return true;
-      if (mail.isNotEmpty && a.submittedBy.trim().toLowerCase() == mail) {
-        return true;
-      }
-      return false;
-    }).toList();
-
-    if (apps.isEmpty && async.isLoading) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 24),
-        child: Center(child: CircularProgressIndicator()),
-      );
-    }
-
+    final all = ref.watch(appsProvider).valueOrNull ?? const <AppModel>[];
+    final mail = email.toLowerCase();
+// Match by the owner's uid: other people's profiles come from `public_profiles`,
+    // which has no e-mail, so an e-mail match was always empty there. The e-mail
+    // stays as a fallback for old apps that have no owner uid.
+    final mine = all
+        .where((a) =>
+            (a.ownerUid.isNotEmpty && a.ownerUid == uid) ||
+            (a.ownerUid.isEmpty &&
+                mail.isNotEmpty &&
+                a.submittedBy.toLowerCase() == mail))
+        .toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Apps by $developerName',
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-        const SizedBox(height: 10),
-        if (apps.isEmpty)
-          Text('No published apps yet.', style: TextStyle(color: Pal.sub))
+        Padding(
+          padding: const EdgeInsets.fromLTRB(2, 8, 2, 10),
+          child: Row(
+            children: [
+              Icon(Icons.apps_rounded, size: 20, color: Pal.accent),
+              const SizedBox(width: 8),
+              Text('Published apps',
+                  style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: Pal.ink)),
+              const SizedBox(width: 8),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: Pal.accent.withOpacity(0.14),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text('${mine.length}',
+                    style: TextStyle(
+                        color: Pal.accent,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12)),
+              ),
+            ],
+          ),
+        ),
+        if (mine.isEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Pal.surface,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Text('No published apps yet.',
+                style: TextStyle(color: Pal.sub)),
+          )
         else
-          for (final a in apps)
+          for (final a in mine)
             Padding(
-              padding: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.only(bottom: 8),
               child: AppCard(
                 app: a,
                 onTap: () => context.push('/app/${a.id}'),

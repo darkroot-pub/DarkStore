@@ -202,7 +202,9 @@ final appRouter = GoRouter(
       path: '/submit',
       parentNavigatorKey: rootNavigatorKey,
       builder: (_, s) =>
-          SubmitAppScreen(updateAppId: s.uri.queryParameters['update']),
+          SubmitAppScreen(
+              updateAppId: s.uri.queryParameters['update'],
+              editOnly: s.uri.queryParameters['mode'] == 'edit'),
     ),
     GoRoute(
       path: '/verify-email',

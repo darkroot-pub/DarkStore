@@ -832,7 +832,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 tooltip: 'Manage',
                 icon: const Icon(Icons.more_vert, size: 20),
                 onSelected: (v) {
-                  if (v == 'update') {
+                  if (v == 'edit') {
+                    context.push('/submit?update=${a.id}&mode=edit');
+                  } else if (v == 'update') {
                     context.push('/submit?update=${a.id}');
                   } else if (v == 'hold') {
                     _holdDialog(a);
@@ -842,12 +844,21 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 },
                 itemBuilder: (_) => [
                   const PopupMenuItem(
+                    value: 'edit',
+                    child: ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(Icons.edit_rounded),
+                      title: Text('Edit app details'),
+                    ),
+                  ),
+                  const PopupMenuItem(
                     value: 'update',
                     child: ListTile(
                       dense: true,
                       contentPadding: EdgeInsets.zero,
                       leading: Icon(Icons.system_update_alt),
-                      title: Text('Update app'),
+                      title: Text('Send a new build'),
                     ),
                   ),
                   if (approved && !a.isOnHold)

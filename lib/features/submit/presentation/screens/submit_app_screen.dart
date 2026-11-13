@@ -46,7 +46,11 @@ final _kPackageRe = RegExp(r'^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$')
 /// screenshots for one of your apps. Everything goes through review.
 class SubmitAppScreen extends ConsumerStatefulWidget {
   final String? updateAppId;
-  const SubmitAppScreen({super.key, this.updateAppId});
+
+  /// Edit the store page of [updateAppId] (name, description, screenshots, icon, video, APK link…).
+  /// No version change is needed; a new APK link is scanned first, the rest goes live at once.
+  final bool editOnly;
+  const SubmitAppScreen({super.key, this.updateAppId, this.editOnly = false});
   @override
   ConsumerState<SubmitAppScreen> createState() => _SubmitAppScreenState();
 }
@@ -75,6 +79,8 @@ class _SubmitAppScreenState extends ConsumerState<SubmitAppScreen> {
   AppModel? _original;
 
   bool get _isUpdate => widget.updateAppId != null;
+  bool get _edit => widget.editOnly && _isUpdate;
+  final _scroll = ScrollController();
 
   /// My pending submission for the package being edited (null when none).
   SubmissionModel? _pendingHere(List<SubmissionModel>? list) {
@@ -98,6 +104,7 @@ class _SubmitAppScreenState extends ConsumerState<SubmitAppScreen> {
     _size.dispose();
     _video.dispose();
     _release.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -126,6 +133,25 @@ class _SubmitAppScreenState extends ConsumerState<SubmitAppScreen> {
   void _say(String m) {
     if (!mounted) return;
     setState(() => _msg = m);
+  }
+
+  /// Empties the form after a new app was submitted, so nothing of it is left to be sent twice.
+  void _resetForm() {
+    for (final c in [_name, _package, _desc, _changelog, _apk, _size, _video, _release]) {
+      c.clear();
+    }
+    _version.text = '1.0';
+    _versionCode.text = '1';
+    setState(() {
+      _upcoming = false;
+      _logo = '';
+      _shots.clear();
+      _category = _kCategories.first;
+      _hasAds = false;
+    });
+    if (_scroll.hasClients) {
+      _scroll.animateTo(0, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic);
+    }
   }
 
   Future<void> _pickLogo() async {
@@ -399,24 +425,12 @@ class _SubmitAppScreenState extends ConsumerState<SubmitAppScreen> {
           _say('This package already belongs to another developer.');
           return;
         }
-        final pub = published.first;
-        final binaryChanged = apk != ApkLink.normalize(pub.apkUrl);
         if (!_isUpdate) {
-          _say('You already published this package. Use "Update" on it.');
+          _say('You already published this package. Use "Edit" or "Update" on it.');
           return;
         }
-        // A new build needs a higher version code — or the same code with a
-        // different version name (name-only updates are allowed).
-        if (binaryChanged && pub.apkUrl.isNotEmpty) {
-          final nameChanged =
-              vName.trim().toLowerCase() != pub.version.trim().toLowerCase();
-          if (vCode < pub.versionCode ||
-              (vCode == pub.versionCode && !nameChanged)) {
-            _say('Use a version code higher than ${pub.versionCode}, or keep '
-                'it and change the version name.');
-            return;
-          }
-        }
+        // No version bump is required: the same version (or a fixed build of it) can be sent again.
+        // The APK's own version is what the store shows after the security check.
       } else if (_isUpdate) {
         _say('The original app could not be found.');
         return;
@@ -487,7 +501,9 @@ class _SubmitAppScreenState extends ConsumerState<SubmitAppScreen> {
         } catch (_) {}
       }
       if (!mounted) return;
-      setState(() => _msg = _upcoming
+      final wasUpcoming = _upcoming;
+      if (!_isUpdate) _resetForm();
+      setState(() => _msg = wasUpcoming
           ? 'Submitted as an upcoming app — waiting for review.'
           : (checking
               ? 'Submitted — the security check has started. Follow it below.'
@@ -511,6 +527,153 @@ class _SubmitAppScreenState extends ConsumerState<SubmitAppScreen> {
               'you are signed in with a verified account and that this '
               'package is not reserved by another developer, then try again.'
           : msg);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Edit mode: the store page changes go live at once through the server-side `update_my_app`
+  /// (owner only). Only a changed APK link starts a normal update submission, with the app's current version.
+  Future<void> _saveEdit() async {
+    final orig = _original;
+    final user = ref.read(currentUserProvider);
+    final email = user?.email ?? '';
+    if (user == null || user.isAnonymous || email.isEmpty) {
+      _say('Sign in with your e-mail account to edit.');
+      return;
+    }
+    if (orig == null) {
+      _say('The original app could not be found.');
+      return;
+    }
+    final name = _name.text.trim();
+    if (name.length < 2) {
+      _say('Enter the app name.');
+      return;
+    }
+    if (_desc.text.trim().length < 20) {
+      _say('Please write a description (at least 20 characters).');
+      return;
+    }
+    if (_logo.isEmpty) {
+      _say('Please add an app icon.');
+      return;
+    }
+    final minShots = orig.isUpcoming ? 1 : 2;
+    if (_shots.length < minShots) {
+      _say('Add at least $minShots screenshot${minShots == 1 ? '' : 's'}.');
+      return;
+    }
+    final video = _video.text.trim();
+    if (video.isNotEmpty && !video.toLowerCase().startsWith('http')) {
+      _say('The video link must start with https://');
+      return;
+    }
+    final sizeText = _size.text.trim();
+    AppSize? size;
+    if (sizeText.isNotEmpty) {
+      size = AppSize.parse(sizeText);
+      if (size == null) {
+        _say(AppSize.problem(sizeText) ?? 'Enter the app size like 18.5 MB.');
+        return;
+      }
+    }
+    final typed = _apk.text.trim();
+    final newApk = typed.isEmpty ? '' : ApkLink.normalize(typed);
+    final apkChanged = newApk.isNotEmpty && newApk != ApkLink.normalize(orig.apkUrl);
+    if (apkChanged) {
+      final bad = ApkLink.validate(typed);
+      if (bad != null) {
+        _say(bad);
+        return;
+      }
+      if (_pendingHere(ref.read(mySubmissionsProvider).valueOrNull) != null) {
+        _say('A new APK for this app is already waiting for review. Withdraw it first to send another.');
+        return;
+      }
+    }
+
+    setState(() {
+      _busy = true;
+      _msg = null;
+    });
+    final ds = ref.read(extraDatasourceProvider);
+    try {
+      await ds.updateMyApp(
+        appId: orig.id,
+        name: name,
+        description: _desc.text.trim(),
+        category: _category,
+        logo: _logo,
+        screenshots: List<String>.from(_shots),
+        videoUrl: video,
+        hasAds: _hasAds,
+        size: size?.label ?? '',
+        expectedRelease: orig.isUpcoming ? _release.text.trim() : '',
+      );
+
+      var note = 'Saved. Your changes are live.';
+      if (apkChanged) {
+        var devName = '';
+        try {
+          final prof = await ref
+              .read(userProfileProvider(user.uid).future)
+              .timeout(const Duration(seconds: 6));
+          devName = prof?.bestName.trim() ?? '';
+        } catch (_) {}
+        if (devName.isEmpty) devName = (user.displayName ?? '').trim();
+        if (devName.isEmpty) devName = email.split('@').first;
+        final ts = DateTime.now().millisecondsSinceEpoch;
+        await ds.saveSubmission('sub_$ts', {
+          'id': 'sub_$ts',
+          'name': name,
+          'packageName': orig.packageName,
+          'version': orig.version, // no version change needed; the APK's own version is used after the check
+          'versionCode': orig.versionCode,
+          'description': _desc.text.trim(),
+          'developer': devName,
+          'logo': _logo,
+          'apkUrl': newApk,
+          'screenshots': _shots.join(','),
+          'category': _category,
+          'size': size?.label ?? '',
+          'status': 'Pending',
+          'feedback': '',
+          'submittedBy': email,
+          'changelog': '',
+          'videoUrl': video,
+          'hasAds': _hasAds,
+          'isUpdateSubmission': true,
+          'isUpcoming': false,
+          'expectedRelease': '',
+        });
+        var checking = false;
+        if (SecurityApi.enabled) {
+          try {
+            await SecurityApi.process('sub_$ts');
+            checking = true;
+          } catch (_) {}
+        }
+        note = checking
+            ? 'Saved. Your changes are live. The new APK link is being checked: follow it under "Your submissions".'
+            : 'Saved. Your changes are live. The new APK link is waiting for review.';
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(note)));
+      if (apkChanged) {
+        setState(() => _msg = note);
+      } else {
+        context.pop();
+      }
+    } catch (e) {
+      final m = '$e';
+      if (m.contains('PGRST202')) {
+        _say('Editing is not enabled on the server yet. The admin has to run docs/supabase_edit_app.sql once.');
+      } else {
+        // The server's own sentence ("not your app", "description must be 20-8000 characters", …).
+        final server = RegExp(r'message: ([^,)]+)').firstMatch(m)?.group(1)?.trim();
+        _say(server != null && server.isNotEmpty ? server : m);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -607,20 +770,24 @@ class _SubmitAppScreenState extends ConsumerState<SubmitAppScreen> {
         boxShadow: [BoxShadow(color: Pal.accent.withOpacity(.30), blurRadius: 22, offset: const Offset(0, 10))],
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(_isUpdate ? 'Publish a new version' : 'Publish your app',
+        Text(_edit ? 'Edit your app' : (_isUpdate ? 'Send a new build' : 'Publish your app'),
             style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
         const SizedBox(height: 4),
         Text(
-            'Every APK is checked automatically: its signature, a malware scan and its permissions.',
+            _edit
+                ? 'Name, description, icon, screenshots and video go live right after you save. No new version is needed. A new APK link is scanned first.'
+                : 'Every APK is checked automatically: its signature, a malware scan and its permissions.',
             style: TextStyle(color: Colors.white.withOpacity(.88), fontSize: 13, height: 1.35)),
-        const SizedBox(height: 16),
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          step(Icons.shield_moon_rounded, 'Automatic\nscan'),
-          arrow(),
-          step(Icons.person_search_rounded, 'Review if\nneeded'),
-          arrow(),
-          step(Icons.rocket_launch_rounded, 'Live in\nDarkStore'),
-        ]),
+        if (!_edit) ...[
+          const SizedBox(height: 16),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            step(Icons.shield_moon_rounded, 'Automatic\nscan'),
+            arrow(),
+            step(Icons.person_search_rounded, 'Review if\nneeded'),
+            arrow(),
+            step(Icons.rocket_launch_rounded, 'Live in\nDarkStore'),
+          ]),
+        ],
       ]),
     );
   }
@@ -631,7 +798,7 @@ class _SubmitAppScreenState extends ConsumerState<SubmitAppScreen> {
       builder: (context, _) {
         final ready = _ready();
         final frac = ready / 7;
-        final blocked = _busy || _uploading || pending != null;
+        final blocked = _busy || _uploading || (pending != null && !_edit);
         return Container(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
           decoration: BoxDecoration(
@@ -664,7 +831,7 @@ class _SubmitAppScreenState extends ConsumerState<SubmitAppScreen> {
               const SizedBox(width: 14),
               Expanded(
                 child: FilledButton(
-                  onPressed: blocked ? null : _submit,
+                  onPressed: blocked ? null : (_edit ? _saveEdit : _submit),
                   style: FilledButton.styleFrom(
                     backgroundColor: Pal.accent,
                     minimumSize: const Size.fromHeight(50),
@@ -682,9 +849,11 @@ class _SubmitAppScreenState extends ConsumerState<SubmitAppScreen> {
                             key: const ValueKey('go'),
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              const Icon(Icons.send_rounded, size: 18),
+                              Icon(_edit ? Icons.save_rounded : Icons.send_rounded, size: 18),
                               const SizedBox(width: 8),
-                              Text(pending != null ? 'Waiting for the current review' : 'Submit for review'),
+                              Text(_edit
+                                  ? 'Save changes'
+                                  : (pending != null ? 'Waiting for the current review' : 'Submit for review')),
                             ],
                           ),
                   ),
@@ -725,7 +894,7 @@ class _SubmitAppScreenState extends ConsumerState<SubmitAppScreen> {
                       icon: const Icon(Icons.arrow_back_ios_new, size: 20),
                     ),
                     Text(
-                      _isUpdate ? 'Update app' : 'Add new app',
+                      _edit ? 'Edit app' : (_isUpdate ? 'Update app' : 'Add new app'),
                       style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
                     ),
                   ],
@@ -733,6 +902,7 @@ class _SubmitAppScreenState extends ConsumerState<SubmitAppScreen> {
               ),
               Expanded(
                 child: ListView(
+                  controller: _scroll,
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                   children: [
                     Reveal(id: 'submit-hero', index: 0, child: _howItWorks()),
@@ -773,6 +943,7 @@ class _SubmitAppScreenState extends ConsumerState<SubmitAppScreen> {
                         ),
                       ]),
                     ),
+                    if (!_edit)
                     Reveal(
                       id: 'submit-sec-2',
                       index: 2,
@@ -788,7 +959,10 @@ class _SubmitAppScreenState extends ConsumerState<SubmitAppScreen> {
                     Reveal(
                       id: 'submit-sec-3',
                       index: 3,
-                      child: _section(Icons.cloud_download_rounded, 'Download', 'We fetch and scan this file', [
+                      child: _section(
+                          Icons.cloud_download_rounded,
+                          _edit ? 'APK link' : 'Download',
+                          _edit ? 'Change it only to publish a new build. It is scanned first.' : 'We fetch and scan this file', [
                         _field(_apk,
                             _upcoming ? 'APK download link (optional for upcoming)' : 'APK download link (https://…)'),
                         ApkLinkPanel(
@@ -823,7 +997,7 @@ class _SubmitAppScreenState extends ConsumerState<SubmitAppScreen> {
                       index: 4,
                       child: _section(Icons.storefront_rounded, 'Store page', 'What people see before installing', [
                         _field(_desc, 'Description', maxLines: 4),
-                        if (_isUpdate) _field(_changelog, "What's new in this version", maxLines: 3),
+                        if (_isUpdate && !_edit) _field(_changelog, "What's new in this version", maxLines: 3),
                         _field(_video, 'Video link (YouTube, optional)'),
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
