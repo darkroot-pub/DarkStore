@@ -100,6 +100,7 @@ class LinkChip extends StatelessWidget {
             ? LinkKind.github
             : LinkKind.website);
     final accent = Pal.accent;
+    final sideBySide = _SideBySide.of(context);
     final text = label ?? linkLabel(uri);
     final Widget icon = switch (k) {
       LinkKind.github => GithubIcon(color: accent, size: 17),
@@ -114,6 +115,7 @@ class LinkChip extends StatelessWidget {
       LinkKind.release => 'Release page',
     };
 
+    final badge = sideBySide ? 28.0 : 32.0;
     return Semantics(
       button: true,
       link: true,
@@ -127,15 +129,15 @@ class LinkChip extends StatelessWidget {
         child: InkWell(
           onTap: () => _open(context, uri),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48, maxWidth: 300),
+            constraints: BoxConstraints(minHeight: 48, maxWidth: sideBySide ? double.infinity : 300),
             child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(8, 6, 14, 6),
+              padding: EdgeInsetsDirectional.fromSTEB(8, 6, sideBySide ? 10 : 14, 6),
               child: Row(
-                mainAxisSize: MainAxisSize.min,
+                mainAxisSize: sideBySide ? MainAxisSize.max : MainAxisSize.min,
                 children: [
                   Container(
-                    width: 32,
-                    height: 32,
+                    width: badge,
+                    height: badge,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
@@ -143,14 +145,17 @@ class LinkChip extends StatelessWidget {
                     ),
                     child: icon,
                   ),
-                  const SizedBox(width: 10),
+                  SizedBox(width: sideBySide ? 8 : 10),
+                  // Side by side the text takes the free width (and ellipsizes); alone it hugs its content.
                   Flexible(
+                    fit: sideBySide ? FlexFit.tight : FlexFit.loose,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(title,
                             maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                                 fontSize: 11,
                                 height: 1.1,
@@ -161,15 +166,17 @@ class LinkChip extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                                fontSize: 13.5,
+                                fontSize: sideBySide ? 12.5 : 13.5,
                                 height: 1.1,
                                 color: Pal.ink,
                                 fontWeight: FontWeight.w700)),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Icon(Icons.north_east_rounded, size: 15, color: Pal.mute),
+                  if (!sideBySide) ...[
+                    const SizedBox(width: 8),
+                    Icon(Icons.north_east_rounded, size: 15, color: Pal.mute),
+                  ],
                 ],
               ),
             ),
@@ -180,7 +187,19 @@ class LinkChip extends StatelessWidget {
   }
 }
 
-/// Wraps several [LinkChip]s so they flow onto a second line on narrow screens.
+/// Tells the [LinkChip]s below that they share a row, so they use the compact layout.
+class _SideBySide extends InheritedWidget {
+  const _SideBySide({required super.child});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_SideBySide>() != null;
+
+  @override
+  bool updateShouldNotify(_SideBySide old) => false;
+}
+
+/// Lays link chips out: two chips share one row (equal width, side by side); one or three
+/// or more flow with a [Wrap] so they can go onto a second line.
 class LinkChipRow extends StatelessWidget {
   final List<Widget> chips;
   final WrapAlignment alignment;
@@ -193,6 +212,15 @@ class LinkChipRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (chips.isEmpty) return const SizedBox.shrink();
+    if (chips.length == 2) {
+      return _SideBySide(
+        child: Row(children: [
+          Expanded(child: chips[0]),
+          const SizedBox(width: 8),
+          Expanded(child: chips[1]),
+        ]),
+      );
+    }
     return Wrap(
       alignment: alignment,
       spacing: 8,

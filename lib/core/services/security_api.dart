@@ -5,6 +5,9 @@ import 'dart:io';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 
+import 'security_details.dart';
+export 'security_details.dart';
+
 /// Address of the DarkStore Security Backend (set at build time):
 ///   flutter build apk --dart-define=SECURITY_API=https://security.yourdomain.com
 /// Empty = the security status feature is switched off and the app behaves as before.
@@ -153,6 +156,9 @@ class SecurityReport {
   final String permissionRisk;
   final DateTime? completedAt;
 
+  /// The full read-out (every check, app facts, permissions, certificate, scan, timeline); null on older backends.
+  final SecurityDetails? details;
+
   const SecurityReport({
     required this.status,
     this.failedChecks = const [],
@@ -169,6 +175,7 @@ class SecurityReport {
     this.vtUrl = '',
     this.permissionRisk = '',
     this.completedAt,
+    this.details,
   });
 
   factory SecurityReport.fromJson(Map<String, dynamic> j) {
@@ -203,6 +210,9 @@ class SecurityReport {
       vtUrl: vt is Map ? _s(vt['report_url']) : '',
       permissionRisk: _s(j['permission_risk']),
       completedAt: _d(j['completed_at']),
+      details: j['details'] is Map
+          ? SecurityDetails.fromJson(Map<String, dynamic>.from(j['details'] as Map))
+          : null,
     );
   }
 

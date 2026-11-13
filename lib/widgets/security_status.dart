@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/services/security_api.dart';
@@ -17,6 +18,11 @@ import 'tappable.dart';
 const Color _green = Color(0xFF22C55E);
 const Color _amber = Color(0xFFF59E0B);
 const Color _red = Color(0xFFEF4444);
+
+/// The same three signal colours, for the full report page.
+const Color secGreen = _green;
+const Color secAmber = _amber;
+const Color secRed = _red;
 
 /// How one backend state is shown: colour, icon, headline and a plain sentence.
 class SecVisual {
@@ -526,6 +532,108 @@ class _PlainCard extends StatelessWidget {
   }
 }
 
+// ───────────────────────── shared wording for checks ─────────────────────────
+
+/// failure = blocks publishing, review = an admin must look, warning = only a note (the app can still be approved).
+({String label, Color color, IconData icon, int rank}) secCheckSev(String severity) {
+  final s = severity.toLowerCase();
+  if (s.startsWith('fail')) return (label: 'Blocking', color: _red, icon: Icons.block_rounded, rank: 0);
+  if (s.startsWith('rev')) return (label: 'Needs review', color: _amber, icon: Icons.pause_circle_outline_rounded, rank: 1);
+  return (label: 'Note', color: Pal.accent, icon: Icons.info_outline_rounded, rank: 2);
+}
+
+String secCheckTitle(String code) {
+  switch (code) {
+    case 'invalid_apk':
+      return 'The file is not a valid APK';
+    case 'download_failed':
+      return 'The APK could not be downloaded';
+    case 'package_name_format':
+      return 'Package name is not valid';
+    case 'package_name_match':
+      return 'Package name differs from the form';
+    case 'package_owner':
+      return 'This package belongs to another developer';
+    case 'version_name_match':
+      return 'Version name differs from the APK';
+    case 'version_code_match':
+      return 'Version code differs from the APK';
+    case 'version_code_increase':
+      return 'Version code is not higher than the live one';
+    case 'version_code_present':
+      return 'The APK has no version code';
+    case 'signature_valid':
+      return 'Signature check';
+    case 'signing_identity':
+      return 'Signing certificate';
+    case 'release_signing_key':
+      return 'Public test / debug signing key';
+    case 'not_debuggable':
+      return 'Debuggable build';
+    case 'not_test_only':
+      return 'Test-only build';
+    case 'virustotal_detections':
+    case 'virustotal_confirmed_malware':
+      return 'Malware scan result';
+    case 'virustotal_report':
+      return 'Malware scan report';
+    case 'permission_risk':
+      return 'Risky permissions';
+    default:
+      final t = code.replaceAll('_', ' ');
+      return t.isEmpty ? 'Check' : t[0].toUpperCase() + t.substring(1);
+  }
+}
+
+/// A short, practical next step for each kind of finding ('' = nothing useful to add).
+String secCheckAdvice(String code) {
+  switch (code) {
+    case 'invalid_apk':
+      return 'Build the APK again and make sure the link opens the .apk file itself, not a web page.';
+    case 'download_failed':
+      return 'Check that the link is public and downloads the APK directly, then press Scan again.';
+    case 'package_name_match':
+      return 'Use the same package name that is inside the APK (its applicationId).';
+    case 'package_owner':
+      return 'Submit it from the account that first published the app, or contact an administrator.';
+    case 'version_name_match':
+    case 'version_code_match':
+      return 'Nothing is required. The store shows the version declared inside the APK.';
+    case 'version_code_increase':
+      return 'Nothing is required to be approved. Raise the version code if phones that have the old build should be offered this one as an update.';
+    case 'signature_valid':
+      return 'Sign the APK with your own key (Android Studio or apksigner) and submit it again.';
+    case 'signing_identity':
+      return 'Sign with the same key as your earlier version. If you lost it, contact an administrator.';
+    case 'release_signing_key':
+      return 'A public test/debug key does not identify you. Sign release builds with your own key.';
+    case 'not_debuggable':
+      return 'Build the release variant (debuggable off) for the public.';
+    case 'not_test_only':
+      return 'Remove android:testOnly from the manifest and rebuild.';
+    case 'virustotal_detections':
+      return 'Open the VirusTotal report and see which engines flagged it. A few detections on a clean app are often false positives.';
+    case 'virustotal_confirmed_malware':
+      return 'Remove the flagged code or library, rebuild, and submit again.';
+    case 'permission_risk':
+      return 'Remove permissions the app does not need, and explain sensitive ones in the description.';
+    default:
+      return '';
+  }
+}
+
+IconData secCheckIcon(String code) {
+  if (code.startsWith('virustotal')) return Icons.shield_moon_rounded;
+  if (code.startsWith('version')) return Icons.numbers_rounded;
+  if (code == 'package_owner') return Icons.person_off_outlined;
+  if (code.startsWith('package')) return Icons.inventory_2_outlined;
+  if (code.startsWith('signature') || code == 'signing_identity' || code == 'release_signing_key') return Icons.key_rounded;
+  if (code == 'permission_risk') return Icons.privacy_tip_outlined;
+  if (code == 'download_failed') return Icons.cloud_off_rounded;
+  if (code == 'not_debuggable') return Icons.bug_report_outlined;
+  return Icons.error_outline_rounded;
+}
+
 // ───────────────────────── details sheet ─────────────────────────
 
 Future<void> showSecurityDetails(BuildContext context, SubmissionModel sub) {
@@ -570,19 +678,13 @@ class _SecuritySheetState extends ConsumerState<_SecuritySheet> {
     }
   }
 
-  void _copyReport(SecurityStatus? st, SecurityReport? rep) {
-    final b = StringBuffer()
-      ..writeln('${widget.sub.name} (${widget.sub.packageName}) v${widget.sub.version}')
-      ..writeln('Status: ${secVisual(st?.state ?? SecState.unknown).title}');
-    for (final r in st?.reasons ?? const <String>[]) {
-      b.writeln('- $r');
-    }
-    for (final c in rep?.failedChecks ?? const <SecCheck>[]) {
-      b.writeln('[${_checkSev(c.severity).label}] ${_checkTitle(c.code)}: ${c.message}');
-    }
-    if (rep != null && rep.apkSha256.isNotEmpty) b.writeln('SHA-256: ${rep.apkSha256}');
-    Clipboard.setData(ClipboardData(text: b.toString().trim()));
-    _toast('Report copied');
+  /// Closes this sheet and opens the full report page (every check, app facts, permissions,
+  /// certificate, malware scan and timeline), so nothing has to be copied out to be read.
+  void _openFullReport() {
+    final router = GoRouter.of(context);
+    final id = widget.sub.id;
+    Navigator.of(context).pop();
+    router.push('/security/$id');
   }
 
   Widget _appear(int i, Widget child) => TweenAnimationBuilder<double>(
@@ -646,9 +748,9 @@ class _SecuritySheetState extends ConsumerState<_SecuritySheet> {
                 ]),
               ),
               IconButton(
-                tooltip: 'Copy the full report',
-                onPressed: st == null ? null : () => _copyReport(st, rep),
-                icon: Icon(Icons.copy_all_rounded, color: Pal.sub),
+                tooltip: 'Open the full report',
+                onPressed: st == null ? null : _openFullReport,
+                icon: Icon(Icons.open_in_full_rounded, color: Pal.sub),
               ),
             ]),
           ),
@@ -712,6 +814,16 @@ class _SecuritySheetState extends ConsumerState<_SecuritySheet> {
           ),
           const SizedBox(height: 20),
           _appear(2, SecurityPipeline(state: state, failedHint: rep?.failedStepHint)),
+          if (st != null && state != SecState.notStarted)
+            Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: FilledButton.tonalIcon(
+                onPressed: _openFullReport,
+                icon: const Icon(Icons.description_outlined),
+                label: const Text('Open the full report'),
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              ),
+            ),
           if (status.hasError && st == null)
             Padding(
               padding: const EdgeInsets.only(top: 18),
@@ -728,7 +840,7 @@ class _SecuritySheetState extends ConsumerState<_SecuritySheet> {
           ],
           if (rep != null && rep.failedChecks.isNotEmpty) ...[
             _section('What was found (${rep.failedChecks.length})'),
-            for (final c in ([...rep.failedChecks]..sort((x, y) => _checkSev(x.severity).rank.compareTo(_checkSev(y.severity).rank))))
+            for (final c in ([...rep.failedChecks]..sort((x, y) => secCheckSev(x.severity).rank.compareTo(secCheckSev(y.severity).rank))))
               _appear(4, _checkRow(c)),
           ],
           if (report.isLoading && rep == null) ...[
@@ -914,17 +1026,9 @@ class _SecuritySheetState extends ConsumerState<_SecuritySheet> {
         ),
       );
 
-  /// failure = blocks publishing, review = an admin must look, warning = only a note (the app can still be approved).
-  static ({String label, Color color, IconData icon, int rank}) _checkSev(String severity) {
-    final s = severity.toLowerCase();
-    if (s.startsWith('fail')) return (label: 'Blocking', color: _red, icon: Icons.block_rounded, rank: 0);
-    if (s.startsWith('rev')) return (label: 'Needs review', color: _amber, icon: Icons.pause_circle_outline_rounded, rank: 1);
-    return (label: 'Note', color: Pal.accent, icon: Icons.info_outline_rounded, rank: 2);
-  }
-
   Widget _checkRow(SecCheck c) {
-    final sv = _checkSev(c.severity);
-    final advice = _checkAdvice(c.code);
+    final sv = secCheckSev(c.severity);
+    final advice = secCheckAdvice(c.code);
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
@@ -935,10 +1039,10 @@ class _SecuritySheetState extends ConsumerState<_SecuritySheet> {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Icon(_checkIcon(c.code), color: sv.color, size: 20),
+          Icon(secCheckIcon(c.code), color: sv.color, size: 20),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(_checkTitle(c.code),
+            child: Text(secCheckTitle(c.code),
                 style: TextStyle(color: Pal.ink, fontWeight: FontWeight.w800, fontSize: 14)),
           ),
           const SizedBox(width: 8),
@@ -968,98 +1072,6 @@ class _SecuritySheetState extends ConsumerState<_SecuritySheet> {
           ),
       ]),
     );
-  }
-
-  static String _checkTitle(String code) {
-    switch (code) {
-      case 'invalid_apk':
-        return 'The file is not a valid APK';
-      case 'download_failed':
-        return 'The APK could not be downloaded';
-      case 'package_name_format':
-        return 'Package name is not valid';
-      case 'package_name_match':
-        return 'Package name differs from the form';
-      case 'package_owner':
-        return 'This package belongs to another developer';
-      case 'version_name_match':
-        return 'Version name differs from the APK';
-      case 'version_code_match':
-        return 'Version code differs from the APK';
-      case 'version_code_increase':
-        return 'Version code is not higher than the live one';
-      case 'version_code_present':
-        return 'The APK has no version code';
-      case 'signature_valid':
-        return 'Signature check';
-      case 'signing_identity':
-        return 'Signing certificate';
-      case 'release_signing_key':
-        return 'Public test / debug signing key';
-      case 'not_debuggable':
-        return 'Debuggable build';
-      case 'not_test_only':
-        return 'Test-only build';
-      case 'virustotal_detections':
-      case 'virustotal_confirmed_malware':
-        return 'Malware scan result';
-      case 'virustotal_report':
-        return 'Malware scan report';
-      case 'permission_risk':
-        return 'Risky permissions';
-      default:
-        final t = code.replaceAll('_', ' ');
-        return t.isEmpty ? 'Check' : t[0].toUpperCase() + t.substring(1);
-    }
-  }
-
-  /// A short, practical next step for each kind of finding ('' = nothing useful to add).
-  static String _checkAdvice(String code) {
-    switch (code) {
-      case 'invalid_apk':
-        return 'Build the APK again and make sure the link opens the .apk file itself, not a web page.';
-      case 'download_failed':
-        return 'Check that the link is public and downloads the APK directly, then press Scan again.';
-      case 'package_name_match':
-        return 'Use the same package name that is inside the APK (its applicationId).';
-      case 'package_owner':
-        return 'Submit it from the account that first published the app, or contact an administrator.';
-      case 'version_name_match':
-      case 'version_code_match':
-        return 'Nothing is required. The store shows the version declared inside the APK.';
-      case 'version_code_increase':
-        return 'Nothing is required to be approved. Raise the version code if phones that have the old build should be offered this one as an update.';
-      case 'signature_valid':
-        return 'Sign the APK with your own key (Android Studio or apksigner) and submit it again.';
-      case 'signing_identity':
-        return 'Sign with the same key as your earlier version. If you lost it, contact an administrator.';
-      case 'release_signing_key':
-        return 'A public test/debug key does not identify you. Sign release builds with your own key.';
-      case 'not_debuggable':
-        return 'Build the release variant (debuggable off) for the public.';
-      case 'not_test_only':
-        return 'Remove android:testOnly from the manifest and rebuild.';
-      case 'virustotal_detections':
-        return 'Open the VirusTotal report and see which engines flagged it. A few detections on a clean app are often false positives.';
-      case 'virustotal_confirmed_malware':
-        return 'Remove the flagged code or library, rebuild, and submit again.';
-      case 'permission_risk':
-        return 'Remove permissions the app does not need, and explain sensitive ones in the description.';
-      default:
-        return '';
-    }
-  }
-
-  static IconData _checkIcon(String code) {
-    if (code.startsWith('virustotal')) return Icons.shield_moon_rounded;
-    if (code.startsWith('version')) return Icons.numbers_rounded;
-    if (code == 'package_owner') return Icons.person_off_outlined;
-    if (code.startsWith('package')) return Icons.inventory_2_outlined;
-    if (code.startsWith('signature') || code == 'signing_identity' || code == 'release_signing_key') return Icons.key_rounded;
-    if (code == 'permission_risk') return Icons.privacy_tip_outlined;
-    if (code == 'download_failed') return Icons.cloud_off_rounded;
-    if (code == 'not_debuggable') return Icons.bug_report_outlined;
-    return Icons.error_outline_rounded;
   }
 
   Widget _fact(String label, String value, {VoidCallback? onTap}) {

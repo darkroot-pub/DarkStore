@@ -24,6 +24,7 @@ import '../features/splash/splash_screen.dart';
 import '../features/referral/presentation/screens/referral_screen.dart';
 import '../features/developer/presentation/screens/developer_profile_screen.dart';
 import '../features/submit/presentation/screens/submit_app_screen.dart';
+import '../features/submit/presentation/screens/security_report_screen.dart';
 import '../features/collections/presentation/screens/collection_screen.dart';
 import '../features/auth/presentation/screens/auth_screen.dart';
 import '../features/auth/presentation/screens/email_verification_screen.dart';
@@ -205,6 +206,12 @@ final appRouter = GoRouter(
           SubmitAppScreen(
               updateAppId: s.uri.queryParameters['update'],
               editOnly: s.uri.queryParameters['mode'] == 'edit'),
+    ),
+    GoRoute(
+      path: '/security/:id',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (_, s) => _BackSafe(
+          child: SecurityReportScreen(submissionId: s.pathParameters['id']!)),
     ),
     GoRoute(
       path: '/verify-email',
