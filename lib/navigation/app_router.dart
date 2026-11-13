@@ -8,6 +8,8 @@ import '../core/l10n/l10n.dart';
 import '../core/session/session_store.dart';
 import '../core/services/suspension_gate.dart';
 import '../core/ui/chrome_controller.dart';
+import '../core/state/nav_ui_provider.dart';
+import '../data/models/nav_ui_config.dart';
 import '../core/utils/providers.dart';
 import '../features/home/presentation/screens/home_screen.dart';
 import '../features/orion/presentation/screens/orion_store_screen.dart';
@@ -275,6 +277,9 @@ class _ScaffoldWithNav extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final idx = navigationShell.currentIndex;
     final unread = ref.watch(unreadChatCountProvider);
+    // Festival / event look set from the admin panel; outside its window = the built-in bar.
+    final navCfg = ref.watch(navUiProvider).valueOrNull ?? const NavUiConfig();
+    final cfg = navCfg.activeNow ? navCfg : const NavUiConfig();
 
     // ONE back policy for the whole tab shell (pages pushed on top of it,
     // dialogs and sheets are separate routes and pop first, as usual):
@@ -326,36 +331,65 @@ class _ScaffoldWithNav extends ConsumerWidget {
           ),
         ),
         child: SafeArea(
-        minimum: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-        child: Container(
-          height: 64,
-          decoration: BoxDecoration(
-            color: Pal.surface,
-            borderRadius: BorderRadius.circular(32),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.10),
-                blurRadius: 20,
-                offset: const Offset(0, 6),
+        minimum: cfg.docked
+            ? EdgeInsets.zero
+            : EdgeInsets.fromLTRB(cfg.sideMargin, 0, cfg.sideMargin, 10),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Container(
+              height: cfg.height,
+              decoration: BoxDecoration(
+                color: cfg.barColor2 == null ? (cfg.barColor ?? Pal.surface) : null,
+                gradient: cfg.barColor2 == null
+                    ? null
+                    : LinearGradient(colors: [cfg.barColor ?? Pal.surface, cfg.barColor2!]),
+                borderRadius: cfg.docked
+                    ? BorderRadius.vertical(top: Radius.circular(cfg.radius))
+                    : BorderRadius.circular(cfg.radius),
+                border: cfg.borderWidth > 0
+                    ? Border.all(color: cfg.borderColor ?? Pal.accent, width: cfg.borderWidth)
+                    : null,
+                boxShadow: cfg.shadow
+                    ? [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.10),
+                          blurRadius: 20,
+                          offset: const Offset(0, 6),
+                        ),
+                      ]
+                    : null,
               ),
-            ],
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              _navItem(0, idx, Icons.sports_esports_outlined,
-                  Icons.sports_esports, ref.tr('nav_Games')),
-              _navItem(
-                  1, idx, Icons.home_outlined, Icons.home_rounded, ref.tr('nav_Apps')),
-              _navItem(2, idx, Icons.library_books_outlined,
-                  Icons.library_books, ref.tr('nav_Library')),
-              _navItem(3, idx, Icons.chat_bubble_outline, Icons.chat_bubble,
-                  ref.tr('nav_Chat'),
-                  badge: unread),
-              _navItem(
-                  4, idx, Icons.person_outline, Icons.person, ref.tr('nav_Profile')),
-            ],
-          ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  _navItem(0, idx, Icons.sports_esports_outlined,
+                      Icons.sports_esports, cfg.labelFor(0, ref.tr('nav_Games')), cfg),
+                  _navItem(1, idx, Icons.home_outlined, Icons.home_rounded,
+                      cfg.labelFor(1, ref.tr('nav_Apps')), cfg),
+                  _navItem(2, idx, Icons.library_books_outlined,
+                      Icons.library_books, cfg.labelFor(2, ref.tr('nav_Library')), cfg),
+                  _navItem(3, idx, Icons.chat_bubble_outline, Icons.chat_bubble,
+                      cfg.labelFor(3, ref.tr('nav_Chat')), cfg,
+                      badge: unread),
+                  _navItem(4, idx, Icons.person_outline, Icons.person,
+                      cfg.labelFor(4, ref.tr('nav_Profile')), cfg),
+                ],
+              ),
+            ),
+            if (cfg.emoji.isNotEmpty)
+              Positioned(
+                top: -14,
+                left: cfg.emojiPosition == 'left' ? 18 : (cfg.emojiPosition == 'center' ? 0 : null),
+                right: cfg.emojiPosition == 'right' ? 18 : (cfg.emojiPosition == 'center' ? 0 : null),
+                child: ExcludeSemantics(
+                  child: IgnorePointer(
+                    child: Text(cfg.emoji,
+                        textAlign: TextAlign.center, style: const TextStyle(fontSize: 22)),
+                  ),
+                ),
+              ),
+          ],
         ),
         ),
       ),
@@ -368,10 +402,16 @@ class _ScaffoldWithNav extends ConsumerWidget {
     int selected,
     IconData icon,
     IconData activeIcon,
-    String label, {
+    String label,
+    NavUiConfig cfg, {
     int badge = 0,
   }) {
     final sel = index == selected;
+    final pill = cfg.pillColor ?? Pal.accent;
+    final withPill = cfg.indicator == 'pill';
+    // without a filled pill the selected icon itself takes the highlight colour
+    final iconSel = cfg.selIconColor ?? (withPill ? Colors.white : pill);
+    final showLabel = cfg.labelMode == 'always' || (cfg.labelMode == 'selected' && sel);
     return Expanded(
       child: Tappable(
         radius: BorderRadius.circular(16), selected: sel,
@@ -392,7 +432,7 @@ class _ScaffoldWithNav extends ConsumerWidget {
               padding:
                   const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               decoration: BoxDecoration(
-                color: sel ? Pal.accent : Colors.transparent,
+                color: sel && withPill ? pill : Colors.transparent,
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Badge(
@@ -400,23 +440,34 @@ class _ScaffoldWithNav extends ConsumerWidget {
                 label: Text(badge > 99 ? '99+' : '$badge'),
                 child: Icon(
                   sel ? activeIcon : icon,
-                  size: 22,
-                  color: sel ? Colors.white : Pal.mute,
+                  size: cfg.iconSize,
+                  color: sel ? iconSel : (cfg.iconColor ?? Pal.mute),
                 ),
               ),
             ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
-                color:
-                    sel ? Pal.accent : Pal.mute,
+            if (showLabel) ...[
+              const SizedBox(height: 2),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
+                  color: sel ? (cfg.selLabelColor ?? pill) : (cfg.labelColor ?? Pal.mute),
+                ),
               ),
-            ),
+            ],
+            if (cfg.indicator == 'line')
+              Container(
+                margin: const EdgeInsets.only(top: 3),
+                width: 18,
+                height: 3,
+                decoration: BoxDecoration(
+                  color: sel ? pill : Colors.transparent,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
           ],
         ),
       ),
