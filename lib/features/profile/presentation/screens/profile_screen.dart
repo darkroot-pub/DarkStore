@@ -9,6 +9,8 @@ import '../../../../core/l10n/l10n.dart';
 import '../../../../core/services/push_service.dart';
 import '../../../../core/services/user_service.dart';
 import '../../../../core/utils/providers.dart';
+import '../../../../core/state/profile_ui_provider.dart';
+import '../../../../data/models/profile_ui_config.dart';
 import '../../../../data/models/app_model.dart';
 import '../../../../data/models/submission_model.dart';
 import '../../../../data/models/user_model.dart';
@@ -299,6 +301,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 
   Widget _hero(User? user, UserModel? profile, bool isGuest) {
+    // The admin can restyle this card from the admin panel; no config = the built-in look.
+    final cfg = ref.watch(profileUiProvider).valueOrNull ?? const ProfileUiConfig();
     final photo = (profile?.profilePhotoUrl.isNotEmpty ?? false)
         ? profile!.profilePhotoUrl
         : (user?.photoURL ?? '');
@@ -307,54 +311,31 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         : (profile?.bestName ?? user?.displayName ?? user?.email ?? 'User');
     final premium = profile?.isPremiumMember == true;
     final isDev = profile?.isDeveloper == true;
-    final bannerColors = premium
-        ? const [Color(0xFFF59E0B), Color(0xFFEF6C00)]
-        : [Pal.accent, Color.lerp(Pal.accent, const Color(0xFF6C5CE7), .65)!];
+    final gold = premium && cfg.premiumBanner;
+    final colA = gold ? const Color(0xFFF59E0B) : (cfg.bannerColorA ?? Pal.accent);
+    final colB = gold
+        ? const Color(0xFFEF6C00)
+        : (cfg.bannerColorB ?? Color.lerp(colA, const Color(0xFF6C5CE7), .65)!);
+    final top = cfg.hasBanner
+        ? (cfg.bannerHeight - cfg.outerSize * .52).clamp(18.0, 400.0).toDouble()
+        : 18.0;
+    final cross = cfg.centered ? CrossAxisAlignment.center : CrossAxisAlignment.start;
+    final rowAlign = cfg.centered ? MainAxisAlignment.center : MainAxisAlignment.start;
 
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: Pal.surface,
-        borderRadius: BorderRadius.circular(28),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 18, offset: const Offset(0, 6))],
+        color: cfg.cardColor ?? Pal.surface,
+        borderRadius: BorderRadius.circular(cfg.cardRadius),
+        boxShadow: cfg.cardShadow
+            ? [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 18, offset: const Offset(0, 6))]
+            : null,
       ),
       child: Stack(children: [
-        // colour banner with soft blobs
-        Container(
-          height: 116,
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: bannerColors,
-            ),
-          ),
-          child: Stack(children: [
-            Positioned(
-              right: -30,
-              top: -40,
-              child: Container(
-                width: 150,
-                height: 150,
-                decoration: ShapeDecoration(
-                    color: Colors.white.withOpacity(.12), shape: orionBlob(9, inner: .86)),
-              ),
-            ),
-            Positioned(
-              left: -24,
-              bottom: -50,
-              child: Container(
-                width: 110,
-                height: 110,
-                decoration: ShapeDecoration(
-                    color: Colors.white.withOpacity(.08), shape: orionBlob(7, inner: .88)),
-              ),
-            ),
-          ]),
-        ),
+        if (cfg.hasBanner) _banner(cfg, colA, colB),
         Padding(
-          padding: const EdgeInsets.fromLTRB(18, 62, 18, 18),
-          child: Column(children: [
+          padding: EdgeInsets.fromLTRB(18, top, 18, 18),
+          child: Column(crossAxisAlignment: cross, children: [
             Tappable(
               radius: BorderRadius.circular(50), label: 'Edit profile',
               onTap: isGuest || user == null
@@ -367,57 +348,116 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         fallbackName: name,
                         fallbackPhoto: photo,
                       ),
-              child: _AvatarRing(photo: photo, name: name, premium: premium),
+              child: _AvatarRing(photo: photo, name: name, premium: premium, cfg: cfg),
             ),
             const SizedBox(height: 12),
             Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisAlignment: rowAlign,
               children: [
                 Flexible(
                   child: Text(name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
+                      style: TextStyle(
+                          fontSize: cfg.nameSize, fontWeight: FontWeight.w800, color: cfg.nameColor)),
                 ),
-                if (profile?.isAdmin == true) ...[
+                if (cfg.showVerified && profile?.isAdmin == true) ...[
                   const SizedBox(width: 5),
                   const Icon(Icons.verified, size: 20, color: Color(0xFF3B82F6)),
                 ],
               ],
             ),
-            if (user?.email != null && user!.email!.isNotEmpty)
+            if (cfg.tagline.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(cfg.tagline,
+                    textAlign: cfg.centered ? TextAlign.center : TextAlign.start,
+                    style: TextStyle(color: Pal.accent, fontSize: 13, fontWeight: FontWeight.w600)),
+              ),
+            if (cfg.showEmail && user?.email != null && user!.email!.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 2),
                 child: Text(user.email!, style: TextStyle(color: Pal.sub, fontSize: 13)),
               ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              alignment: WrapAlignment.center,
-              children: [
-                if (isGuest) _chip('GUEST', Pal.sub),
-                if (isDev) _chip('DEVELOPER', Pal.accent),
-                if (premium) _chip('PREMIUM', const Color(0xFFF59E0B)),
-              ],
-            ),
-            if (!isGuest && user != null) ..._socialBlock(user, profile),
+            if (cfg.showBadges) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                alignment: cfg.centered ? WrapAlignment.center : WrapAlignment.start,
+                children: [
+                  if (isGuest) _chip('GUEST', Pal.sub, cfg.badgeStyle),
+                  if (isDev) _chip('DEVELOPER', Pal.accent, cfg.badgeStyle),
+                  if (premium) _chip('PREMIUM', const Color(0xFFF59E0B), cfg.badgeStyle),
+                ],
+              ),
+            ],
+            if (!isGuest && user != null) ..._socialBlock(user, profile, cfg),
           ]),
         ),
       ]),
     );
   }
 
+  Widget _banner(ProfileUiConfig cfg, Color a, Color b) {
+    final gradient = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [a, b]);
+    final hasImage = cfg.bannerStyle == 'image' && cfg.bannerImage.startsWith('http');
+    return SizedBox(
+      width: double.infinity,
+      height: cfg.bannerHeight,
+      child: DecoratedBox(
+        decoration: cfg.bannerStyle == 'solid'
+            ? BoxDecoration(color: a)
+            : BoxDecoration(gradient: gradient),
+        child: Stack(fit: StackFit.expand, children: [
+          if (hasImage)
+            Image.network(
+              cfg.bannerImage,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+            ),
+          if (cfg.bannerBlobs && !hasImage) ...[
+            Positioned(
+              right: -30,
+              top: -40,
+              width: 150,
+              height: 150,
+              child: DecoratedBox(
+                decoration: ShapeDecoration(
+                    color: Colors.white.withOpacity(.12), shape: orionBlob(9, inner: .86)),
+              ),
+            ),
+            Positioned(
+              left: -24,
+              bottom: -50,
+              width: 110,
+              height: 110,
+              child: DecoratedBox(
+                decoration: ShapeDecoration(
+                    color: Colors.white.withOpacity(.08), shape: orionBlob(7, inner: .88)),
+              ),
+            ),
+          ],
+        ]),
+      ),
+    );
+  }
+
   /// Count that rolls up to its value.
-  Widget _stat(String label, int n, VoidCallback? onTap, {IconData? icon}) {
+  Widget _stat(String label, int n, VoidCallback? onTap, String style, {IconData? icon}) {
+    final deco = switch (style) {
+      'plain' => null,
+      'outlined' =>
+        BoxDecoration(border: Border.all(color: Pal.line), borderRadius: BorderRadius.circular(18)),
+      _ => BoxDecoration(color: Pal.field.withOpacity(.6), borderRadius: BorderRadius.circular(18)),
+    };
     return Expanded(
       child: SpringTap(
         radius: BorderRadius.circular(18),
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: BoxDecoration(
-              color: Pal.field.withOpacity(.6), borderRadius: BorderRadius.circular(18)),
+          decoration: deco,
           child: Column(children: [
             TweenAnimationBuilder<double>(
               tween: Tween(end: n.toDouble()),
@@ -436,48 +476,57 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  List<Widget> _socialBlock(User user, UserModel? profile) {
+  List<Widget> _socialBlock(User user, UserModel? profile, ProfileUiConfig cfg) {
     final followers = ref.watch(followerIdsProvider(user.uid)).valueOrNull ?? const <String>[];
     final following = ref.watch(followingIdsProvider(user.uid)).valueOrNull ?? const <String>[];
     final apps = ref.watch(myAppsProvider).length;
+    final rowAlign = cfg.centered ? MainAxisAlignment.center : MainAxisAlignment.start;
     return [
-      const SizedBox(height: 16),
-      Row(
-        children: [
-          if (profile?.isDeveloper == true) ...[
-            _stat('Apps', apps, null),
-            const SizedBox(width: 8),
-          ],
-          _stat('Followers', followers.length,
-              () => showPeopleListSheet(context, title: 'Followers', uids: followers)),
-          const SizedBox(width: 8),
-          _stat('Following', following.length,
-              () => showPeopleListSheet(context, title: 'Following', uids: following)),
-        ],
-      ),
-      if ((profile?.devBio ?? '').isNotEmpty) ...[
-        const SizedBox(height: 12),
-        Text(profile!.devBio,
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Pal.ink, fontSize: 13)),
-      ],
-      if ((profile?.devLocation ?? '').isNotEmpty) ...[
-        const SizedBox(height: 6),
+      if (cfg.showStats) ...[
+        const SizedBox(height: 16),
         Row(
-          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.place_outlined, size: 14, color: Pal.mute),
-            const SizedBox(width: 4),
-            Text(profile!.devLocation,
-                style: TextStyle(fontSize: 12, color: Pal.mute)),
+            if (profile?.isDeveloper == true) ...[
+              _stat('Apps', apps, null, cfg.statsStyle),
+              const SizedBox(width: 8),
+            ],
+            _stat('Followers', followers.length,
+                () => showPeopleListSheet(context, title: 'Followers', uids: followers), cfg.statsStyle),
+            const SizedBox(width: 8),
+            _stat('Following', following.length,
+                () => showPeopleListSheet(context, title: 'Following', uids: following), cfg.statsStyle),
           ],
         ),
       ],
-      if ((profile?.devWebsite ?? '').isNotEmpty ||
-          (profile?.devGithub ?? '').isNotEmpty) ...[
+      if (cfg.showBio && (profile?.devBio ?? '').isNotEmpty) ...[
+        const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
+          child: Text(profile!.devBio,
+              textAlign: cfg.centered ? TextAlign.center : TextAlign.start,
+              style: TextStyle(color: Pal.ink, fontSize: 13)),
+        ),
+      ],
+      if (cfg.showLocation && (profile?.devLocation ?? '').isNotEmpty) ...[
+        const SizedBox(height: 6),
+        Row(
+          mainAxisAlignment: rowAlign,
+          children: [
+            Icon(Icons.place_outlined, size: 14, color: Pal.mute),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(profile!.devLocation,
+                  style: TextStyle(fontSize: 12, color: Pal.mute)),
+            ),
+          ],
+        ),
+      ],
+      if (cfg.showLinks &&
+          ((profile?.devWebsite ?? '').isNotEmpty ||
+              (profile?.devGithub ?? '').isNotEmpty)) ...[
         const SizedBox(height: 8),
         LinkChipRow(
-          alignment: WrapAlignment.center,
+          alignment: cfg.centered ? WrapAlignment.center : WrapAlignment.start,
           chips: [
             if (profile!.devWebsite.isNotEmpty)
               LinkChip(url: profile.devWebsite, kind: LinkKind.website),
@@ -511,16 +560,20 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  Widget _chip(String t, Color c) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(
-          color: c.withOpacity(0.12),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Text(t,
-            style: TextStyle(
-                fontWeight: FontWeight.w700, fontSize: 11, color: c)),
-      );
+  Widget _chip(String t, Color c, [String style = 'soft']) {
+    final solid = style == 'solid';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: solid ? c : (style == 'outlined' ? null : c.withOpacity(0.12)),
+        border: style == 'outlined' ? Border.all(color: c, width: 1.2) : null,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(t,
+          style: TextStyle(
+              fontWeight: FontWeight.w700, fontSize: 11, color: solid ? Colors.white : c)),
+    );
+  }
 
   List<Widget> _guestActions() {
     return [
@@ -958,13 +1011,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 }
 
-/// Avatar with a ring: a slowly turning gold ring for Premium, a clean white
-/// ring for everyone else. The picture goes through the shared image pipeline.
+/// Avatar with a ring: a slowly turning gold ring for Premium, a clean white ring for
+/// everyone else (the admin can change the shape, size and ring). The picture goes
+/// through the shared image pipeline.
 class _AvatarRing extends StatefulWidget {
   final String photo;
   final String name;
   final bool premium;
-  const _AvatarRing({required this.photo, required this.name, required this.premium});
+  final ProfileUiConfig cfg;
+  const _AvatarRing(
+      {required this.photo, required this.name, required this.premium, required this.cfg});
 
   @override
   State<_AvatarRing> createState() => _AvatarRingState();
@@ -973,17 +1029,21 @@ class _AvatarRing extends StatefulWidget {
 class _AvatarRingState extends State<_AvatarRing> with SingleTickerProviderStateMixin {
   late final AnimationController _c;
 
+  /// Only the round premium ring turns; other shapes keep a still gold ring.
+  bool get _spins =>
+      widget.premium && widget.cfg.ringStyle == 'auto' && widget.cfg.avatarShape == 'circle';
+
   @override
   void initState() {
     super.initState();
     _c = AnimationController(vsync: this, duration: const Duration(seconds: 6));
-    if (widget.premium && !PerfSettings.calm) _c.repeat();
+    if (_spins && !PerfSettings.calm) _c.repeat();
   }
 
   @override
   void didUpdateWidget(covariant _AvatarRing old) {
     super.didUpdateWidget(old);
-    if (widget.premium && !PerfSettings.calm) {
+    if (_spins && !PerfSettings.calm) {
       if (!_c.isAnimating) _c.repeat();
     } else {
       _c.stop();
@@ -998,49 +1058,82 @@ class _AvatarRingState extends State<_AvatarRing> with SingleTickerProviderState
 
   @override
   Widget build(BuildContext context) {
+    final cfg = widget.cfg;
+    final s = cfg.avatarSize;
+    final mid = s + 8;
+    final outer = cfg.outerSize;
+    final circle = cfg.avatarShape == 'circle';
+    double radius(double size) => cfg.avatarShape == 'square' ? size * .12 : size * .3;
+    BoxDecoration deco(double size,
+            {Color? color, Gradient? gradient, List<BoxShadow>? shadow}) =>
+        BoxDecoration(
+          shape: circle ? BoxShape.circle : BoxShape.rectangle,
+          borderRadius: circle ? null : BorderRadius.circular(radius(size)),
+          color: color,
+          gradient: gradient,
+          boxShadow: shadow,
+        );
+
     final photo = widget.photo.startsWith('http')
-        ? ClipOval(child: SmartImage(widget.photo, name: widget.name, width: 88, height: 88))
+        ? ClipRRect(
+            borderRadius: BorderRadius.circular(circle ? s / 2 : radius(s)),
+            child: SmartImage(widget.photo, name: widget.name, width: s, height: s))
         : Container(
-            width: 88,
-            height: 88,
-            decoration: BoxDecoration(color: Pal.tint, shape: BoxShape.circle),
-            child: Icon(Icons.person, size: 44, color: Pal.accent),
+            width: s,
+            height: s,
+            decoration: deco(s, color: Pal.tint),
+            child: Icon(Icons.person, size: s * .5, color: Pal.accent),
           );
+
+    const goldColors = [Color(0xFFFFD54F), Color(0xFFF59E0B), Color(0xFFEF6C00), Color(0xFFFFD54F)];
+    Widget? ring;
+    switch (cfg.ringStyle) {
+      case 'none':
+        ring = null;
+        break;
+      case 'accent':
+        ring = Container(width: outer, height: outer, decoration: deco(outer, color: Pal.accent));
+        break;
+      case 'color':
+        ring = Container(
+            width: outer,
+            height: outer,
+            decoration: deco(outer, color: cfg.ringColor ?? Pal.accent));
+        break;
+      default: // auto
+        if (widget.premium) {
+          final gold = Container(
+            width: outer,
+            height: outer,
+            decoration: circle
+                ? const BoxDecoration(shape: BoxShape.circle, gradient: SweepGradient(colors: goldColors))
+                : deco(outer, gradient: const LinearGradient(colors: goldColors)),
+          );
+          ring = circle ? RotationTransition(turns: _c, child: gold) : gold;
+        } else {
+          ring = Container(
+            width: outer,
+            height: outer,
+            decoration: deco(outer,
+                color: Pal.surface,
+                shadow: [BoxShadow(color: Colors.black.withOpacity(.12), blurRadius: 14)]),
+          );
+        }
+    }
     return SizedBox(
-      width: 104,
-      height: 104,
+      width: outer,
+      height: outer,
       child: Stack(alignment: Alignment.center, children: [
-        widget.premium
-            ? RotationTransition(
-                turns: _c,
-                child: Container(
-                  width: 104,
-                  height: 104,
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: SweepGradient(colors: [
-                      Color(0xFFFFD54F),
-                      Color(0xFFF59E0B),
-                      Color(0xFFEF6C00),
-                      Color(0xFFFFD54F),
-                    ]),
-                  ),
-                ),
-              )
-            : Container(
-                width: 104,
-                height: 104,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Pal.surface,
-                  boxShadow: [BoxShadow(color: Colors.black.withOpacity(.12), blurRadius: 14)],
-                ),
-              ),
+        if (ring != null) ring,
         Container(
-          width: 96,
-          height: 96,
+          width: mid,
+          height: mid,
           padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(color: Pal.surface, shape: BoxShape.circle),
+          decoration: deco(mid,
+              color: Pal.surface,
+              shadow: ring == null
+                  ? [BoxShadow(color: Colors.black.withOpacity(.12), blurRadius: 14)]
+                  : null),
           child: photo,
         ),
       ]),
