@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../core/errors/app_error.dart';
+import '../core/l10n/l10n.dart';
 import '../core/state/perf_settings.dart';
 import '../core/utils/image_cache.dart';
 import '../features/splash/splash_screen.dart';
@@ -68,17 +70,17 @@ class _BootGateState extends State<BootGate> {
             child: Padding(
               padding: const EdgeInsets.all(24),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const Text('DarkStore could not start',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                Text(describeError(_error).title,
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
-                Text('$_error', textAlign: TextAlign.center),
+                Text(friendly(_error), textAlign: TextAlign.center),
                 const SizedBox(height: 16),
                 FilledButton(
                   onPressed: () {
                     setState(() => _error = null);
                     _run();
                   },
-                  child: const Text('Try again'),
+                  child: Text(tr('err_retry')),
                 ),
               ]),
             ),

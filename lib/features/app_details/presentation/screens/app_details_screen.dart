@@ -36,6 +36,8 @@ import '../../../../data/datasources/orion_datasource.dart';
 import '../../../../data/datasources/fdroid_datasource.dart';
 import '../../../../core/utils/dispose_later.dart';
 import '../../../../widgets/tappable.dart';
+import '../../../../core/errors/app_error.dart';
+import '../../../../core/state/announce_provider.dart';
 
 class AppDetailsScreen extends ConsumerStatefulWidget {
   final String appId;
@@ -199,7 +201,7 @@ class _AppDetailsScreenState extends ConsumerState<AppDetailsScreen>
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not open app: $e')),
+          SnackBar(content: Text('Could not open app: ${friendly(e)}')),
         );
       }
     }
@@ -233,7 +235,7 @@ class _AppDetailsScreenState extends ConsumerState<AppDetailsScreen>
         // is on screen at once, never a bare spinner with no way back.
         loading: () => const _DetailsSkeleton(),
         error: (e, _) => _DetailsMessage(
-          message: DownloadRepository.friendlyError(e),
+          message: friendly(e),
           onRetry: _retryLoad,
         ),
         data: (app) {
@@ -783,6 +785,12 @@ class _AppDetailsScreenState extends ConsumerState<AppDetailsScreen>
     String userId,
     String userName,
   ) {
+    final flags = ref.read(featureFlagsProvider).valueOrNull;
+    if (flags != null && !flags.reviews) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(flags.offMessage.isEmpty ? tr('feat_off_m') : flags.offMessage)));
+      return;
+    }
     int stars = 5;
     final controller = TextEditingController();
 
@@ -817,7 +825,7 @@ class _AppDetailsScreenState extends ConsumerState<AppDetailsScreen>
                 } catch (e) {
                   if (mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Failed: $e')),
+                      SnackBar(content: Text('Failed: ${friendly(e)}')),
                     );
                   }
                 }

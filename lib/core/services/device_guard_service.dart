@@ -14,6 +14,10 @@ class DeviceGuardService {
   DeviceGuardService._();
   static final instance = DeviceGuardService._();
 
+  /// Set when the database answers "warning" (instead of suspending yet).
+  /// `{message, left}`; the app shows it once (see GuardWarningHost).
+  static final ValueNotifier<Map<String, dynamic>?> warning = ValueNotifier<Map<String, dynamic>?>(null);
+
   String? _hash;
   bool _emulator = false;
   String _model = '';
@@ -69,6 +73,13 @@ class DeviceGuardService {
           'p_fcm': fcm,
         });
         if (r is Map) res = Map<String, dynamic>.from(r);
+      }
+      if (res['warning'] == true) {
+        final l = res['warningsLeft'];
+        warning.value = {
+          'message': '${res['warningMessage'] ?? ''}',
+          'left': l is num ? l.toInt() : int.tryParse('$l') ?? 0,
+        };
       }
       final prefs = await SharedPreferences.getInstance();
       if (res['suspended'] == true) {

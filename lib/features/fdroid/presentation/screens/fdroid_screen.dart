@@ -141,7 +141,7 @@ class _FdroidScreenState extends ConsumerState<FdroidScreen> {
                       ),
                     ),
                   ),
-                  error: (e, _) => ErrorView(message: '$e', onRetry: _refresh),
+                  error: (e, _) => ErrorView.from(e, onRetry: _refresh),
                   data: _buildList,
                 ),
               ),

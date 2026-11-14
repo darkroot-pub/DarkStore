@@ -23,6 +23,7 @@ import '../../../../widgets/store_scaffold.dart';
 import '../../../../theme/palette.dart';
 import '../../../premium/presentation/widgets/premium_card.dart';
 import '../../../../widgets/tappable.dart';
+import '../../../../core/errors/app_error.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -169,7 +170,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       setState(() => _cacheBytes = 0);
       _toast(L10n.get('cleared', ref.read(languageProvider)));
     } catch (e) {
-      _toast('$e');
+      _toast(friendly(e));
     }
   }
 
@@ -968,7 +969,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                                 await Permission.ignoreBatteryOptimizations.isGranted;
                             if (mounted) setState(() => _batteryFree = ok);
                           } catch (e) {
-                            _toast('$e');
+                            _toast(friendly(e));
                           }
                         },
                         child: Text(ref.tr('activate')),

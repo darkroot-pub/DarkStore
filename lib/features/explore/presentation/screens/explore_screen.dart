@@ -77,8 +77,8 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
           bottom: false,
           child: appsAsync.when(
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => ErrorView(
-              message: '$e',
+            error: (e, _) => ErrorView.from(
+              e,
               onRetry: () => ref.invalidate(appsProvider),
             ),
             data: (apps) {

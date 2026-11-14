@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../core/errors/app_exception.dart';
 import '../core/utils/providers.dart';
 import '../data/models/app_model.dart';
 import '../data/models/update_config.dart';
 import '../data/repositories/download_repository.dart';
+import '../core/errors/app_error.dart';
 
 const _kSelfId = 'darkstore_self_update';
 
@@ -23,7 +23,7 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
   bool _starting = false;
   late final AppModel self = AppModel(id: _kSelfId, name: 'DarkStore', packageName: 'com.darkstore.darkroot', apkUrl: widget.cfg.apkDownloadUrl);
 
-  String _msg(Object e) => e is AppException ? e.message : '$e';
+  String _msg(Object e) => friendly(e);
 
   Future<void> _go() async {
     final repo = ref.read(downloadRepositoryProvider);
@@ -70,6 +70,30 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
         title: Text(cfg.updateTitle.isNotEmpty ? cfg.updateTitle : 'Update available', textAlign: TextAlign.center),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(cfg.updateMessage.isNotEmpty ? cfg.updateMessage : 'A new version (${cfg.latestVersionName}) is available.', textAlign: TextAlign.center),
+          if (cfg.notes.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 150),
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final n in cfg.notes)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('•  ', style: TextStyle(fontSize: 13)),
+                            Expanded(child: Text(n, style: const TextStyle(fontSize: 13, height: 1.3))),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
           if (busy) ...[
             const SizedBox(height: 14),
             LinearProgressIndicator(value: downloading && p > 0 ? p : null),

@@ -5,6 +5,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../../core/cache/cache_store.dart';
+import '../../core/errors/app_error.dart' show isNetworkError;
+import '../../core/services/net_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// The store's data lives in Supabase (Postgres). LOGIN stays on Firebase Auth:
@@ -170,24 +172,41 @@ class Sb {
     Timer? retry;
     StreamSubscription<String>? localSub;
 
+    var errorSent = false;
+    var failures = 0;
+    StreamSubscription<void>? netSub;
+
     Future<void> run() async {
       try {
-        final raw = await fetch();
+        // A request that never answers must not leave a spinner forever.
+        final raw = await fetch().timeout(const Duration(seconds: 20));
         if (closed) return;
         gotData = true;
+        errorSent = false;
+        failures = 0;
+        retry?.cancel();
+        Net.reportSuccess();
         ctrl.add(parse(raw));
         if (cacheKey != null) {
           unawaited(CacheStore.write('live_$cacheKey', raw));
         }
       } catch (e) {
         debugPrint('Sb.live error: $e');
-        if (!closed && !gotData) {
+        if (closed) return;
+        if (isNetworkError(e)) Net.reportNetworkError();
+        // Saved data stays on screen; only a screen with nothing to show gets the
+        // error (once, not every retry, so it does not flicker).
+        if (!gotData && !errorSent) {
+          errorSent = true;
           ctrl.addError(e);
-          // keep trying (bad signal, token not ready yet ...): the first answer
-          // replaces the error without the user doing anything
-          retry?.cancel();
-          retry = Timer(const Duration(seconds: 4), run);
         }
+        // Keep trying (bad signal, token not ready yet ...), a little slower each
+        // time, so the first answer replaces the error without the user doing
+        // anything. Coming back online retries at once (see netSub below).
+        failures++;
+        final secs = failures <= 1 ? 4 : failures == 2 ? 8 : failures == 3 ? 16 : 30;
+        retry?.cancel();
+        retry = Timer(Duration(seconds: secs), run);
       }
     }
 
@@ -209,6 +228,12 @@ class Sb {
           } catch (_) {}
         }
         unawaited(run());
+        // The internet just came back: refresh now instead of waiting for the timer.
+        netSub = Net.reconnected.listen((_) {
+          retry?.cancel();
+          deb?.cancel();
+          deb = Timer(const Duration(milliseconds: 300), run);
+        });
         final watch = {...tables, ...?localTables};
         if (watch.isNotEmpty) {
           localSub = _local.stream.where(watch.contains).listen((_) {
@@ -240,6 +265,7 @@ class Sb {
       },
       onCancel: () async {
         closed = true;
+        await netSub?.cancel();
         await localSub?.cancel();
         retry?.cancel();
         deb?.cancel();

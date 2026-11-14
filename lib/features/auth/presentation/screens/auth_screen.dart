@@ -13,6 +13,7 @@ import '../../../../core/services/device_guard_service.dart';
 import '../../../../core/session/session_store.dart';
 import '../../../../core/services/push_service.dart';
 import '../../../../widgets/app_dialog.dart';
+import '../../../../core/errors/app_error.dart';
 
 enum _Mode { login, signup, forgot }
 
@@ -96,7 +97,7 @@ class _AuthScreenState extends State<AuthScreen> {
     } on FirebaseAuthException catch (e) {
       _toast(_msg(e));
     } catch (e) {
-      _toast('$e');
+      _toast(friendly(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

@@ -6,6 +6,15 @@ class UpdateConfig {
   final String updateMessage;
   final bool forceUpdate;
 
+  /// Phones older than this version code must update (cannot skip), 0 = no minimum.
+  final int minVersionCode;
+
+  /// What is new, one point per line (shown as a list in the update dialog).
+  final String releaseNotes;
+
+  /// After "Later", ask again only after this many hours (0 = ask at every start).
+  final int remindHours;
+
   const UpdateConfig({
     this.latestVersionCode = 0,
     this.latestVersionName = '',
@@ -13,7 +22,29 @@ class UpdateConfig {
     this.updateTitle = '',
     this.updateMessage = '',
     this.forceUpdate = false,
+    this.minVersionCode = 0,
+    this.releaseNotes = '',
+    this.remindHours = 0,
   });
+
+  /// Same update with the "cannot skip" switch decided by the caller.
+  UpdateConfig withForce(bool force) => UpdateConfig(
+        latestVersionCode: latestVersionCode,
+        latestVersionName: latestVersionName,
+        apkDownloadUrl: apkDownloadUrl,
+        updateTitle: updateTitle,
+        updateMessage: updateMessage,
+        forceUpdate: force,
+        minVersionCode: minVersionCode,
+        releaseNotes: releaseNotes,
+        remindHours: remindHours,
+      );
+
+  /// The notes as a clean list of points.
+  List<String> get notes => [
+        for (final l in releaseNotes.split('\n'))
+          if (l.trim().isNotEmpty) l.trim().replaceFirst(RegExp(r'^[-•*]\s*'), '')
+      ];
 
   factory UpdateConfig.fromMap(Map<dynamic, dynamic> map) {
     int code = 0;
@@ -30,6 +61,9 @@ class UpdateConfig {
       updateTitle: map['updateTitle']?.toString() ?? 'Update available',
       updateMessage: map['updateMessage']?.toString() ?? '',
       forceUpdate: map['forceUpdate'] == true,
+      minVersionCode: int.tryParse('${map['minVersionCode'] ?? 0}') ?? 0,
+      releaseNotes: map['releaseNotes']?.toString() ?? '',
+      remindHours: int.tryParse('${map['remindHours'] ?? 0}') ?? 0,
     );
   }
 }

@@ -20,6 +20,9 @@ import '../../../../data/models/submission_model.dart';
 import '../../../../widgets/store_scaffold.dart';
 import '../../../../widgets/adaptive_shot.dart';
 import '../../../../theme/palette.dart';
+import '../../../../core/errors/app_error.dart';
+import '../../../../widgets/feature_off_view.dart';
+import '../../../../core/state/announce_provider.dart';
 
 final _kCategories = [
   'Tools',
@@ -688,7 +691,7 @@ class _SubmitAppScreenState extends ConsumerState<SubmitAppScreen> {
       messenger.showSnackBar(
           const SnackBar(content: Text('Submission withdrawn')));
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('$e')));
+      messenger.showSnackBar(SnackBar(content: Text(friendly(e))));
     }
   }
 
@@ -876,6 +879,14 @@ class _SubmitAppScreenState extends ConsumerState<SubmitAppScreen> {
     }
     final locked = _isUpdate;
     final pending = _pendingHere(subs.valueOrNull);
+    final flags = ref.watch(featureFlagsProvider).valueOrNull;
+    if (flags != null && !flags.submit) {
+      return Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(backgroundColor: Colors.transparent, elevation: 0),
+        body: StoreBackground(child: FeatureOffView(message: flags.offMessage, icon: Icons.upload_file_rounded)),
+      );
+    }
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -1034,7 +1045,7 @@ class _SubmitAppScreenState extends ConsumerState<SubmitAppScreen> {
                     ),
                     subs.when(
                       loading: () => const LinearProgressIndicator(),
-                      error: (e, _) => Text('$e'),
+                      error: (e, _) => Text(friendly(e)),
                       data: _submissionList,
                     ),
                   ],

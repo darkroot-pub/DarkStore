@@ -30,6 +30,7 @@ import '../../../../core/catalog/catalog_providers.dart';
 import '../../../../core/catalog/catalog_worker.dart';
 import '../../../../core/state/wishlist_providers.dart';
 import '../../../../widgets/wishlist_button.dart';
+import '../../../../widgets/announce_strip.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -78,8 +79,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           bottom: false,
           child: appsAsync.when(
             loading: () => const HomeSkeleton(),
-            error: (e, _) => ErrorView(
-              message: e.toString(),
+            error: (e, _) => ErrorView.from(
+              e,
               onRetry: () => ref.invalidate(appsProvider),
             ),
             data: (apps) {
@@ -135,6 +136,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       ],
                     ),
                   ),
+                  const SliverToBoxAdapter(child: AnnounceStrip()),
                   const SliverToBoxAdapter(child: CatalogLoadBanner()),
                   // Main banner: same card style as the Orion hero. A banner that
                   // points to an app becomes a featured-app card; picture banners

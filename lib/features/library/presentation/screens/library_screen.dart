@@ -15,6 +15,7 @@ import '../../../../widgets/store_scaffold.dart';
 import '../../../../widgets/error_view.dart';
 import '../../../../theme/palette.dart';
 import '../../../../widgets/tappable.dart';
+import '../../../../core/errors/app_error.dart';
 
 /// A store app that is installed on this phone, with its installed version.
 class InstalledEntry {
@@ -221,7 +222,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                                             if (mounted) {
                                               ScaffoldMessenger.of(context)
                                                   .showSnackBar(SnackBar(
-                                                      content: Text('$e')));
+                                                      content: Text(friendly(e))));
                                             }
                                           }
                                         },
@@ -304,7 +305,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                   } catch (err) {
                     if (mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('$err')));
+                          SnackBar(content: Text(friendly(err))));
                     }
                   }
                 },

@@ -30,7 +30,7 @@ class DeveloperProfileScreen extends ConsumerWidget {
         child: SafeArea(
           child: profileAsync.when(
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => ErrorView(message: '$e'),
+            error: (e, _) => ErrorView.from(e, onRetry: () => ref.invalidate(userProfileProvider(uid))),
             data: (u) {
               if (u == null) {
                 return const ErrorView(message: 'Developer not found');

@@ -27,7 +27,7 @@ class CollectionScreen extends ConsumerWidget {
         child: SafeArea(
           child: cols.when(
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => ErrorView(message: '$e'),
+            error: (e, _) => ErrorView.from(e, onRetry: () => ref.invalidate(collectionsProvider)),
             data: (list) {
               final matches = list.where((c) => c.id == collectionId);
               if (matches.isEmpty) {

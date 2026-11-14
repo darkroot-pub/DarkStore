@@ -9,6 +9,10 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'theme/app_theme.dart';
 import 'navigation/app_router.dart';
 import 'core/services/update_service.dart';
+import 'core/services/net_service.dart';
+import 'core/errors/error_handlers.dart';
+import 'widgets/offline_banner.dart';
+import 'widgets/guard_warning_host.dart';
 import 'core/services/push_service.dart';
 import 'core/services/chat_push_state.dart';
 import 'core/services/terms_service.dart';
@@ -56,6 +60,7 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  installGlobalErrorHandlers();
 
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     statusBarColor: Colors.transparent,
@@ -138,6 +143,7 @@ Future<void> _backgroundInit() async {
   // Let Home draw its first frames before the network / platform-channel work starts.
   await SchedulerBinding.instance.endOfFrame;
   await Future<void>.delayed(const Duration(milliseconds: 350));
+  Net.start();
   // Firebase's own answer about the saved login (usually a few ms). Nothing
   // else is converted or restored any more: the old Kotlin session is gone.
   try {
@@ -261,10 +267,13 @@ class _DarkStoreAppState extends ConsumerState<DarkStoreApp>
 
   Future<void> _maybeShowUpdate(BuildContext ctx) async {
     final updates = UpdateService();
-    final cfg = await updates.fetchRemote();
-    if (cfg == null) return;
-    final needed = await updates.isUpdateNeeded(cfg);
+    final remote = await updates.fetchRemote();
+    if (remote == null) return;
+    final needed = await updates.isUpdateNeeded(remote);
     if (!needed || !ctx.mounted) return;
+    // below the admin's minimum version = cannot be skipped, even if "force" is off
+    final cfg = remote.withForce(remote.forceUpdate || await updates.isBelowMinimum(remote));
+    if (await updates.isSnoozed(cfg) || !ctx.mounted) return;
     if (_updateOpen) return;
     _updateOpen = true;
     await showDialog<void>(
@@ -273,6 +282,8 @@ class _DarkStoreAppState extends ConsumerState<DarkStoreApp>
       builder: (_) => UpdateDialog(cfg: cfg),
     );
     _updateOpen = false;
+    // "Later": do not ask again for the number of hours the admin chose
+    if (!cfg.forceUpdate) unawaited(updates.snooze(cfg));
   }
 
   bool _updateOpen = false;
@@ -354,9 +365,13 @@ class _DarkStoreAppState extends ConsumerState<DarkStoreApp>
           return _MaintenanceScreen(message: maintenance.message);
         }
         // Re-key so every widget re-reads the palette when it changes.
-        final page = KeyedSubtree(
-          key: ValueKey('${isDark}_${Pal.amoled}_${Pal.accentId}'),
-          child: child ?? const SizedBox.shrink(),
+        final page = GuardWarningHost(
+          child: NetShell(
+            child: KeyedSubtree(
+              key: ValueKey('${isDark}_${Pal.amoled}_${Pal.accentId}'),
+              child: child ?? const SizedBox.shrink(),
+            ),
+          ),
         );
         // Admins are never locked out, so they could not tell that maintenance
         // is ON. A small corner ribbon shows it (only to admins, only while ON).

@@ -5,6 +5,7 @@ import '../../../../data/repositories/download_repository.dart';
 import '../../../../theme/app_theme.dart';
 import '../../../../widgets/error_view.dart';
 import '../../../../theme/palette.dart';
+import '../../../../core/errors/app_error.dart';
 
 class DownloadsScreen extends ConsumerStatefulWidget {
   const DownloadsScreen({super.key});
@@ -53,7 +54,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
                     } catch (e) {
                       if (mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('$e')),
+                          SnackBar(content: Text(friendly(e))),
                         );
                       }
                     }

@@ -12,6 +12,7 @@ import '../../../../widgets/app_icon.dart';
 import '../../../../widgets/security_status.dart';
 import '../../../../widgets/store_scaffold.dart';
 import '../../../../widgets/tappable.dart';
+import '../../../../core/errors/app_error.dart';
 
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -158,7 +159,7 @@ class SecurityReportScreen extends ConsumerWidget {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Icon(Icons.cloud_off_rounded, size: 44, color: Pal.mute),
             const SizedBox(height: 12),
-            Text(err == null ? 'The report is not available yet.' : '$err',
+            Text(err == null ? 'The report is not available yet.' : friendly(err),
                 textAlign: TextAlign.center, style: TextStyle(color: Pal.sub, height: 1.4)),
             const SizedBox(height: 16),
             FilledButton.icon(

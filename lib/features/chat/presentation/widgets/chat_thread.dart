@@ -19,6 +19,7 @@ import '../../../../widgets/link_text.dart';
 import '../../../../widgets/net_image.dart';
 import '../../../../theme/palette.dart';
 import '../../../../widgets/tappable.dart';
+import '../../../../core/errors/app_error.dart';
 
 const List<String> kQuickReactions = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
@@ -181,7 +182,7 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
       HapticFeedback.lightImpact();
       return true;
     } catch (e) {
-      _toast('$e');
+      _toast(friendly(e));
       return false;
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -214,7 +215,7 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
       }
       if (mounted) setState(() {});
     } catch (e) {
-      _toast('$e');
+      _toast(friendly(e));
     }
   }
 
@@ -235,7 +236,7 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
         if (mounted) setState(() => _pending.remove(p));
       } catch (e) {
         if (mounted) setState(() => p.state = 'failed');
-        _toast('$e');
+        _toast(friendly(e));
         break;
       }
     }
@@ -294,7 +295,7 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
           );
       HapticFeedback.selectionClick();
     } catch (e) {
-      _toast('$e');
+      _toast(friendly(e));
     }
   }
 
@@ -313,7 +314,7 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
     try {
       await ref.read(extraDatasourceProvider).deleteMessage(widget.path, m.id);
     } catch (e) {
-      _toast('$e');
+      _toast(friendly(e));
     }
   }
 
@@ -462,7 +463,7 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
             error: (e, _) => Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text('$e', textAlign: TextAlign.center),
+                child: Text(friendly(e), textAlign: TextAlign.center),
               ),
             ),
             data: (msgs) {

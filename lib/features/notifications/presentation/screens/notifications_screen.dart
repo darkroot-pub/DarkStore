@@ -92,8 +92,8 @@ class NotificationsScreen extends ConsumerWidget {
                 child: noticesAsync.when(
                   loading: () =>
                       const Center(child: CircularProgressIndicator()),
-                  error: (e, _) => ErrorView(
-                    message: '$e',
+                  error: (e, _) => ErrorView.from(
+                    e,
                     onRetry: () => ref.invalidate(noticesProvider),
                   ),
                   data: (remote) => FutureBuilder<List<NoticeModel>>(

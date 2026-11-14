@@ -7,6 +7,8 @@ import '../../../../data/datasources/supabase_extra_datasource.dart';
 import '../../../../data/models/chat_preview_model.dart';
 import '../../../../data/models/user_model.dart';
 import '../../../../widgets/error_view.dart';
+import '../../../../widgets/feature_off_view.dart';
+import '../../../../core/state/announce_provider.dart';
 import '../../../../widgets/store_scaffold.dart';
 import '../widgets/chat_avatar.dart';
 import '../widgets/chat_thread.dart';
@@ -52,6 +54,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final user = ref.watch(currentUserProvider);
     final unread = ref.watch(unreadChatCountProvider);
     final signedIn = user != null && !user.isAnonymous;
+    final flags = ref.watch(featureFlagsProvider).valueOrNull;
+    if (flags != null && !flags.chat) {
+      return Scaffold(
+        backgroundColor: Colors.transparent,
+        body: StoreBackground(
+          child: SafeArea(
+            child: FeatureOffView(message: flags.offMessage, icon: Icons.chat_bubble_outline),
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -200,7 +213,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final admins = ref.watch(adminUidsProvider);
     return chatsAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) => ErrorView(message: '$e'),
+      error: (e, _) => ErrorView.from(e, onRetry: () => ref.invalidate(myChatsProvider)),
       data: (chats) {
         if (chats.isEmpty) {
           return EmptyView(
@@ -358,7 +371,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         Expanded(
           child: devsAsync.when(
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => ErrorView(message: '$e'),
+            error: (e, _) => ErrorView.from(e, onRetry: () => ref.invalidate(developersProvider)),
             data: (all) {
               final devs = all.where((d) {
                 if (d.uid == me) return false;

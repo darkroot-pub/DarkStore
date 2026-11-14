@@ -26,6 +26,7 @@ import '../../../../core/state/perf_settings.dart';
 import '../../../orion/presentation/widgets/orion_motion.dart' show Reveal, SpringTap, orionBlob, orionTonal;
 import '../../../../core/utils/dispose_later.dart';
 import '../../../../widgets/tappable.dart';
+import '../../../../core/errors/app_error.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
@@ -50,7 +51,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     } on FirebaseAuthException catch (e) {
       _toast(_authMessage(e));
     } catch (e) {
-      _toast('$e');
+      _toast(friendly(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -989,7 +990,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       messenger.showSnackBar(
           SnackBar(content: Text('${a.name} is now on hold')));
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Could not hold app: $e')));
+      messenger.showSnackBar(SnackBar(content: Text('Could not hold app: ${friendly(e)}')));
     }
   }
 
@@ -1002,7 +1003,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       messenger.showSnackBar(
           SnackBar(content: Text('${a.name} is published again')));
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Could not publish: $e')));
+      messenger.showSnackBar(SnackBar(content: Text('Could not publish: ${friendly(e)}')));
     }
   }
 
