@@ -880,7 +880,7 @@ class _SubmitAppScreenState extends ConsumerState<SubmitAppScreen> {
     final locked = _isUpdate;
     final pending = _pendingHere(subs.valueOrNull);
     final flags = ref.watch(featureFlagsProvider).valueOrNull;
-    if (flags != null && !flags.submit) {
+    if (flags != null && !flags.allows('submit', ref.watch(currentUserProvider)?.uid)) {
       return Scaffold(
         backgroundColor: Colors.transparent,
         appBar: AppBar(backgroundColor: Colors.transparent, elevation: 0),

@@ -4,7 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../../core/services/device_guard_service.dart';
 import '../../../../core/services/notifier_api.dart';
-import '../../../../core/utils/share_links.dart';
+import '../../../../core/state/announce_provider.dart';
+import '../../../../data/models/share_config.dart';
 import '../../../../widgets/store_scaffold.dart';
 import '../../../../theme/palette.dart';
 import '../../../premium/presentation/widgets/premium_card.dart';
@@ -180,7 +181,7 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
                                       IconButton(tooltip: 'Share', 
                                         onPressed: () {
                                           Share.share(
-                                            'Join DarkRoot Store with my code $code\n${ShareLinks.inviteLink(code)}',
+                                            (ref.read(shareConfigProvider).valueOrNull ?? const ShareConfig()).inviteText(code),
                                           );
                                         },
                                         icon: const Icon(Icons.share),

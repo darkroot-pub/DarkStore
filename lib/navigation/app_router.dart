@@ -33,6 +33,7 @@ import '../features/auth/presentation/screens/email_verification_screen.dart';
 import '../features/auth/presentation/screens/suspension_screen.dart';
 import '../theme/palette.dart';
 import '../widgets/tappable.dart';
+import '../features/help/presentation/screens/help_screen.dart';
 
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -214,6 +215,11 @@ final appRouter = GoRouter(
       parentNavigatorKey: rootNavigatorKey,
       builder: (_, s) => _BackSafe(
           child: SecurityReportScreen(submissionId: s.pathParameters['id']!)),
+    ),
+    GoRoute(
+      path: '/help',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (_, __) => const _BackSafe(child: HelpScreen()),
     ),
     GoRoute(
       path: '/verify-email',

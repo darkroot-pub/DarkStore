@@ -1,7 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models/announce_config.dart';
+import '../../data/models/chat_rules.dart';
+import '../../data/models/faq_config.dart';
 import '../../data/models/feature_flags.dart';
+import '../../data/models/home_layout.dart';
+import '../../data/models/recommend_config.dart';
+import '../../data/models/share_config.dart';
+import '../../data/models/support_config.dart';
 import '../../data/supabase/sb.dart';
 
 Stream<T> _configStream<T>(String key, String cache, T Function(Map<dynamic, dynamic>) make) {
@@ -25,3 +31,27 @@ final announceProvider = StreamProvider<AnnounceConfig>(
 /// Feature switches (admin panel -> Features).
 final featureFlagsProvider = StreamProvider<FeatureFlags>(
     (ref) => _configStream<FeatureFlags>('featureFlags', 'feature_flags', FeatureFlags.fromMap));
+
+/// Support contact + links (admin panel -> Support). Defaults keep a working link.
+final supportProvider = StreamProvider<SupportConfig>(
+    (ref) => _configStream<SupportConfig>('supportConfig', 'support', SupportConfig.fromMap));
+
+/// Help-centre questions (admin panel -> Help / FAQ).
+final faqProvider = StreamProvider<FaqConfig>(
+    (ref) => _configStream<FaqConfig>('faqConfig', 'faq', FaqConfig.fromMap));
+
+/// Which Home shelves are shown, and their titles (admin panel -> Home layout).
+final homeLayoutProvider = StreamProvider<HomeLayout>(
+    (ref) => _configStream<HomeLayout>('homeLayout', 'home_layout', HomeLayout.fromMap));
+
+/// The text people send when sharing an app or an invite (admin panel -> Share text).
+final shareConfigProvider = StreamProvider<ShareConfig>(
+    (ref) => _configStream<ShareConfig>('shareConfig', 'share_config', ShareConfig.fromMap));
+
+/// How suggestions work: weights, switches, pinned and blocked apps (admin panel -> Suggestions).
+final recommendConfigProvider = StreamProvider<RecommendConfig>(
+    (ref) => _configStream<RecommendConfig>('recommendConfig', 'recommend_config', RecommendConfig.fromMap));
+
+/// Chat limits (admin panel -> Chat rules). The database enforces them; the app just stops typing at the length.
+final chatRulesProvider = StreamProvider<ChatRules>(
+    (ref) => _configStream<ChatRules>('chatRules', 'chat_rules', ChatRules.fromMap));

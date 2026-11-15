@@ -55,7 +55,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final unread = ref.watch(unreadChatCountProvider);
     final signedIn = user != null && !user.isAnonymous;
     final flags = ref.watch(featureFlagsProvider).valueOrNull;
-    if (flags != null && !flags.chat) {
+    if (flags != null && !flags.allows('chat', user?.uid)) {
       return Scaffold(
         backgroundColor: Colors.transparent,
         body: StoreBackground(

@@ -7,7 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../../../widgets/report_app_sheet.dart';
 import '../../../../widgets/video_popup.dart';
 import 'package:go_router/go_router.dart';
-import '../../../../core/utils/share_links.dart';
+import '../../../../data/models/share_config.dart';
 import '../../../../core/utils/image_url.dart';
 import '../../../../core/utils/providers.dart';
 import '../../../../data/models/app_model.dart';
@@ -38,6 +38,8 @@ import '../../../../core/utils/dispose_later.dart';
 import '../../../../widgets/tappable.dart';
 import '../../../../core/errors/app_error.dart';
 import '../../../../core/state/announce_provider.dart';
+import '../../../../core/recommend/view_history.dart';
+import '../../../../widgets/suggestion_shelf.dart';
 
 class AppDetailsScreen extends ConsumerStatefulWidget {
   final String appId;
@@ -66,6 +68,10 @@ class _AppDetailsScreenState extends ConsumerState<AppDetailsScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // remember that this app page was opened (feeds the suggestions, stays on the phone)
+    Future.microtask(() {
+      if (mounted) ref.read(viewHistoryProvider.notifier).add(widget.appId);
+    });
   }
 
   @override
@@ -156,8 +162,9 @@ class _AppDetailsScreenState extends ConsumerState<AppDetailsScreen>
 
   Future<void> _share(AppModel app) async {
     final id = app.id.isNotEmpty ? app.id : app.packageName;
+    final cfg = ref.read(shareConfigProvider).valueOrNull ?? const ShareConfig();
     await Share.share(
-      ShareLinks.shareText(app.name, id),
+      cfg.appText(app.name, id, developer: app.developer, category: app.category),
       subject: app.name,
     );
   }
@@ -635,6 +642,7 @@ class _AppDetailsScreenState extends ConsumerState<AppDetailsScreen>
               SliverToBoxAdapter(child: DeveloperCard(app: app)),
               SliverToBoxAdapter(child: AppNotesCard(appId: app.id)),
               SliverToBoxAdapter(child: MoreFromDeveloper(app: app)),
+              SliverToBoxAdapter(child: SimilarAppsShelf(app: app)),
 
               // Reviews header
               SliverToBoxAdapter(
@@ -786,7 +794,7 @@ class _AppDetailsScreenState extends ConsumerState<AppDetailsScreen>
     String userName,
   ) {
     final flags = ref.read(featureFlagsProvider).valueOrNull;
-    if (flags != null && !flags.reviews) {
+    if (flags != null && !flags.allows('reviews', userId)) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(flags.offMessage.isEmpty ? tr('feat_off_m') : flags.offMessage)));
       return;

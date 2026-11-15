@@ -20,6 +20,7 @@ import '../../../../widgets/net_image.dart';
 import '../../../../theme/palette.dart';
 import '../../../../widgets/tappable.dart';
 import '../../../../core/errors/app_error.dart';
+import '../../../../core/state/announce_provider.dart';
 
 const List<String> kQuickReactions = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
@@ -635,6 +636,12 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
                   minLines: 1,
                   maxLines: 4,
                   textCapitalization: TextCapitalization.sentences,
+                  // the admin's maximum message length (no counter shown, typing just stops)
+                  maxLength: (() {
+                    final r = ref.watch(chatRulesProvider).valueOrNull;
+                    return (r != null && r.enabled && r.maxLength > 0) ? r.maxLength : null;
+                  })(),
+                  buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
                   onChanged: _onChanged,
                   decoration: InputDecoration(
                     hintText: L10n.get('chat_hint', lang),

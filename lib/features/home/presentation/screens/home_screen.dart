@@ -31,6 +31,12 @@ import '../../../../core/catalog/catalog_worker.dart';
 import '../../../../core/state/wishlist_providers.dart';
 import '../../../../widgets/wishlist_button.dart';
 import '../../../../widgets/announce_strip.dart';
+import '../../../../widgets/suggestion_shelf.dart';
+import '../../../../core/recommend/recommender.dart';
+import '../../../../core/state/announce_provider.dart';
+import '../../../../core/state/recommend_provider.dart';
+import '../../../../data/models/home_layout.dart';
+import '../../../../data/models/recommend_config.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -62,6 +68,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   Widget build(BuildContext context) {
     final appsAsync = ref.watch(appsProvider);
     final bannersAsync = ref.watch(bannersProvider);
+    // Remote switches and the suggestion rows (admin panel -> Home layout / Suggestions)
+    final layout = ref.watch(homeLayoutProvider).valueOrNull ?? const HomeLayout();
+    final reco = ref.watch(recommendConfigProvider).valueOrNull ?? const RecommendConfig();
+    final forYou = ref.watch(forYouProvider);
+    final because = ref.watch(becauseProvider);
+    final trending = ref.watch(trendingProvider);
+    final shownIds = {for (final s in forYou) s.app.id};
+    final List<Suggestion> becauseItems = because == null
+        ? const <Suggestion>[]
+        : because.items.where((s) => !shownIds.contains(s.app.id)).toList();
+    final trendingItems = trending.where((s) => !shownIds.contains(s.app.id)).toList();
     // The big catalogues (F-Droid, Orion) live in the catalogue worker isolate: Home
     // only receives the small slice it shows (category chips, shelves, bundles,
     // Orion sections). Until that arrives, DarkStore's own content is already on screen.
@@ -196,10 +213,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       },
                     ),
                   ),
-                  if (_category == 'All')
+                  if (_category == 'All' && layout.show('collections'))
                     const SliverToBoxAdapter(child: CollectionStrip()),
-                  SliverToBoxAdapter(child: _SavedShelf(epoch: _catEpoch)),
-                  if (newest.length >= 2)
+                  if (layout.show('saved'))
+                    SliverToBoxAdapter(child: _SavedShelf(epoch: _catEpoch)),
+                  if (layout.show('newArrivals') && newest.length >= 2)
                     SliverToBoxAdapter(
                       child: Reveal(
                         id: 'home-new-arrivals-$_catEpoch',
@@ -207,21 +225,49 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         child: NewArrivals(apps: newest.take(10).toList(), all: newest),
                       ),
                     ),
-                  if (recommended.isNotEmpty) ...[
+                  // Suggestions made on this phone from what the person has, saved and opened
+                  if (_category == 'All' && forYou.isNotEmpty)
                     SliverToBoxAdapter(
-                        child: SectionTitle(ref.tr('sec_recommended'))),
+                      child: SuggestionShelf(
+                        title: reco.forYouTitle.isNotEmpty ? reco.forYouTitle : ref.tr('rec_for_you'),
+                        items: forYou,
+                        from: 'foryou',
+                      ),
+                    ),
+                  if (_category == 'All' && because != null && becauseItems.length >= 3)
+                    SliverToBoxAdapter(
+                      child: SuggestionShelf(
+                        title: reco.becauseTitle.isNotEmpty
+                            ? reco.becauseTitle.replaceAll('{app}', because.seed.name)
+                            : ref.tr('rec_because_${because.kind}', [because.seed.name]),
+                        items: becauseItems,
+                        from: 'because',
+                        showReason: false,
+                      ),
+                    ),
+                  if (layout.show('recommended') && recommended.isNotEmpty) ...[
+                    SliverToBoxAdapter(
+                        child: SectionTitle(layout.title('recommended', ref.tr('sec_recommended')))),
                     _hList(recommended, from: 'recommended'),
                   ],
-                  if (popular.isNotEmpty) ...[
-                    SliverToBoxAdapter(child: SectionTitle(ref.tr('sec_popular'))),
+                  if (layout.show('popular') && popular.isNotEmpty) ...[
+                    SliverToBoxAdapter(child: SectionTitle(layout.title('popular', ref.tr('sec_popular')))),
                     _hList(popular.take(12).toList(), showRating: true, from: 'popular'),
                   ],
-                  if (upcoming.isNotEmpty) ...[
-                    const SliverToBoxAdapter(child: SectionTitle('Coming soon')),
+                  if (_category == 'All' && trendingItems.length >= 3)
+                    SliverToBoxAdapter(
+                      child: SuggestionShelf(
+                        title: reco.trendingTitle.isNotEmpty ? reco.trendingTitle : ref.tr('rec_trending'),
+                        items: trendingItems,
+                        from: 'trending',
+                      ),
+                    ),
+                  if (layout.show('upcoming') && upcoming.isNotEmpty) ...[
+                    SliverToBoxAdapter(child: SectionTitle(layout.title('upcoming', 'Coming soon'))),
                     _hList(upcoming.take(12).toList(), from: 'upcoming'),
                   ],
-                  if (recent.isNotEmpty) ...[
-                    SliverToBoxAdapter(child: SectionTitle(ref.tr('sec_free'))),
+                  if (layout.show('free') && recent.isNotEmpty) ...[
+                    SliverToBoxAdapter(child: SectionTitle(layout.title('free', ref.tr('sec_free')))),
                     _hList(recent.take(12).toList(), from: 'recent'),
                   ],
                   // Order: DarkStore first, then bundles, Orion, then categories.
