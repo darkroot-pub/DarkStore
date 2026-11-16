@@ -34,6 +34,7 @@ import '../../../../widgets/announce_strip.dart';
 import '../../../../widgets/suggestion_shelf.dart';
 import '../../../../core/recommend/recommender.dart';
 import '../../../../core/state/announce_provider.dart';
+import '../../../../data/models/app_box_config.dart';
 import '../../../../core/state/recommend_provider.dart';
 import '../../../../data/models/home_layout.dart';
 import '../../../../data/models/recommend_config.dart';
@@ -398,7 +399,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         id: 'home-shelf-$_catEpoch-$from',
         index: slot,
         child: SizedBox(
-          height: 136,
+          height: (ref.watch(appBoxProvider).valueOrNull ?? const AppBoxConfig())
+              .shelfHeight(MediaQuery.textScalerOf(context).scale(1)),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             cacheExtent: 400,
@@ -414,6 +416,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   logo: app.logo,
                   subtitle: app.sizeLabel.isNotEmpty ? app.sizeLabel : app.category,
                   rating: showRating ? app.rating : null,
+                  tag: AppBoxConfig.tagFor(app),
                   heroTag: '$from-${app.id}',
                   onTap: () => context.push('/app/${app.id}', extra: '$from-${app.id}'),
                 ),

@@ -264,6 +264,12 @@ final reviewsProvider =
   return ref.watch(reviewRepositoryProvider).watchReviews(appId);
 });
 
+/// Ids of the reviews the signed-in user marked helpful (to show the thumb filled).
+final myReviewVotesProvider = StreamProvider.autoDispose<Set<String>>((ref) {
+  ref.watch(authStateProvider);
+  return ref.watch(reviewRepositoryProvider).watchMyVotes();
+});
+
 final globalChatProvider = StreamProvider<List<ChatMessageModel>>((ref) {
   ref.watch(authStateProvider);
   return ref.watch(extraDatasourceProvider).watchGlobalChat();

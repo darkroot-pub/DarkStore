@@ -22,6 +22,9 @@ import '../../../../core/services/install_status_service.dart';
 import 'package:flutter/services.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../widgets/app_extras.dart';
+import '../widgets/review_widgets.dart';
+import '../../../../core/state/installed_snapshot.dart';
+import '../../../../data/models/review_config.dart';
 import '../widgets/app_notes_card.dart';
 import '../widgets/orion_release_card.dart';
 import '../../../../data/orion/orion_service.dart';
@@ -231,7 +234,6 @@ class _AppDetailsScreenState extends ConsumerState<AppDetailsScreen>
   @override
   Widget build(BuildContext context) {
     final appAsync = ref.watch(appByIdProvider(widget.appId));
-    final reviewsAsync = ref.watch(reviewsProvider(widget.appId));
     final user = ref.watch(currentUserProvider);
 
     return Scaffold(
@@ -644,139 +646,19 @@ class _AppDetailsScreenState extends ConsumerState<AppDetailsScreen>
               SliverToBoxAdapter(child: MoreFromDeveloper(app: app)),
               SliverToBoxAdapter(child: SimilarAppsShelf(app: app)),
 
-              // Reviews header
+              // Reviews: summary, filters, sorting, helpful votes, developer replies, reports
               SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          ref.tr('det_reviews'),
-                          style: TextStyle(
-                            color: Pal.ink,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      if (user != null)
-                        TextButton(
-                          onPressed: () => _showReviewDialog(
+                child: ReviewsSection(
+                  app: app,
+                  onWrite: user == null
+                      ? null
+                      : () => _showReviewDialog(
                             context,
                             app,
                             user.uid,
                             user.displayName ?? user.email ?? 'User',
                           ),
-                          child: Text(tr('det_write')),
-                        ),
-                    ],
-                  ),
                 ),
-              ),
-              SliverToBoxAdapter(
-                child: RatingHistogram(
-                  reviews: reviewsAsync.valueOrNull?.cast<ReviewModel>() ??
-                      const <ReviewModel>[],
-                  average: app.rating,
-                ),
-              ),
-              reviewsAsync.when(
-                loading: () => const SliverToBoxAdapter(
-                  child: Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Center(child: CircularProgressIndicator()),
-                  ),
-                ),
-                error: (_, __) => SliverToBoxAdapter(
-                  child: Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text(
-                      tr('det_rev_err'),
-                      style: TextStyle(color: Pal.mute),
-                    ),
-                  ),
-                ),
-                data: (reviews) {
-                  final list = reviews.cast<ReviewModel>();
-                  if (list.isEmpty) {
-                    return SliverToBoxAdapter(
-                      child: Padding(
-                        padding: EdgeInsets.all(16),
-                        child: Text(
-                          tr('det_no_rev'),
-                          style: TextStyle(color: Pal.mute),
-                        ),
-                      ),
-                    );
-                  }
-                  return SliverList(
-                    delegate: SliverChildBuilderDelegate(
-                      (context, i) {
-                        final r = list[i];
-                        final rPremium =
-                            ref.watch(premiumUidsProvider).contains(r.userId);
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 6),
-                          child: Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: rPremium ? Pal.gold.withOpacity(0.10) : Pal.surface,
-                              border: rPremium
-                                  ? Border.all(color: Pal.gold.withOpacity(0.35))
-                                  : null,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Text(
-                                      r.userName,
-                                      style: TextStyle(
-                                        color: Pal.ink,
-                                        fontWeight: FontWeight.w600,
-                                        fontSize: 13,
-                                      ),
-                                    ),
-                                    if (rPremium) ...[
-                                      const SizedBox(width: 4),
-                                      Icon(Icons.star_rounded, size: 14, color: Pal.gold),
-                                    ],
-                                    const Spacer(),
-                                    ...List.generate(
-                                      5,
-                                      (s) => Icon(
-                                        s < r.stars
-                                            ? Icons.star_rounded
-                                            : Icons.star_outline_rounded,
-                                        size: 14,
-                                        color: AppColors.star,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                if (r.msg.isNotEmpty) ...[
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    r.msg,
-                                    style: TextStyle(
-                                      color: Pal.sub,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                      childCount: list.length,
-                    ),
-                  );
-                },
               ),
               const SliverToBoxAdapter(child: SizedBox(height: 40)),
             ],
@@ -799,8 +681,22 @@ class _AppDetailsScreenState extends ConsumerState<AppDetailsScreen>
           content: Text(flags.offMessage.isEmpty ? tr('feat_off_m') : flags.offMessage)));
       return;
     }
-    int stars = 5;
-    final controller = TextEditingController();
+    final cfg = ref.read(reviewConfigProvider).valueOrNull ?? const ReviewConfig();
+    if (!cfg.enabled) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('feat_off_m'))));
+      return;
+    }
+    final existing = (ref.read(reviewsProvider(app.id)).valueOrNull ?? const <ReviewModel>[])
+        .where((r) => r.userId == userId)
+        .firstOrNull;
+    final installed = app.packageName.isNotEmpty &&
+        (ref.read(installedSnapshotProvider).valueOrNull?.containsKey(app.packageName) ?? false);
+    if (cfg.requireInstalled && !installed && existing == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('rv_need_install'))));
+      return;
+    }
+    int stars = existing?.stars ?? 5;
+    final controller = TextEditingController(text: existing?.msg ?? '');
 
     showDialog<void>(
       context: context,
@@ -816,13 +712,28 @@ class _AppDetailsScreenState extends ConsumerState<AppDetailsScreen>
               secondaryText: tr('cancel'),
               onSecondary: () => Navigator.pop(ctx),
               onPrimary: () async {
+                // the same rules the database enforces, checked first for a friendly message
+                final text = controller.text.trim();
+                String? problem;
+                if (cfg.requireText && text.isEmpty) {
+                  problem = tr('rv_need_text');
+                } else if (text.isNotEmpty && cfg.minLength > 0 && text.length < cfg.minLength) {
+                  problem = L10n.format(tr('rv_too_short'), ['${cfg.minLength}']);
+                } else if (cfg.maxLength > 0 && text.length > cfg.maxLength) {
+                  problem = L10n.format(tr('rv_too_long'), ['${cfg.maxLength}']);
+                }
+                if (problem != null) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(problem)));
+                  return;
+                }
                 try {
                   await ref.read(reviewRepositoryProvider).submitReview(
                         appId: app.id,
                         userId: userId,
                         userName: userName,
-                        msg: controller.text,
+                        msg: text,
                         stars: stars,
+                        installed: installed,
                       );
                   if (ctx.mounted) Navigator.pop(ctx);
                   if (mounted) {
@@ -860,6 +771,7 @@ class _AppDetailsScreenState extends ConsumerState<AppDetailsScreen>
                   TextField(
                     controller: controller,
                     maxLines: 3,
+                    maxLength: cfg.maxLength > 0 ? cfg.maxLength : null,
                     style: TextStyle(color: Pal.ink),
                     decoration: appFieldDecoration(tr('det_your_rev'),
                         hint: tr('det_thoughts')),

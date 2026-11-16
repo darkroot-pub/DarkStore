@@ -4,11 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/state/announce_provider.dart';
 import '../core/state/premium_providers.dart';
 import '../core/state/wishlist_providers.dart';
 import '../core/utils/app_size.dart';
 import '../core/utils/image_cache.dart';
 import '../core/utils/providers.dart';
+import '../data/models/app_box_config.dart';
 import '../data/models/app_model.dart';
 import '../features/fdroid/presentation/widgets/fdroid_feed.dart'
     show FdroidSkeletonRow;
@@ -322,18 +324,28 @@ class _CatalogPagerState extends ConsumerState<CatalogPager> {
       );
     }
     if (grid) {
+      final box = ref.watch(appBoxProvider).valueOrNull ?? const AppBoxConfig();
       return Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
         child: GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           padding: EdgeInsets.zero,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 3,
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: .68,
-          ),
+          // Default card: the original 3-column ratio grid. A customised card (admin "App box")
+          // sizes its rows from the card itself instead.
+          gridDelegate: box.needsExtent
+              ? SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: box.gridColumns,
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                  mainAxisExtent: box.tileHeight(MediaQuery.textScalerOf(context).scale(1)),
+                )
+              : const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                  childAspectRatio: .68,
+                ),
           itemCount: slice.length,
           itemBuilder: (context, i) {
             final a = slice[i];
@@ -346,6 +358,7 @@ class _CatalogPagerState extends ConsumerState<CatalogPager> {
                 logo: a.logo,
                 subtitle: a.sizeLabel.isNotEmpty ? a.sizeLabel : a.category,
                 rating: a.rating > 0 ? a.rating : null,
+                tag: AppBoxConfig.tagFor(a),
                 heroTag: tag,
                 onTap: () => context.push('/app/${a.id}', extra: tag),
               ),

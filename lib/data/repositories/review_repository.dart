@@ -19,6 +19,7 @@ class ReviewRepository {
     required String userName,
     required String msg,
     required int stars,
+    bool installed = false,
   }) =>
       _datasource.submitReview(
         appId: appId,
@@ -26,5 +27,12 @@ class ReviewRepository {
         userName: userName,
         msg: msg,
         stars: stars,
+        installed: installed,
       );
+
+  Stream<Set<String>> watchMyVotes() => _datasource.watchMyVotes();
+  Future<int> toggleHelpful(String reviewId) => _datasource.toggleHelpful(reviewId);
+  Future<void> replyToReview(String reviewId, String reply) => _datasource.replyToReview(reviewId, reply);
+  Future<void> reportReview(String reviewId, String reason) => _datasource.reportReview(reviewId, reason);
+  Future<void> deleteMyReview(String reviewId) => _datasource.deleteMyReview(reviewId);
 }

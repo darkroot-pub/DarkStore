@@ -6,6 +6,7 @@ import '../core/l10n/l10n.dart';
 import '../core/recommend/recommender.dart';
 import '../core/state/announce_provider.dart';
 import '../core/state/recommend_provider.dart';
+import '../data/models/app_box_config.dart';
 import '../data/models/app_model.dart';
 import '../data/models/recommend_config.dart';
 import 'store_scaffold.dart';
@@ -60,7 +61,8 @@ class SuggestionShelf extends ConsumerWidget {
       children: [
         SectionTitle(title),
         SizedBox(
-          height: 136,
+          height: (ref.watch(appBoxProvider).valueOrNull ?? const AppBoxConfig())
+              .shelfHeight(MediaQuery.textScalerOf(context).scale(1)),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             cacheExtent: 400,
@@ -77,6 +79,7 @@ class SuggestionShelf extends ConsumerWidget {
                   name: a.name,
                   logo: a.logo,
                   subtitle: showReason ? reasonLabel(ref, s) : (a.sizeLabel.isNotEmpty ? a.sizeLabel : a.category),
+                  tag: AppBoxConfig.tagFor(a),
                   heroTag: '$from-${a.id}',
                   onTap: () => context.push('/app/${a.id}', extra: '$from-${a.id}'),
                 ),

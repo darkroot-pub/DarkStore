@@ -6,7 +6,9 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/l10n/l10n.dart';
+import '../core/state/announce_provider.dart';
 import '../core/state/premium_providers.dart';
+import '../data/models/app_box_config.dart';
 import '../core/utils/providers.dart';
 import '../theme/app_theme.dart';
 import '../theme/palette.dart';
@@ -366,14 +368,18 @@ class SectionTitle extends StatelessWidget {
   }
 }
 
-/// Horizontal app tile matching screenshot cards.
-class AppTileCard extends StatelessWidget {
+/// App card used by the shelves and grids. Its look comes from the admin's "App box" settings
+/// (`appBoxUiConfig`); with no settings it is the original card.
+class AppTileCard extends ConsumerWidget {
   final String name;
   final String logo;
   final String subtitle;
   final double? rating;
   final VoidCallback? onTap;
   final String? heroTag;
+
+  /// Small corner label (NEW / HOT / TOP), shown only when the admin turns tags on.
+  final String? tag;
 
   const AppTileCard({
     super.key,
@@ -383,102 +389,169 @@ class AppTileCard extends StatelessWidget {
     this.rating,
     this.onTap,
     this.heroTag,
+    this.tag,
   });
 
   @override
-  Widget build(BuildContext context) {
-    final shape = BorderRadius.circular(20);
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cfg = ref.watch(appBoxProvider).valueOrNull ?? const AppBoxConfig();
+    final shape = BorderRadius.circular(cfg.cardRadius);
+    final scale = MediaQuery.textScalerOf(context);
+    final centered = cfg.centered;
+    final side = cfg.borderWidth > 0
+        ? BorderSide(color: cfg.borderColor ?? Pal.soft, width: cfg.borderWidth)
+        : BorderSide.none;
+    final gradient = cfg.cardColor2 != null
+        ? LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [cfg.cardColor ?? Pal.surface, cfg.cardColor2!],
+          )
+        : null;
+    final shadows = cfg.shadow == 'none'
+        ? const <BoxShadow>[]
+        : [
+            BoxShadow(
+              color: Colors.black.withOpacity(cfg.shadow == 'strong' ? 0.16 : 0.05),
+              blurRadius: cfg.shadow == 'strong' ? 18 : 12,
+              offset: Offset(0, cfg.shadow == 'strong' ? 6 : 4),
+            ),
+          ];
+    final hasLine = cfg.showSubtitle || cfg.showRating;
+    final alignBox = centered ? Alignment.center : Alignment.centerLeft;
+    final lines = cfg.nameLines;
+    final showTag = cfg.showTags && tag != null && tag!.isNotEmpty;
+
+    Widget bottomLine() {
+      if (cfg.showRating && rating != null && rating! > 0) {
+        final r = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              rating!.toStringAsFixed(1),
+              style: TextStyle(fontSize: 11, color: Pal.sub),
+            ),
+            const SizedBox(width: 2),
+            const Icon(Icons.star_rounded, size: 13, color: Color(0xFFFFB800)),
+          ],
+        );
+        if (cfg.ratingStyle != 'pill') return r;
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFB800).withOpacity(0.16),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1), child: r),
+        );
+      }
+      if (!cfg.showSubtitle) return const SizedBox.shrink();
+      return Text(
+        subtitle,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: centered ? TextAlign.center : TextAlign.start,
+        style: TextStyle(fontSize: 11, color: Pal.mute),
+      );
+    }
+
     return Semantics(
       button: onTap != null,
       label: subtitle.isEmpty ? name : '$name, $subtitle',
       excludeSemantics: true,
       onTap: onTap,
       child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: shape,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
+        decoration: BoxDecoration(borderRadius: shape, boxShadow: shadows),
         // Material + InkWell so the tile ripples (a bare GestureDetector gives no feedback).
         child: Material(
-          color: Pal.surface,
-          borderRadius: shape,
+          color: gradient != null ? Colors.transparent : (cfg.cardColor ?? Pal.surface),
+          shape: RoundedRectangleBorder(borderRadius: shape, side: side),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
-            child: Container(
-              width: 112,
+            child: Ink(
+              width: cfg.width,
               padding: const EdgeInsets.fromLTRB(10, 12, 10, 10),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Hero(
-              tag: heroTag ?? 'app-tile-$name',
-              child: Material(
-                color: Colors.transparent,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
-                  child: logo.startsWith('http')
-                      ? AppIcon(url: logo, size: 62, radius: 16)
-                      : _ph(),
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            // Always two lines tall, so one-line and two-line names leave the
-            // subtitle / rating on the same baseline across the whole grid row.
-            SizedBox(
-              height: MediaQuery.textScalerOf(context).scale(29),
-              width: double.infinity,
-              child: Center(
-                child: Text(
-                  name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: Pal.ink,
-                    height: 1.2,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 6),
-            SizedBox(
-              height: MediaQuery.textScalerOf(context).scale(16),
-              width: double.infinity,
-              child: Center(
-                child: rating != null && rating! > 0
-                    ? Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            rating!.toStringAsFixed(1),
-                            style: TextStyle(fontSize: 11, color: Pal.sub),
+              decoration: BoxDecoration(gradient: gradient),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: centered ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+                    children: [
+                      Hero(
+                        tag: heroTag ?? 'app-tile-$name',
+                        child: Material(
+                          color: Colors.transparent,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(cfg.logoRadiusPx),
+                            child: logo.startsWith('http')
+                                ? AppIcon(url: logo, size: cfg.logoSize, radius: cfg.logoRadiusPx)
+                                : _ph(cfg.logoSize),
                           ),
-                          const SizedBox(width: 2),
-                          const Icon(Icons.star_rounded,
-                              size: 13, color: Color(0xFFFFB800)),
-                        ],
-                      )
-                    : Text(
-                        subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 11, color: Pal.mute),
+                        ),
                       ),
+                      const SizedBox(height: 8),
+                      // Fixed height, so one-line and two-line names leave the subtitle / rating
+                      // on the same baseline across the whole grid row.
+                      SizedBox(
+                        height: scale.scale(lines * cfg.nameSize * 1.2 + 0.4),
+                        width: double.infinity,
+                        child: Align(
+                          alignment: alignBox,
+                          child: Text(
+                            name,
+                            maxLines: lines,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: centered ? TextAlign.center : TextAlign.start,
+                            style: TextStyle(
+                              fontSize: cfg.nameSize,
+                              fontWeight: cfg.nameFontWeight,
+                              color: cfg.nameColor ?? Pal.ink,
+                              height: 1.2,
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (hasLine) ...[
+                        const SizedBox(height: 6),
+                        SizedBox(
+                          height: scale.scale(16),
+                          width: double.infinity,
+                          child: Align(alignment: alignBox, child: bottomLine()),
+                        ),
+                      ],
+                    ],
+                  ),
+                  if (showTag)
+                    Positioned(
+                      top: -12,
+                      left: -10,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: cfg.tagColor ?? Pal.accent,
+                          borderRadius: const BorderRadius.only(
+                            topLeft: Radius.circular(4),
+                            bottomRight: Radius.circular(10),
+                          ),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          child: Text(
+                            tag!,
+                            style: const TextStyle(
+                              fontSize: 9,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                              letterSpacing: .4,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
-            ),
-          ],
-        ),
             ),
           ),
         ),
@@ -486,9 +559,9 @@ class AppTileCard extends StatelessWidget {
     );
   }
 
-  Widget _ph() => Container(
-        width: 62,
-        height: 62,
+  Widget _ph(double size) => Container(
+        width: size,
+        height: size,
         color: Pal.soft,
         child: Icon(Icons.android, color: Pal.mute),
       );

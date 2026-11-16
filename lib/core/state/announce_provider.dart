@@ -5,6 +5,9 @@ import '../../data/models/chat_rules.dart';
 import '../../data/models/faq_config.dart';
 import '../../data/models/feature_flags.dart';
 import '../../data/models/home_layout.dart';
+import '../../data/models/search_config.dart';
+import '../../data/models/review_config.dart';
+import '../../data/models/app_box_config.dart';
 import '../../data/models/recommend_config.dart';
 import '../../data/models/share_config.dart';
 import '../../data/models/support_config.dart';
@@ -55,3 +58,15 @@ final recommendConfigProvider = StreamProvider<RecommendConfig>(
 /// Chat limits (admin panel -> Chat rules). The database enforces them; the app just stops typing at the length.
 final chatRulesProvider = StreamProvider<ChatRules>(
     (ref) => _configStream<ChatRules>('chatRules', 'chat_rules', ChatRules.fromMap));
+
+/// How search behaves: typo tolerance, synonyms, trending words (admin panel -> Search).
+final searchConfigProvider = StreamProvider<SearchConfig>(
+    (ref) => _configStream<SearchConfig>('searchConfig', 'search_config', SearchConfig.fromMap));
+
+/// Review rules and switches: voting, replies, reports, length (admin panel -> Reviews).
+final reviewConfigProvider = StreamProvider<ReviewConfig>(
+    (ref) => _configStream<ReviewConfig>('reviewConfig', 'review_config', ReviewConfig.fromMap));
+
+/// The look of the app cards used all over the store (admin panel -> App box).
+final appBoxProvider = StreamProvider<AppBoxConfig>(
+    (ref) => _configStream<AppBoxConfig>('appBoxUiConfig', 'app_box_ui', AppBoxConfig.fromMap));

@@ -9,6 +9,19 @@ class ReviewModel extends Equatable {
   final int stars;
   final int timestamp;
 
+  /// How many people marked it helpful (kept by the database, never by the app).
+  final int helpfulCount;
+
+  /// The writer had the app installed when posting ("Installed" badge).
+  final bool installed;
+
+  /// The developer's public answer ('' = none).
+  final String devReply;
+  final int devReplyAt;
+
+  /// Hidden by moderation. Only the writer still sees it, with a note.
+  final bool hidden;
+
   const ReviewModel({
     required this.id,
     required this.appId,
@@ -17,6 +30,11 @@ class ReviewModel extends Equatable {
     required this.msg,
     required this.stars,
     required this.timestamp,
+    this.helpfulCount = 0,
+    this.installed = false,
+    this.devReply = '',
+    this.devReplyAt = 0,
+    this.hidden = false,
   });
 
   factory ReviewModel.fromMap(String id, Map<dynamic, dynamic> map) {
@@ -32,6 +50,11 @@ class ReviewModel extends Equatable {
       timestamp: (map['timestamp'] is int)
           ? map['timestamp'] as int
           : int.tryParse(map['timestamp']?.toString() ?? '0') ?? 0,
+      helpfulCount: int.tryParse(map['helpfulCount']?.toString() ?? '0') ?? 0,
+      installed: map['installed'] == true,
+      devReply: map['devReply']?.toString() ?? '',
+      devReplyAt: int.tryParse(map['devReplyAt']?.toString() ?? '0') ?? 0,
+      hidden: map['hidden'] == true,
     );
   }
 
@@ -46,5 +69,6 @@ class ReviewModel extends Equatable {
       };
 
   @override
-  List<Object?> get props => [id, appId, userId, stars, timestamp];
+  List<Object?> get props =>
+      [id, appId, userId, stars, timestamp, msg, helpfulCount, installed, devReply, hidden];
 }
