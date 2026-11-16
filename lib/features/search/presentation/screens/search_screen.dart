@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/l10n/l10n.dart';
+import '../../../../core/recommend/recommender.dart' show Suggestion;
 import '../../../../core/search/search_engine.dart';
 import '../../../../core/search/search_log.dart';
 import '../../../../core/services/search_history.dart';
@@ -322,7 +323,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   Widget _idle(SearchConfig cfg) {
     final tr = ref.tr;
     final trending = cfg.showTrending ? (ref.watch(trendingSearchesProvider).valueOrNull ?? const <String>[]) : const <String>[];
-    final forYou = cfg.showSuggestions ? ref.watch(forYouProvider) : const [];
+    final List<Suggestion> forYou = cfg.showSuggestions ? ref.watch(forYouProvider) : const <Suggestion>[];
 
     if (trending.isEmpty && _history.isEmpty && forYou.isEmpty) {
       return EmptyView(message: tr('search_type'));

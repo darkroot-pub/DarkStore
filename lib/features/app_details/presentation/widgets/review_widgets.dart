@@ -108,7 +108,7 @@ class _ReviewsSectionState extends ConsumerState<ReviewsSection> {
     final hasVerified = cfg.showVerified && visible.any((r) => r.installed);
     final starCounts = List<int>.filled(6, 0);
     for (final r in visible) {
-      starCounts[r.stars.clamp(1, 5)]++;
+      starCounts[r.stars.clamp(1, 5).toInt()]++;
     }
 
     Widget writeArea() {
