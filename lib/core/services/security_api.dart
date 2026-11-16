@@ -238,7 +238,7 @@ class SecurityApi {
   static bool get enabled => kSecurityApi.isNotEmpty;
 
   static Future<Map<String, dynamic>> _call(String method, String path,
-      {Object? body, bool retried = false}) async {
+      {Object? body, bool retried = false, Duration timeout = const Duration(seconds: 20)}) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
       throw const SecurityApiException(401, 'signin', 'Sign in to see the security status.');
@@ -256,10 +256,10 @@ class SecurityApi {
     if (body != null) req.body = jsonEncode(body);
     final client = http.Client();
     try {
-      final streamed = await client.send(req).timeout(const Duration(seconds: 20));
+      final streamed = await client.send(req).timeout(timeout);
       final res = await http.Response.fromStream(streamed);
       if (res.statusCode == 401 && !retried) {
-        return _call(method, path, body: body, retried: true); // refresh token once
+        return _call(method, path, body: body, retried: true, timeout: timeout); // refresh token once
       }
       dynamic json;
       try {
@@ -299,4 +299,92 @@ class SecurityApi {
 
   static Future<SecurityStatus> rescan(String id) async =>
       SecurityStatus.fromJson(await _call('POST', '/api/v1/submissions/$id/rescan'));
+
+  /// Reads a public APK link BEFORE the submission exists (the backend downloads it, reads the
+  /// manifest, signature and permissions, and throws the file away). Used to fill the submit form.
+  static Future<ApkInspection> inspectApk(String url) async => ApkInspection.fromJson(
+      await _call('POST', '/api/v1/apk/inspect', body: {'url': url}, timeout: const Duration(seconds: 90)));
+}
+
+/// What an APK link says about itself (advisory; the real checks run on the submission).
+class ApkInspection {
+  final String packageName, versionName, appLabel, sha256, permissionRisk, permissionSummary;
+  final int versionCode, sizeBytes, permissionScore;
+  final int? minSdk, targetSdk;
+  final bool debuggable;
+  final List<String> permissions, combinations, abis;
+  final List<ApkPermissionFinding> findings;
+  final bool? signatureVerified;
+  final String signer;
+
+  const ApkInspection({
+    this.packageName = '',
+    this.versionName = '',
+    this.appLabel = '',
+    this.sha256 = '',
+    this.permissionRisk = '',
+    this.permissionSummary = '',
+    this.versionCode = 0,
+    this.sizeBytes = 0,
+    this.permissionScore = 0,
+    this.minSdk,
+    this.targetSdk,
+    this.debuggable = false,
+    this.permissions = const [],
+    this.combinations = const [],
+    this.abis = const [],
+    this.findings = const [],
+    this.signatureVerified,
+    this.signer = '',
+  });
+
+  static List<String> _strs(dynamic v) =>
+      v is List ? v.map((e) => '$e').toList() : const <String>[];
+  static int _i(dynamic v) => v is num ? v.toInt() : (int.tryParse('$v') ?? 0);
+
+  factory ApkInspection.fromJson(Map<String, dynamic> j) {
+    final sig = j['signature'];
+    final fs = <ApkPermissionFinding>[];
+    final raw = j['findings'];
+    if (raw is List) {
+      for (final f in raw) {
+        if (f is Map) {
+          fs.add(ApkPermissionFinding('${f['permission'] ?? ''}', '${f['risk'] ?? 'low'}', '${f['explanation'] ?? ''}'));
+        }
+      }
+    }
+    return ApkInspection(
+      packageName: _s(j['package_name']),
+      versionName: _s(j['version_name']),
+      appLabel: _s(j['app_label']),
+      sha256: _s(j['sha256']),
+      permissionRisk: _s(j['permission_risk']),
+      permissionSummary: _s(j['permission_summary']),
+      versionCode: _i(j['version_code']),
+      sizeBytes: _i(j['size_bytes']),
+      permissionScore: _i(j['permission_score']),
+      minSdk: j['min_sdk'] is num ? (j['min_sdk'] as num).toInt() : null,
+      targetSdk: j['target_sdk'] is num ? (j['target_sdk'] as num).toInt() : null,
+      debuggable: j['debuggable'] == true,
+      permissions: _strs(j['permissions']),
+      combinations: _strs(j['combinations']),
+      abis: _strs(j['native_abis']),
+      findings: fs,
+      signatureVerified: sig is Map && sig['verified'] is bool ? sig['verified'] as bool : null,
+      signer: sig is Map ? _s(sig['subject']) : '',
+    );
+  }
+
+  /// Size as the submit form writes it ("12.4 MB").
+  String get sizeLabel {
+    if (sizeBytes <= 0) return '';
+    final mb = sizeBytes / (1024 * 1024);
+    return mb >= 1 ? '${mb.toStringAsFixed(1)} MB' : '${(sizeBytes / 1024).round()} KB';
+  }
+}
+
+class ApkPermissionFinding {
+  final String permission, risk, explanation;
+  const ApkPermissionFinding(this.permission, this.risk, this.explanation);
+  String get shortName => permission.split('.').last;
 }

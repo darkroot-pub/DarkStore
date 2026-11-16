@@ -640,6 +640,7 @@ Future<void> showSecurityDetails(BuildContext context, SubmissionModel sub) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     useRootNavigator: true,
     backgroundColor: Pal.surface,
     shape: const RoundedRectangleBorder(
@@ -714,14 +715,16 @@ class _SecuritySheetState extends ConsumerState<_SecuritySheet> {
     final state = st?.state ?? SecState.unknown;
     final v = secVisual(state);
 
-    return DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: .86,
-      minChildSize: .45,
-      maxChildSize: .96,
-      builder: (_, sc) => ListView(
-        controller: sc,
-        padding: const EdgeInsets.fromLTRB(20, 10, 20, 32),
+    // One plain scroll view that is only as tall as its content (capped at 90% of the screen).
+    // The old nested DraggableScrollableSheet could be dragged to a half-height "minimized" state
+    // and left an empty, endlessly scrollable white area under short content.
+    final maxH = MediaQuery.sizeOf(context).height * .9;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxH),
+      child: ListView(
+        shrinkWrap: true,
+        physics: const ClampingScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(20, 10, 20, 32 + MediaQuery.paddingOf(context).bottom),
         children: [
           Center(
             child: Container(

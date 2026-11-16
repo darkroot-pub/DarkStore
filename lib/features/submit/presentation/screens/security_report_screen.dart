@@ -175,7 +175,8 @@ class SecurityReportScreen extends ConsumerWidget {
     Widget page(List<Widget> children) => RefreshIndicator(
           onRefresh: refresh,
           child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
+            // Clamping: no stretch/bounce past the end (that showed as an endless blank area).
+            physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 40),
             children: children,
           ),

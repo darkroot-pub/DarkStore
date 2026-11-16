@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -14,6 +15,7 @@ import '../../../../core/services/security_api.dart';
 import '../../../../core/utils/providers.dart';
 import '../../../../features/orion/presentation/widgets/orion_motion.dart' show Reveal;
 import '../../../../widgets/apk_link_check.dart';
+import '../../../../widgets/apk_reader_card.dart';
 import '../../../../widgets/security_status.dart';
 import '../../../../data/models/app_model.dart';
 import '../../../../data/models/submission_model.dart';
@@ -85,6 +87,120 @@ class _SubmitAppScreenState extends ConsumerState<SubmitAppScreen> {
   bool get _edit => widget.editOnly && _isUpdate;
   final _scroll = ScrollController();
 
+  // ── APK link first: the backend reads the file and the form fills itself ──
+  ApkInspection? _insp;
+  bool _reading = false;
+  String? _inspError;
+  String _inspUrl = ''; // the link the current result belongs to
+  Timer? _inspTimer;
+  final List<String> _filled = [];
+  List<String> _inspWarnings = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _apk.addListener(_onApkText);
+  }
+
+  void _onApkText() {
+    if (_edit || kSecurityApi.isEmpty) return;
+    final raw = _apk.text.trim();
+    _inspTimer?.cancel();
+    if (raw.isEmpty || raw == _inspUrl || ApkLink.validate(raw) != null) return;
+    if (_original != null && raw == _original!.apkUrl) return; // the old build's link: nothing to read
+    _inspTimer = Timer(const Duration(milliseconds: 900), () => unawaited(_readApk()));
+  }
+
+  /// Reads the APK behind the link and fills the EMPTY (or still default) fields. Never overwrites
+  /// something the developer typed. A failure only means the form is filled by hand, as before.
+  Future<void> _readApk({bool overwrite = false}) async {
+    final raw = _apk.text.trim();
+    if (_reading || kSecurityApi.isEmpty || raw.isEmpty) return;
+    final bad = ApkLink.validate(raw);
+    if (bad != null) {
+      setState(() {
+        _inspError = bad;
+        _insp = null;
+      });
+      return;
+    }
+    final url = ApkLink.normalize(raw);
+    setState(() {
+      _reading = true;
+      _inspError = null;
+    });
+    try {
+      final r = await SecurityApi.inspectApk(url);
+      if (!mounted) return;
+      _inspUrl = raw;
+      _applyInspection(r, overwrite: overwrite);
+    } on SecurityApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _insp = null;
+        _inspError = e.status == 404 || e.status == 405
+            ? 'Automatic reading is not available yet. Fill the fields by hand.'
+            : e.message;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _insp = null;
+        _inspError = 'The APK could not be read. Fill the fields by hand.';
+      });
+    } finally {
+      if (mounted) setState(() => _reading = false);
+    }
+  }
+
+  void _applyInspection(ApkInspection r, {bool overwrite = false}) {
+    final filled = <String>[];
+    bool empty(TextEditingController c, [String? dflt]) {
+      final t = c.text.trim();
+      return t.isEmpty || (dflt != null && t == dflt);
+    }
+
+    void put(TextEditingController c, String v, String label, {String? dflt, bool lock = false}) {
+      if (v.isEmpty || lock) return;
+      if (overwrite || empty(c, dflt)) {
+        if (c.text != v) {
+          c.text = v;
+          filled.add(label);
+        }
+      }
+    }
+
+    put(_name, r.appLabel, 'name');
+    put(_package, r.packageName, 'package', lock: _isUpdate);
+    put(_version, r.versionName, 'version name', dflt: '1.0');
+    if (r.versionCode > 0) put(_versionCode, '${r.versionCode}', 'version code', dflt: '1');
+    put(_size, r.sizeLabel, 'size');
+
+    final w = <String>[];
+    final orig = _original;
+    if (_isUpdate && orig != null) {
+      if (r.packageName.isNotEmpty && r.packageName != orig.packageName) {
+        w.add('This APK is "${r.packageName}" but the app you are updating is "${orig.packageName}". It will be rejected.');
+      }
+      if (r.versionCode > 0 && r.versionCode <= orig.versionCode) {
+        w.add('Version code ${r.versionCode} is not higher than the published ${orig.versionCode}. An update needs a higher number.');
+      }
+    }
+    if (r.debuggable) w.add('This is a debug build. Publish a release build.');
+    if (r.signatureVerified == false) w.add('The signature could not be verified. Sign the APK again.');
+    if ((r.targetSdk ?? 99) < 30) w.add('It targets an old Android version (API ${r.targetSdk}). New phones may warn about it.');
+    if (r.versionName.isEmpty) w.add('The APK has no version name; enter one yourself.');
+
+    setState(() {
+      _insp = r;
+      _filled
+        ..clear()
+        ..addAll(filled);
+      _inspWarnings = w;
+      _inspError = null;
+    });
+  }
+
   /// My pending submission for the package being edited (null when none).
   SubmissionModel? _pendingHere(List<SubmissionModel>? list) {
     final pkg = (_original?.packageName ?? _package.text).trim().toLowerCase();
@@ -97,6 +213,8 @@ class _SubmitAppScreenState extends ConsumerState<SubmitAppScreen> {
 
   @override
   void dispose() {
+    _inspTimer?.cancel();
+    _apk.removeListener(_onApkText);
     _name.dispose();
     _package.dispose();
     _version.dispose();
@@ -932,6 +1050,56 @@ class _SubmitAppScreenState extends ConsumerState<SubmitAppScreen> {
                         ]),
                       ),
                     Reveal(
+                      id: 'submit-sec-3',
+                      index: 3,
+                      child: _section(
+                          Icons.cloud_download_rounded,
+                          _edit ? 'APK link' : 'Download',
+                          _edit ? 'Change it only to publish a new build. It is scanned first.' : 'We fetch and scan this file', [
+                        _field(_apk,
+                            _upcoming ? 'APK download link (optional for upcoming)' : 'APK download link (https://…)'),
+                        ApkLinkPanel(
+                          controller: _apk,
+                          onSizeMb: (mb) {
+                            if (_size.text.trim().isEmpty) {
+                              setState(() => _size.text = '${mb.toStringAsFixed(1)} MB');
+                            }
+                          },
+                        ),
+                        if (!_edit && kSecurityApi.isNotEmpty)
+                          ApkReaderCard(
+                            hasLink: _apk.text.trim().isNotEmpty && ApkLink.validate(_apk.text.trim()) == null,
+                            reading: _reading,
+                            error: _inspError,
+                            result: _insp,
+                            warnings: _inspWarnings,
+                            filled: _filled,
+                            onRead: () => unawaited(_readApk()),
+                            onApplyAll: () {
+                              final r = _insp;
+                              if (r != null) _applyInspection(r, overwrite: true);
+                            },
+                          ),
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                              color: Pal.accent.withOpacity(.08), borderRadius: BorderRadius.circular(14)),
+                          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Icon(Icons.info_outline_rounded, size: 18, color: Pal.accent),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                  'Direct links only: a GitHub release, a Google Drive file or a Dropbox file shared with "anyone with the link" (share links are converted for you). Download pages such as MediaFire or APKPure cannot be scanned. Maximum size $kMaxApkMb MB.',
+                                  style: TextStyle(color: Pal.sub, fontSize: 12.5, height: 1.35)),
+                            ),
+                          ]),
+                        ),
+                        _sizeRow(),
+                        if (_upcoming) _field(_release, 'Expected release (e.g. Dec 2026)'),
+                      ]),
+                    ),
+                    Reveal(
                       id: 'submit-sec-1',
                       index: 1,
                       child: _section(Icons.apps_rounded, 'App identity', 'How people will find it', [
@@ -965,42 +1133,6 @@ class _SubmitAppScreenState extends ConsumerState<SubmitAppScreen> {
                           Expanded(child: _field(_versionCode, 'Version code', number: true)),
                         ]),
                         _upcomingCard(),
-                      ]),
-                    ),
-                    Reveal(
-                      id: 'submit-sec-3',
-                      index: 3,
-                      child: _section(
-                          Icons.cloud_download_rounded,
-                          _edit ? 'APK link' : 'Download',
-                          _edit ? 'Change it only to publish a new build. It is scanned first.' : 'We fetch and scan this file', [
-                        _field(_apk,
-                            _upcoming ? 'APK download link (optional for upcoming)' : 'APK download link (https://…)'),
-                        ApkLinkPanel(
-                          controller: _apk,
-                          onSizeMb: (mb) {
-                            if (_size.text.trim().isEmpty) {
-                              setState(() => _size.text = '${mb.toStringAsFixed(1)} MB');
-                            }
-                          },
-                        ),
-                        Container(
-                          margin: const EdgeInsets.only(bottom: 10),
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                              color: Pal.accent.withOpacity(.08), borderRadius: BorderRadius.circular(14)),
-                          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Icon(Icons.info_outline_rounded, size: 18, color: Pal.accent),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                  'Direct links only: a GitHub release, a Google Drive file or a Dropbox file shared with "anyone with the link" (share links are converted for you). Download pages such as MediaFire or APKPure cannot be scanned. Maximum size $kMaxApkMb MB.',
-                                  style: TextStyle(color: Pal.sub, fontSize: 12.5, height: 1.35)),
-                            ),
-                          ]),
-                        ),
-                        _sizeRow(),
-                        if (_upcoming) _field(_release, 'Expected release (e.g. Dec 2026)'),
                       ]),
                     ),
                     Reveal(

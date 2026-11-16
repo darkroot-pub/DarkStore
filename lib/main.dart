@@ -93,6 +93,9 @@ Future<List<String>> _boot() async {
         .then((_) => ''),
   ]);
   local.ignore(); // an early failure below must not also raise this one unhandled
+  // The saved-login snapshot is plain local storage too: read it while Firebase starts.
+  final session = SessionStore.init();
+  session.ignore();
 
   await Firebase.initializeApp();
   FirebaseDatabase.instance.databaseURL =
@@ -116,7 +119,7 @@ Future<List<String>> _boot() async {
         debugPrint('Supabase init failed: $e');
       }
     }(),
-    SessionStore.init(), // saved snapshot first, so Firebase's answer can be compared with it
+    session, // saved snapshot first, so Firebase's answer can be compared with it
   ]);
   SessionStore.startConfirming(); // Firebase confirms the saved login in the background
   AuthService.trackSession();
