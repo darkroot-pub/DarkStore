@@ -246,8 +246,14 @@ class _FloatingBoxDelegate extends SliverPersistentHeaderDelegate {
       maxHeight: maxExtent,
       child: SizedBox(height: maxExtent, child: Center(child: child)),
     );
+    // When the header slides back in over the feed it must hide what is under it (before, the shelves
+    // showed through and overlapped the title and search bar).
+    final solid = overlapsContent || t > 0;
     return ClipRect(
-      child: t == 0 ? full : Opacity(opacity: 1 - t, child: full),
+      child: ColoredBox(
+        color: solid ? Pal.bgTop : Colors.transparent,
+        child: t == 0 ? full : Opacity(opacity: 1 - t, child: full),
+      ),
     );
   }
 

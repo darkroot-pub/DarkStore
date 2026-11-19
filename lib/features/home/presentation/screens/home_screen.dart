@@ -280,15 +280,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       ),
                     ),
                   if (feed != null && _category == 'All') ..._orionSections(context, ref, feed.orion),
-                  if (feed != null)
-                    for (var i = 0; i < feed.shelves.length; i++)
-                      SliverToBoxAdapter(
-                        child: CategoryShelf(
+                  // One lazy list: only the shelves near the screen are built (before, every shelf of a
+                  // 5,000-app catalogue was built at once, which froze the app while sources loaded).
+                  if (feed != null && feed.shelves.isNotEmpty)
+                    SliverList(
+                      delegate: SliverChildBuilderDelegate(
+                        (context, i) => CategoryShelf(
+                          key: ValueKey('shelf-${feed.shelves[i].id}'),
                           data: feed.shelves[i],
                           index: i,
                           revealId: 'home-shelf-$_catEpoch-${feed.shelves[i].id}',
                         ),
+                        childCount: feed.shelves.length,
+                        addAutomaticKeepAlives: false,
+                        findChildIndexCallback: (k) {
+                          if (k is ValueKey<String>) {
+                            final j = feed.shelves.indexWhere((s) => 'shelf-${s.id}' == k.value);
+                            return j < 0 ? null : j;
+                          }
+                          return null;
+                        },
                       ),
+                    ),
                   // placeholders while the catalogues are still being read / refreshed
                   if (sourcesLoading) const SliverToBoxAdapter(child: ShelfSkeleton()),
                   const SliverToBoxAdapter(child: SizedBox(height: 110)),
@@ -344,17 +357,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   /// rendered inline in Dark Store — no separate entry card or curated list.
   List<Widget> _orionSections(
       BuildContext context, WidgetRef ref, List<OrionCollection> cols) {
-    final out = <Widget>[];
+    final items = <Widget>[];
     var i = 0;
     for (final c in cols) {
       final w = _orionCollectionWidget(context, ref, c);
       if (w != null) {
-        out.add(SliverToBoxAdapter(
+        items.add(KeyedSubtree(
+          key: ValueKey('orion-${c.id}'),
           child: Reveal(id: 'home-orion-$_catEpoch-${c.id}', index: i++, child: w),
         ));
       }
     }
-    return out;
+    if (items.isEmpty) return const [];
+    // lazy: sections far below the screen are not built until you scroll near them
+    return [
+      SliverList(
+        delegate: SliverChildBuilderDelegate(
+          (context, k) => items[k],
+          childCount: items.length,
+          addAutomaticKeepAlives: false,
+        ),
+      ),
+    ];
   }
 
   Widget? _orionCollectionWidget(
