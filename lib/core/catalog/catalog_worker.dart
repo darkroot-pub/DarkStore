@@ -79,6 +79,9 @@ class CatalogHub {
         _send = await ready.future;
       }();
 
+  /// True once the worker isolate exists (it starts on first use, never just for an empty catalogue).
+  static bool get started => _send != null;
+
   static Future<Object?> _call(String cmd, Object? arg) async {
     await _start();
     final id = _next++;

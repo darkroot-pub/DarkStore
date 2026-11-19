@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../data/orion/orion_catalog.dart';
+
 /// Which open-source catalogues the person wants in the store.
 ///  * Orion Store data ("Open source"): ON by default, can be switched off.
 ///  * F-Droid / IzzyOnDroid: OFF by default (it is a big index and slows low-end phones);
@@ -21,12 +23,14 @@ class SourceSettings {
       final p = await SharedPreferences.getInstance();
       orion.value = p.getBool('src_orion') ?? true;
       fdroid.value = p.getBool('src_fdroid') ?? false;
+      OrionCatalog.persistEnabled = orion.value;
     } catch (_) {}
     return '';
   }
 
   static Future<void> setOrion(bool v) async {
     orion.value = v;
+    OrionCatalog.persistEnabled = v;
     try {
       await (await SharedPreferences.getInstance()).setBool('src_orion', v);
     } catch (_) {}

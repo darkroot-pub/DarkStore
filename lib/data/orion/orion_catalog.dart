@@ -62,6 +62,15 @@ class OrionCatalog {
   static OrionApp? byAppId(String appId) =>
       appId.startsWith('orion_') ? _byId[appId.substring(6)] : null;
 
+  /// Drops the in-memory copy (used when the person switches the Orion catalogue off).
+  static void clearMemory() {
+    _data = null;
+    _byId = {};
+    _inflight = null;
+  }
+
+  static bool persistEnabled = true; // false while the source is off: a one-off lookup is not kept on disk
+
   static void _publish(OrionCatalogData d) {
     _data = d;
     _byId = {for (final a in d.apps) a.id: a};
@@ -328,6 +337,7 @@ class OrionCatalog {
   }
 
   static Future<void> _writeCache(OrionCatalogData d) async {
+    if (!persistEnabled) return;
     try {
       final path = (await _file(_catalogFile)).path;
       await compute(_writeCacheIsolate, (path, d)); // encode + write off the UI thread

@@ -8,6 +8,7 @@ import '../../data/orion/orion_catalog.dart';
 import '../state/source_settings.dart';
 import '../utils/providers.dart';
 import 'catalog_worker.dart';
+import 'source_purge.dart';
 
 /// What the background catalogue pipeline is doing (drives the loading card).
 class CatalogStatus {
@@ -69,6 +70,13 @@ final catalogBootProvider = FutureProvider<void>((ref) async {
 });
 
 Future<void> _reload(Ref ref) async {
+  // Both sources off and the worker never started: there is nothing to read, so do not even start it.
+  if (!SourceSettings.orion.value && !SourceSettings.fdroid.value && !CatalogHub.started) {
+    final s = ref.read(catalogStatusProvider);
+    ref.read(catalogStatusProvider.notifier).state = s.copyWith(fdCount: 0, orionCount: 0);
+    ref.read(catalogVersionProvider.notifier).state++;
+    return;
+  }
   try {
     final n = await CatalogHub.load();
     final s = ref.read(catalogStatusProvider);
@@ -90,6 +98,10 @@ Future<void> _refresh(Ref ref) async {
   if (SourceSettings.orion.value) {
     try {
       downloaded = await OrionCatalog.ensureCache();
+      if (!SourceSettings.orion.value) {
+        unawaited(purgeOrionData()); // switched off while it was downloading
+        return;
+      }
       if (downloaded) await _reload(ref);
       set((s) => s.copyWith(orionBusy: false, orionError: false));
     } catch (_) {
@@ -97,16 +109,22 @@ Future<void> _refresh(Ref ref) async {
     }
   } else {
     set((s) => s.copyWith(orionBusy: false, orionError: false, orionCount: 0));
+    unawaited(purgeOrionData()); // nothing of a switched-off source stays on the phone
   }
   if (!SourceSettings.fdroid.value) {
-    // F-Droid is off (the default): no download, no parsing, nothing in memory.
+    // F-Droid is off (the default): no download, no parsing, nothing in memory, no files left.
     set((s) => s.copyWith(fdBusy: false, fdError: false, fdCount: 0));
+    unawaited(purgeFdroidData());
     return;
   }
   if (downloaded) await Future<void>.delayed(const Duration(milliseconds: 900));
   try {
     final fdChanged = await FdroidDatasource().ensureCache(
         onProgress: (p) => ref.read(fdroidProgressProvider.notifier).state = p);
+    if (!SourceSettings.fdroid.value) {
+      unawaited(purgeFdroidData()); // switched off while it was downloading
+      return;
+    }
     if (fdChanged) await _reload(ref);
     set((s) => s.copyWith(fdBusy: false, fdError: false));
   } catch (_) {
@@ -126,10 +144,12 @@ Future<void> setSourceEnabled(WidgetRef ref, {bool? orion, bool? fdroid}) async 
   if (orion != null) {
     await SourceSettings.setOrion(orion);
     ref.read(orionEnabledProvider.notifier).state = orion;
+    if (!orion) await purgeOrionData();
   }
   if (fdroid != null) {
     await SourceSettings.setFdroid(fdroid);
     ref.read(fdroidEnabledProvider.notifier).state = fdroid;
+    if (!fdroid) await purgeFdroidData();
   }
   retryCatalog(ref);
 }
