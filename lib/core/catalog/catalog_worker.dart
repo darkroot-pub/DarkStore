@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import '../../data/datasources/fdroid_datasource.dart';
+import '../state/source_settings.dart';
 import '../../data/datasources/orion_datasource.dart';
 import '../../data/models/app_model.dart';
 import '../../data/orion/orion_catalog.dart';
@@ -91,7 +92,7 @@ class CatalogHub {
   static Future<List<int>> load() async {
     final fd = await FdroidDatasource.listCachePath();
     final orion = await OrionCatalog.cachePath();
-    final r = await _call('load', [fd, orion]);
+    final r = await _call('load', [fd, orion, SourceSettings.fdroid.value, SourceSettings.orion.value]);
     return (r as List).cast<int>();
   }
 
@@ -179,9 +180,11 @@ class _Worker {
 
   List<int> _load(List a) {
     final fdPath = a[0] as String, orPath = a[1] as String;
-    _fd = File(fdPath).existsSync() ? fdroidModelsFromCacheFile(fdPath) : const [];
+    final fdOn = a.length > 2 ? a[2] as bool : false, orOn = a.length > 3 ? a[3] as bool : true;
+    // A source that is switched off is not even read from disk (less memory, faster start).
+    _fd = fdOn && File(fdPath).existsSync() ? fdroidModelsFromCacheFile(fdPath) : const [];
     _fdOther = _fd.where((x) => !isGameCategory(x.category)).toList();
-    final oc = File(orPath).existsSync() ? readOrionCacheFile(orPath) : null;
+    final oc = orOn && File(orPath).existsSync() ? readOrionCacheFile(orPath) : null;
     _orionApps = oc?.apps ?? const [];
     _modules = oc?.config?.modules ?? const [];
     _orion = [for (final x in _orionApps) OrionDatasource.toAppModel(x)];

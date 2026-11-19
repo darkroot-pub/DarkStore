@@ -26,6 +26,7 @@ import '../../../../widgets/error_view.dart';
 import '../../../../widgets/store_scaffold.dart';
 import '../../../../widgets/suggestion_shelf.dart';
 import '../../../fdroid/presentation/widgets/fdroid_feed.dart';
+import '../../../../core/state/source_settings.dart';
 
 /// Which catalogue the user is filtering to.
 enum _SourceFilter { all, store, orion, fdroid }
@@ -226,8 +227,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   children: [
                     _chip('All', _SourceFilter.all),
                     _chip('Store', _SourceFilter.store),
-                    _chip('Open source', _SourceFilter.orion),
-                    _chip('F-Droid', _SourceFilter.fdroid),
+                    if (ref.watch(orionEnabledProvider)) _chip('Open source', _SourceFilter.orion),
+                    if (ref.watch(fdroidEnabledProvider)) _chip('F-Droid', _SourceFilter.fdroid),
                   ],
                 ),
               ),

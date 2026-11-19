@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/datasources/fdroid_datasource.dart';
 import '../../data/models/app_model.dart';
 import '../../data/orion/orion_catalog.dart';
+import '../state/source_settings.dart';
 import '../utils/providers.dart';
 import 'catalog_worker.dart';
 
@@ -44,7 +45,13 @@ class CatalogStatus {
       );
 }
 
-final catalogStatusProvider = StateProvider<CatalogStatus>((ref) => const CatalogStatus());
+/// A switched-off source never shows as "loading".
+CatalogStatus _initialStatus() => CatalogStatus(
+      orionBusy: SourceSettings.orion.value,
+      fdBusy: SourceSettings.fdroid.value,
+    );
+
+final catalogStatusProvider = StateProvider<CatalogStatus>((ref) => _initialStatus());
 
 /// Bumped every time the worker re-read the disk caches (screens recompute their slice).
 final catalogVersionProvider = StateProvider<int>((ref) => 0);
@@ -80,12 +87,21 @@ Future<void> _refresh(Ref ref) async {
   // Second and later starts: the files on disk are fresh, nothing changed, so there is nothing to
   // re-read. (Before, every start re-read both catalogues and rebuilt Home twice for no reason.)
   var downloaded = false;
-  try {
-    downloaded = await OrionCatalog.ensureCache();
-    if (downloaded) await _reload(ref);
-    set((s) => s.copyWith(orionBusy: false, orionError: false));
-  } catch (_) {
-    set((s) => s.copyWith(orionBusy: false, orionError: s.orionCount == 0));
+  if (SourceSettings.orion.value) {
+    try {
+      downloaded = await OrionCatalog.ensureCache();
+      if (downloaded) await _reload(ref);
+      set((s) => s.copyWith(orionBusy: false, orionError: false));
+    } catch (_) {
+      set((s) => s.copyWith(orionBusy: false, orionError: s.orionCount == 0));
+    }
+  } else {
+    set((s) => s.copyWith(orionBusy: false, orionError: false, orionCount: 0));
+  }
+  if (!SourceSettings.fdroid.value) {
+    // F-Droid is off (the default): no download, no parsing, nothing in memory.
+    set((s) => s.copyWith(fdBusy: false, fdError: false, fdCount: 0));
+    return;
   }
   if (downloaded) await Future<void>.delayed(const Duration(milliseconds: 900));
   try {
@@ -100,8 +116,22 @@ Future<void> _refresh(Ref ref) async {
 
 /// Re-runs the refresh (the "Retry" button of the loading card).
 void retryCatalog(WidgetRef ref) {
-  ref.read(catalogStatusProvider.notifier).state = const CatalogStatus();
+  ref.read(catalogStatusProvider.notifier).state = _initialStatus();
   ref.invalidate(catalogBootProvider);
+}
+
+/// Settings switch: saves the choice, then re-runs the pipeline so only the sources that are ON are
+/// loaded (turning one off also drops it from memory at once).
+Future<void> setSourceEnabled(WidgetRef ref, {bool? orion, bool? fdroid}) async {
+  if (orion != null) {
+    await SourceSettings.setOrion(orion);
+    ref.read(orionEnabledProvider.notifier).state = orion;
+  }
+  if (fdroid != null) {
+    await SourceSettings.setFdroid(fdroid);
+    ref.read(fdroidEnabledProvider.notifier).state = fdroid;
+  }
+  retryCatalog(ref);
 }
 
 /// Home's slice of the big catalogues for one category chip (small result).

@@ -12,6 +12,9 @@ import '../../../../core/l10n/l10n.dart';
 import '../../../../data/datasources/fdroid_datasource.dart';
 import '../../../../core/services/app_prefs.dart';
 import '../../../../core/state/perf_settings.dart';
+import '../../../../core/state/source_settings.dart';
+import '../../../../core/catalog/catalog_providers.dart';
+import '../../../../widgets/source_logo.dart';
 import '../../../../core/state/premium_providers.dart';
 import '../../../../core/utils/image_cache.dart';
 import '../../../../features/orion/presentation/widgets/orion_motion.dart' show SpringTap, orionBlob, orionTonal;
@@ -297,6 +300,52 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
               ]),
             ),
             if (trailing != null) ...[const SizedBox(width: 8), trailing],
+          ]),
+        ),
+      ),
+    );
+  }
+
+  /// Settings row with a source logo and a switch (the whole row flips it).
+  Widget _sourceRow({
+    required Widget logo,
+    required String title,
+    required String desc,
+    required bool value,
+    required Future<void> Function(bool) onChanged,
+  }) {
+    void flip() {
+      PerfSettings.tick();
+      onChanged(!value).catchError((Object e) => debugPrint('source switch failed: $e'));
+    }
+
+    return Material(
+      color: Pal.surface,
+      borderRadius: BorderRadius.circular(4),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(4),
+        onTap: flip,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(children: [
+            logo,
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: TextStyle(color: Pal.ink, fontSize: 16, fontWeight: FontWeight.w600)),
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(desc, style: TextStyle(color: Pal.sub, fontSize: 13, height: 1.3)),
+                ),
+              ]),
+            ),
+            const SizedBox(width: 8),
+            Switch(
+              value: value,
+              onChanged: (_) => flip(),
+              activeColor: Pal.accent,
+              thumbIcon: WidgetStateProperty.resolveWith((_) => Icon(value ? Icons.check_rounded : Icons.close_rounded, size: 16)),
+            ),
           ]),
         ),
       ),
@@ -892,7 +941,36 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           ]),
         ];
       case 'catalogue':
+        final orionOn = ref.watch(orionEnabledProvider);
+        final fdOn = ref.watch(fdroidEnabledProvider);
         return [
+          _section('Open source apps', [
+            _sourceRow(
+              logo: const SourceLogo(assetName: 'orion', icon: Icons.public_rounded, color: Color(0xFF7C4DFF)),
+              title: 'Open source catalogue (Orion)',
+              desc: orionOn
+                  ? 'On: open source apps from the Orion catalogue are shown in Home, Search and Explore.'
+                  : 'Off: Orion apps are hidden and nothing is loaded.',
+              value: orionOn,
+              onChanged: (v) async {
+                await setSourceEnabled(ref, orion: v);
+                _toast(v ? 'Orion catalogue is on' : 'Orion catalogue is off');
+              },
+            ),
+            _sourceRow(
+              logo: const SourceLogo(assetName: 'fdroid', icon: Icons.android_rounded, color: Color(0xFF2E9E5B)),
+              title: 'F-Droid & IzzyOnDroid',
+              desc: fdOn
+                  ? 'On: the F-Droid list is downloaded in the background (large, can slow low-end phones).'
+                  : 'Off (default): nothing from F-Droid is downloaded or loaded, so the app stays fast.',
+              value: fdOn,
+              onChanged: (v) async {
+                await setSourceEnabled(ref, fdroid: v);
+                _toast(v ? 'F-Droid is on. Loading in the background…' : 'F-Droid is off');
+              },
+            ),
+          ]),
+          if (fdOn)
           _section(tr('g_opensrc'), [
             _row(
               Icons.sync_rounded,

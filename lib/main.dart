@@ -27,6 +27,7 @@ import 'core/services/user_service.dart';
 import 'data/supabase/sb.dart';
 import 'core/state/settings_providers.dart';
 import 'core/state/premium_providers.dart';
+import 'core/state/source_settings.dart';
 import 'core/utils/providers.dart';
 import 'core/services/app_prefs.dart';
 import 'core/services/notifier_api.dart';
@@ -87,6 +88,7 @@ Future<List<String>> _boot() async {
     L10n.loadSavedLanguage(),
     AppPrefs.instance.themeMode(),
     PremiumThemeNotifier.load(),
+    SourceSettings.load(),
     // the last app list / banners are ready before the first frame
     CacheStore.init()
         .then((_) => CacheStore.warm(['live_apps', 'live_banners', 'live_collections']))

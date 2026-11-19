@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'game_categories.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../data/datasources/fdroid_datasource.dart';
+import '../state/source_settings.dart';
 import '../../data/datasources/orion_datasource.dart';
 import '../../data/datasources/supabase_app_datasource.dart';
 import '../../data/datasources/supabase_extra_datasource.dart';
@@ -157,6 +158,8 @@ final fdroidGateProvider = FutureProvider<void>((ref) async {
 
 /// Whole F-Droid catalogue, light version (cached on disk for 24 h).
 final fdroidAppsProvider = FutureProvider<List<AppModel>>((ref) async {
+  // Switched off in Settings (default): nothing is downloaded or read.
+  if (!ref.watch(fdroidEnabledProvider)) return const <AppModel>[];
   final force = ref.read(fdroidForceRefreshProvider);
   final progress = ref.read(fdroidProgressProvider.notifier);
   // Providers must not change other providers while being built.
@@ -434,6 +437,7 @@ final orionForceRefreshProvider = StateProvider<bool>((ref) => false);
 
 /// The full Orion catalogue (apps with every release stream attached).
 final orionCatalogProvider = FutureProvider<OrionCatalogData>((ref) async {
+  if (!ref.watch(orionEnabledProvider)) return const OrionCatalogData([], null, 'Off', 0);
   // a quiet background refresh (after an old copy was shown) reloads this provider
   void refreshed() => ref.invalidateSelf();
   OrionCatalog.onRefreshed = refreshed;
