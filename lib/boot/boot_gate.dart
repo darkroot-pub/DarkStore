@@ -100,8 +100,13 @@ class _BootGateState extends State<BootGate> {
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 220),
       switchInCurve: Curves.easeOut,
-      layoutBuilder: (cur, prev) =>
-          Stack(fit: StackFit.expand, children: [...prev, if (cur != null) cur]),
+      // This Stack is above MaterialApp, so the warm-up frame has no
+      // Directionality yet. Give it one or AlignmentDirectional.resolve()
+      // throws on the first frame.
+      layoutBuilder: (cur, prev) => Directionality(
+        textDirection: TextDirection.ltr,
+        child: Stack(fit: StackFit.expand, children: [...prev, if (cur != null) cur]),
+      ),
       child: child,
     );
   }
