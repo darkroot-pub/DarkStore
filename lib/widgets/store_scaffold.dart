@@ -310,9 +310,10 @@ class StoreSearchBar extends ConsumerWidget {
         decoration: BoxDecoration(
           color: Pal.surface,
           borderRadius: BorderRadius.circular(28),
+          border: Border.all(color: Pal.line, width: 1),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.05),
+              color: Colors.black.withOpacity(Pal.dark ? 0.10 : 0.05),
               blurRadius: 14,
               offset: const Offset(0, 4),
             ),
@@ -320,7 +321,7 @@ class StoreSearchBar extends ConsumerWidget {
         ),
         child: Row(
           children: [
-            Icon(Icons.search, color: Colors.grey.shade400, size: 22),
+            Icon(Icons.search, color: Pal.mute, size: 22),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
@@ -328,7 +329,7 @@ class StoreSearchBar extends ConsumerWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: Colors.grey.shade400,
+                  color: Pal.sub,
                   fontSize: 15,
                 ),
               ),
@@ -337,7 +338,7 @@ class StoreSearchBar extends ConsumerWidget {
               tooltip: L10n.get('voice_prompt', ref.read(languageProvider)),
               onPressed: () => _voice(context, ref),
               icon: Icon(Icons.mic_none_rounded,
-                  color: Colors.grey.shade500, size: 24),
+                  color: Pal.sub, size: 24),
             ),
           ],
         ),
@@ -362,7 +363,8 @@ class SectionTitle extends StatelessWidget {
               title,
               style: TextStyle(
                 fontSize: 18,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.2,
                 color: Pal.ink,
               ),
             ),
@@ -447,16 +449,16 @@ class AppTileCard extends ConsumerWidget {
           children: [
             Text(
               rating!.toStringAsFixed(1),
-              style: TextStyle(fontSize: 11, color: Pal.sub),
+              style: TextStyle(fontSize: 12, color: Pal.sub),
             ),
             const SizedBox(width: 2),
-            const Icon(Icons.star_rounded, size: 13, color: Color(0xFFFFB800)),
+            Icon(Icons.star_rounded, size: 13, color: Pal.star),
           ],
         );
         if (cfg.ratingStyle != 'pill') return r;
         return DecoratedBox(
           decoration: BoxDecoration(
-            color: const Color(0xFFFFB800).withOpacity(0.16),
+            color: Pal.star.withOpacity(0.16),
             borderRadius: BorderRadius.circular(10),
           ),
           child: Padding(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1), child: r),
@@ -468,7 +470,7 @@ class AppTileCard extends ConsumerWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         textAlign: centered ? TextAlign.center : TextAlign.start,
-        style: TextStyle(fontSize: 11, color: Pal.mute),
+        style: TextStyle(fontSize: 12, color: Pal.mute),
       );
     }
 
@@ -544,22 +546,19 @@ class AppTileCard extends ConsumerWidget {
                   ),
                   if (showTag)
                     Positioned(
-                      top: -12,
-                      left: -10,
+                      top: 8,
+                      left: 8,
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           color: cfg.tagColor ?? Pal.accent,
-                          borderRadius: const BorderRadius.only(
-                            topLeft: Radius.circular(4),
-                            bottomRight: Radius.circular(10),
-                          ),
+                          borderRadius: BorderRadius.circular(8),
                         ),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           child: Text(
                             tag!,
                             style: const TextStyle(
-                              fontSize: 9,
+                              fontSize: 10,
                               fontWeight: FontWeight.w800,
                               color: Colors.white,
                               letterSpacing: .4,

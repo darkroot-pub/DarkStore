@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../core/state/perf_settings.dart';
 import '../core/utils/game_categories.dart';
 import '../data/models/app_model.dart';
 import '../features/orion/presentation/widgets/orion_motion.dart'
@@ -201,7 +202,7 @@ class AppBundlesSection extends StatelessWidget {
           height: 236,
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
-            cacheExtent: 400,
+            cacheExtent: PerfSettings.listExtent(400),
             padding: const EdgeInsets.symmetric(horizontal: 12),
             itemCount: bundles.length,
             itemBuilder: (ctx, i) => _BundleCard(

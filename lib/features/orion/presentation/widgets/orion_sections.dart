@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/state/perf_settings.dart';
 import '../../../../data/orion/orion_logic.dart';
 import '../../../../data/orion/orion_models.dart';
 import '../../../../theme/palette.dart';
@@ -381,7 +382,7 @@ class OrionSwimlane extends StatelessWidget {
           height: 156,
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
-            cacheExtent: 500,
+            cacheExtent: PerfSettings.listExtent(500),
             addAutomaticKeepAlives: false,
             padding: const EdgeInsets.symmetric(horizontal: 12),
             itemCount: c.apps.length,
@@ -562,7 +563,7 @@ class OrionSpotlight extends StatelessWidget {
           height: 228,
           child: ListView(
             scrollDirection: Axis.horizontal,
-            cacheExtent: 500,
+            cacheExtent: PerfSettings.listExtent(500),
             padding: const EdgeInsets.symmetric(horizontal: 8),
             children: [
               for (final col in cols)
@@ -649,7 +650,7 @@ class OrionRanked extends StatelessWidget {
           height: 3 * 68.0,
           child: ListView(
             scrollDirection: Axis.horizontal,
-            cacheExtent: 500,
+            cacheExtent: PerfSettings.listExtent(500),
             padding: const EdgeInsets.symmetric(horizontal: 8),
             children: [
               for (final col in cols)

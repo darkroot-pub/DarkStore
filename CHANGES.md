@@ -171,6 +171,31 @@ Direct APK links (`widgets/apk_link_check.dart`, used in the submit form): the s
 200 MB cap), live feedback while typing, and a "Check link" button that opens the link and verifies it is a real APK
 (ZIP header, size) before submitting. The stored link is the direct one.
 
+## 1m. Memory tuning + professional UI polish (v14)
+On-device testing confirmed the lag/stuck fixes hold (tabs/search respond in <300 ms, 1.7 % janky
+frames, no Flutter exceptions). The remaining risk was memory: the store reached ~300 MB PSS and
+was killed once by `lowmemorykiller` while backgrounded on a busy phone. This pass reduces that
+footprint and tightens the visual language.
+
+Memory:
+- `core/state/perf_settings.dart`: decoded-image cache lowered from 60/120/220 MB to
+  40/72/120 MB (Lite/Balanced/Boost); added `PerfSettings.listExtent()` so long lists paint a
+  mode-aware 35 % / 50 % / 80 % of their old offscreen extent. All Home/Games/Orion/shelf lists
+  now use it.
+- `core/utils/image_cache.dart`: disk cache trim 400/300 MB -> 240/180 MB, picture age 60 -> 30 days,
+  chat-avatar cache 600 -> 400 objects / 21 days.
+- Remaining raw `Image.network` / `Image.memory` uses (premium card, video poster, chat photo
+  preview, profile banner) now decode at bucketed sizes instead of full resolution.
+
+UI/UX:
+- Shared semantic colours in `theme/palette.dart` (`success`, `warning`, `danger`, `info`,
+  `verified`, `star`); hardcoded greens/blues/golds across Profile, Search and Library replaced.
+- Theme-aware search bar, section titles, app tiles and bottom-nav labels; corner tags no longer
+  bleed into neighbouring cards; small meta text raised to ~12 px.
+- Consistent skeleton loading on Games, Notifications and the Chat developer list instead of bare
+  spinners; localized empty states for filtered games and missing developers; Notifications cards
+  follow light/dark tokens; verification callout is theme-aware.
+
 ## 2. Image architecture (one pipeline for the whole app)
 - `core/utils/image_cache.dart`: `ImageHub` = memory index -> disk cache (any address) -> network.
   Hedged request: if the first address is slow (3 s) the proxy/mirror starts in parallel, first one wins.

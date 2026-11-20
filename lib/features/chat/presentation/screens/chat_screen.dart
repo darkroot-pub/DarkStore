@@ -7,6 +7,8 @@ import '../../../../data/datasources/supabase_extra_datasource.dart';
 import '../../../../data/models/chat_preview_model.dart';
 import '../../../../data/models/user_model.dart';
 import '../../../../widgets/error_view.dart';
+import '../../../../widgets/home_skeleton.dart';
+import '../../../../widgets/skeleton.dart';
 import '../../../../widgets/feature_off_view.dart';
 import '../../../../core/state/announce_provider.dart';
 import '../../../../widgets/store_scaffold.dart';
@@ -370,7 +372,34 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         ),
         Expanded(
           child: devsAsync.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
+            loading: () => SkeletonScope(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 110),
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < 5; i++) ...[
+                          const Row(
+                            children: [
+                              Skeleton.circle(48),
+                              SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Skeleton(height: 12),
+                                    SizedBox(height: 6),
+                                    Skeleton(height: 10),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
             error: (e, _) => ErrorView.from(e, onRetry: () => ref.invalidate(developersProvider)),
             data: (all) {
               final devs = all.where((d) {
@@ -380,8 +409,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     d.devLocation.toLowerCase().contains(_query);
               }).toList();
               if (devs.isEmpty) {
-                return const EmptyView(
-                  message: '—',
+                return EmptyView(
+                  message: ref.tr('chat_no_devs'),
                   icon: Icons.people_outline,
                 );
               }

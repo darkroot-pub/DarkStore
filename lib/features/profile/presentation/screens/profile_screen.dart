@@ -364,7 +364,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 ),
                 if (cfg.showVerified && profile?.isAdmin == true) ...[
                   const SizedBox(width: 5),
-                  const Icon(Icons.verified, size: 20, color: Color(0xFF3B82F6)),
+                  Icon(Icons.verified, size: 20, color: Pal.verified),
                 ],
               ],
             ),
@@ -415,6 +415,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             Image.network(
               cfg.bannerImage,
               fit: BoxFit.cover,
+              cacheWidth: 720,
               errorBuilder: (_, __, ___) => const SizedBox.shrink(),
             ),
           if (cfg.bannerBlobs && !hasImage) ...[
@@ -738,15 +739,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: const Color(0xFFFFF4E5),
+              color: Pal.field,
               borderRadius: BorderRadius.circular(20),
             ),
             child: Row(children: [
-              const Icon(Icons.mark_email_unread_outlined, color: Color(0xFFF59E0B)),
+              Icon(Icons.mark_email_unread_outlined, color: Pal.warning),
               const SizedBox(width: 10),
-              const Expanded(
+              Expanded(
                 child: Text('Your e-mail is not verified yet.',
-                    style: TextStyle(fontWeight: FontWeight.w600, color: Color(0xFF1F2937))),
+                    style: TextStyle(fontWeight: FontWeight.w600, color: Pal.ink)),
               ),
               TextButton(
                 onPressed: () => showEmailVerificationPopup(context),
@@ -873,13 +874,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             ? 'Upcoming'
                             : (approved ? 'Approved' : 'Pending'))),
                 suspended
-                    ? Colors.red
+                    ? Pal.danger
                     : (a.isOnHold
                         ? const Color(0xFF64748B)
                         : (a.isUpcoming
                             ? const Color(0xFF9C27B0)
                             : (approved
-                                ? Colors.green
+                                ? Pal.success
                                 : const Color(0xFFF59E0B)))),
               ),
               PopupMenuButton<String>(

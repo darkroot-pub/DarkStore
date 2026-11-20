@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../core/l10n/l10n.dart';
 import '../core/recommend/recommender.dart';
 import '../core/state/announce_provider.dart';
+import '../core/state/perf_settings.dart';
 import '../core/state/recommend_provider.dart';
 import '../data/models/app_box_config.dart';
 import '../data/models/app_model.dart';
@@ -65,7 +66,7 @@ class SuggestionShelf extends ConsumerWidget {
               .shelfHeight(MediaQuery.textScalerOf(context).scale(1)),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
-            cacheExtent: 400,
+            cacheExtent: PerfSettings.listExtent(400),
             addAutomaticKeepAlives: false,
             padding: EdgeInsets.symmetric(horizontal: horizontalInset),
             itemCount: items.length,

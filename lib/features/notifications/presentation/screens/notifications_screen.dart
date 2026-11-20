@@ -10,6 +10,7 @@ import '../../../../core/services/push_service.dart';
 import '../../../../core/utils/providers.dart';
 import '../../../../data/models/notice_model.dart';
 import '../../../../widgets/error_view.dart';
+import '../../../../widgets/home_skeleton.dart';
 import '../../../../widgets/store_scaffold.dart';
 import '../../../../theme/palette.dart';
 
@@ -81,7 +82,7 @@ class NotificationsScreen extends ConsumerWidget {
                       },
                       icon: const Icon(Icons.done_all_rounded),
                     ),
-                    IconButton(tooltip: 'Refresh', 
+                    IconButton(tooltip: ref.tr('notif_refresh'),
                       onPressed: () => ref.invalidate(noticesProvider),
                       icon: const Icon(Icons.refresh_rounded),
                     ),
@@ -90,8 +91,7 @@ class NotificationsScreen extends ConsumerWidget {
               ),
               Expanded(
                 child: noticesAsync.when(
-                  loading: () =>
-                      const Center(child: CircularProgressIndicator()),
+                  loading: () => const HomeSkeleton(),
                   error: (e, _) => ErrorView.from(
                     e,
                     onRetry: () => ref.invalidate(noticesProvider),
@@ -169,7 +169,7 @@ class _NoticeTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final n = notice;
     return Material(
-      color: isRead ? Colors.white.withOpacity(0.7) : Colors.white,
+      color: isRead ? Pal.field : Pal.surface,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),

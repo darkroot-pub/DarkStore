@@ -62,6 +62,8 @@ class _InlineTrailerState extends State<InlineTrailer> {
                       Image.network(
                         youtubeThumb(ytId),
                         fit: BoxFit.cover,
+                        cacheWidth: 720,
+                        cacheHeight: 405,
                         errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                       )
                     else

@@ -86,4 +86,19 @@ class Pal {
 
   static Color get gold =>
       dark ? const Color(0xFFFBBF24) : const Color(0xFFD97706);
+
+  /// Semantic colours, shared by every screen so status never contradicts
+  /// itself (success in one place, a different green in another).
+  static Color get success =>
+      dark ? const Color(0xFF34D399) : const Color(0xFF059669);
+  static Color get warning =>
+      dark ? const Color(0xFFFBBF24) : const Color(0xFFD97706);
+  static Color get danger =>
+      dark ? const Color(0xFFF87171) : const Color(0xFFDC2626);
+  static Color get info =>
+      dark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB);
+  static Color get verified =>
+      dark ? const Color(0xFF7DD3FC) : const Color(0xFF0284C7);
+  static Color get star =>
+      dark ? const Color(0xFFFBBF24) : const Color(0xFFE8A317);
 }

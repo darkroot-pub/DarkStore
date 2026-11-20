@@ -867,8 +867,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
             valueListenable: PerfSettings.mode,
             builder: (context, m, _) => Column(children: [
               _caption(m == PerfMode.auto
-                  ? 'Auto picks ${PerfSettings.effective.name[0].toUpperCase()}${PerfSettings.effective.name.substring(1)} for this phone. Lite stops decorative motion and image fades, Boost keeps more images ready.'
-                  : 'Lite stops decorative motion and image fades, Boost keeps more images ready so scrolling back never reloads them.'),
+                  ? 'Auto picks ${PerfSettings.effective.name[0].toUpperCase()}${PerfSettings.effective.name.substring(1)} for this phone. Lite uses the least image memory; Boost keeps more images ready so scrolling back never reloads them.'
+                  : 'Lite uses the least image memory and stops decorative motion; Boost keeps more images ready so scrolling back never reloads them.'),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                 child: SizedBox(

@@ -65,22 +65,39 @@ class PerfSettings {
     } catch (_) {}
   }
 
-  /// Decoded-image memory, by mode (Orion: 15 % / 25 % / 35 % of RAM).
+  /// Decoded-image memory, by mode. Tuned down from 60 / 120 / 220 MB after
+  /// on-device testing showed the store was a low-memory-kill candidate under
+  /// system-wide pressure. The image disk cache and list extents were lowered
+  /// with this; Boost still keeps noticeably more than the default.
   static void apply() {
     try {
       final ic = PaintingBinding.instance.imageCache;
       switch (effective) {
         case PerfMode.lite:
-          ic.maximumSizeBytes = 60 << 20;
-          ic.maximumSize = 600;
+          ic.maximumSizeBytes = 40 << 20;
+          ic.maximumSize = 400;
         case PerfMode.boost:
-          ic.maximumSizeBytes = 220 << 20;
-          ic.maximumSize = 1800;
-        default:
           ic.maximumSizeBytes = 120 << 20;
           ic.maximumSize = 1000;
+        default:
+          ic.maximumSizeBytes = 72 << 20;
+          ic.maximumSize = 650;
       }
     } catch (_) {}
+  }
+
+  /// How far lists may paint beyond the viewport. Large extents keep hundreds
+  /// of offscreen tiles (and their decoded icons) alive, which was a major
+  /// contributor to the app's ~300 MB footprint. Scale the old values by mode.
+  static double listExtent(double normal) {
+    switch (effective) {
+      case PerfMode.lite:
+        return (normal * 0.35).roundToDouble();
+      case PerfMode.boost:
+        return (normal * 0.8).roundToDouble();
+      default:
+        return (normal * 0.5).roundToDouble();
+    }
   }
 
   static Future<void> setMode(PerfMode m) async {

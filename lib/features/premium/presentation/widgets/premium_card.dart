@@ -336,6 +336,7 @@ class PremiumCard extends ConsumerWidget {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(12),
               child: Image.network(k.imageUrl, height: k.height, width: double.infinity, fit: BoxFit.cover,
+                  cacheWidth: 720,
                   errorBuilder: (_, __, ___) => const SizedBox.shrink()),
             ),
           ),

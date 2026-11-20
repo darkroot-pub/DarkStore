@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/catalog/catalog_worker.dart' show CatalogHub;
+import '../core/state/perf_settings.dart';
 import '../core/state/premium_providers.dart';
 import '../core/utils/app_size.dart';
 import '../core/utils/game_categories.dart';
@@ -292,7 +293,7 @@ class _CategoryShelfState extends State<CategoryShelf> {
             height: 160,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
-              cacheExtent: 500,
+              cacheExtent: PerfSettings.listExtent(500),
               addAutomaticKeepAlives: false,
               padding: const EdgeInsets.symmetric(horizontal: 12),
               itemCount: data.preview.length + (more ? 1 : 0),

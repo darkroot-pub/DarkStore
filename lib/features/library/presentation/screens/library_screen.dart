@@ -203,7 +203,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                                   style: TextStyle(
                                     fontSize: 12,
                                     color: t.status == DownloadStatus.completed
-                                        ? const Color(0xFF00B894)
+                                        ? Pal.success
                                         : Pal.sub,
                                   ),
                                 ),

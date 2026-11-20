@@ -36,8 +36,8 @@ class _LimitedClient extends http.BaseClient {
 final CacheManager imageCacheManager = CacheManager(
   Config(
     'darkstoreImages',
-    stalePeriod: const Duration(days: 30),
-    maxNrOfCacheObjects: 600,
+    stalePeriod: const Duration(days: 21),
+    maxNrOfCacheObjects: 400,
     fileService: HttpFileService(httpClient: _LimitedClient()),
   ),
 );
@@ -52,9 +52,12 @@ class ImageDisk {
   static Future<void>? _init;
   static final http.Client _client = _LimitedClient();
 
-  static const int _maxBytes = 400 << 20; // trim above this ...
-  static const int _keepBytes = 300 << 20; // ... down to this
-  static const Duration _maxAge = Duration(days: 60);
+  // Lowered after on-device testing: the previous 400/300 MB cache made the
+  // store a low-memory-kill candidate on a busy phone. This still keeps several
+  // hundred bucketed icons/screenshots, without holding ~300 MB on disk.
+  static const int _maxBytes = 240 << 20; // trim above this ...
+  static const int _keepBytes = 180 << 20; // ... down to this
+  static const Duration _maxAge = Duration(days: 30);
 
   static bool get ready => _path != null;
 

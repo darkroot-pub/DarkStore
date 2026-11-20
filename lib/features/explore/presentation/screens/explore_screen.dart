@@ -1,4 +1,5 @@
 import '../../../../core/utils/game_categories.dart';
+import '../../../../core/state/perf_settings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +10,7 @@ import '../../../../data/models/app_model.dart';
 import '../../../../theme/palette.dart';
 import '../../../../core/utils/providers.dart';
 import '../../../../widgets/app_icon.dart';
+import '../../../../widgets/home_skeleton.dart';
 import '../../../../widgets/store_scaffold.dart';
 import '../../../../widgets/error_view.dart';
 import '../../../fdroid/presentation/widgets/fdroid_feed.dart';
@@ -80,7 +82,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
         child: SafeArea(
           bottom: false,
           child: appsAsync.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
+            loading: () => const HomeSkeleton(),
             error: (e, _) => ErrorView.from(
               e,
               onRetry: () => ref.invalidate(appsProvider),
@@ -143,7 +145,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
                 controller: feedScroll,
                 physics: const BouncingScrollPhysics(
                     parent: AlwaysScrollableScrollPhysics()),
-                cacheExtent: 600,
+                cacheExtent: PerfSettings.listExtent(600),
                 slivers: [
                   SliverStoreHeader(
                     header: StoreHeader(
@@ -188,10 +190,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
                             ),
                           ),
                         if (shelves.isEmpty && !fdLoading)
-                          const SliverToBoxAdapter(
+                          SliverToBoxAdapter(
                             child: Padding(
-                              padding: EdgeInsets.all(32),
-                              child: Center(child: Text('No games here yet.')),
+                              padding: const EdgeInsets.all(32),
+                              child: Center(child: Text(ref.tr('g_none_shelves'))),
                             ),
                           ),
                         const SliverToBoxAdapter(child: SizedBox(height: 110)),

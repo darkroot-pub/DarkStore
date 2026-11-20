@@ -683,15 +683,15 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                             ),
                             child: Text(
                               source,
-                              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: sourceColor),
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: sourceColor),
                             ),
                           ),
                           if (isInstalled) ...[
                             const SizedBox(width: 6),
-                            Icon(Icons.check_circle_rounded, size: 14, color: Colors.green.shade600),
+                            Icon(Icons.check_circle_rounded, size: 14, color: Pal.success),
                             const SizedBox(width: 2),
                             Text(ref.tr('search_installed'),
-                                style: TextStyle(fontSize: 11, color: Colors.green.shade600, fontWeight: FontWeight.w600)),
+                                style: TextStyle(fontSize: 12, color: Pal.success, fontWeight: FontWeight.w600)),
                           ],
                           if (app.category.isNotEmpty) ...[
                             const SizedBox(width: 8),
@@ -706,7 +706,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                           ],
                           if (app.rating > 0) ...[
                             const SizedBox(width: 8),
-                            const Icon(Icons.star_rounded, size: 13, color: Color(0xFFFFB800)),
+                            Icon(Icons.star_rounded, size: 13, color: Pal.star),
                             const SizedBox(width: 2),
                             Text(app.rating.toStringAsFixed(1), style: TextStyle(fontSize: 11.5, color: Pal.sub)),
                           ],

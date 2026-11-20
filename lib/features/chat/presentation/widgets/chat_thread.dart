@@ -256,7 +256,7 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
         itemBuilder: (_, i) {
           final p = _pending[i];
           return Stack(clipBehavior: Clip.none, children: [
-            ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.memory(p.bytes, width: 64, height: 64, fit: BoxFit.cover)),
+            ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.memory(p.bytes, width: 64, height: 64, cacheWidth: 128, cacheHeight: 128, fit: BoxFit.cover)),
             if (p.state == 'uploading')
               Positioned.fill(child: Container(decoration: BoxDecoration(color: Colors.black45, borderRadius: BorderRadius.circular(10)), child: const Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))))),
             if (p.state == 'failed')

@@ -483,7 +483,7 @@ class _ScaffoldWithNav extends ConsumerWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 10,
+                  fontSize: 11.5,
                   fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
                   color: sel ? (cfg.selLabelColor ?? pill) : (cfg.labelColor ?? Pal.mute),
                 ),

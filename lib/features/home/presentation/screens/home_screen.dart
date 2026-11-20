@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../../../core/state/perf_settings.dart';
 import '../../../../core/utils/game_categories.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../widgets/developer_name_text.dart';
@@ -139,7 +140,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 controller: feedScroll,
                 physics: const BouncingScrollPhysics(
                     parent: AlwaysScrollableScrollPhysics()),
-                cacheExtent: 600,
+                cacheExtent: PerfSettings.listExtent(600),
                 slivers: [
                   // Header + search bar are ONE floating block, so they hide and
                   // return together (two separate ones overlapped each other).
@@ -433,7 +434,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               .shelfHeight(MediaQuery.textScalerOf(context).scale(1)),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
-            cacheExtent: 400,
+            cacheExtent: PerfSettings.listExtent(400),
             addAutomaticKeepAlives: false,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             itemCount: apps.length,
