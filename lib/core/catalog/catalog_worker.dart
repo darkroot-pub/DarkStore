@@ -32,6 +32,11 @@ class HomeFeed {
   final List<OrionCollection> orion; // Orion storefront sections ("All" only)
   final int fdCount;
   final int orionCount;
+
+  /// Cheap fingerprint of everything Home DRAWS from this feed (labels, counts, which apps are in
+  /// each preview, Orion sections). Home rebuilds only when it changes, so a background refresh
+  /// that brings the same content costs nothing on screen.
+  final int signature;
   const HomeFeed({
     this.counts = const {},
     this.labels = const ['All'],
@@ -40,6 +45,7 @@ class HomeFeed {
     this.orion = const [],
     this.fdCount = 0,
     this.orionCount = 0,
+    this.signature = 0,
   });
 }
 
@@ -91,11 +97,19 @@ class CatalogHub {
     return c.future;
   }
 
-  /// (Re)reads both disk caches inside the worker. Returns [F-Droid apps, Orion apps].
-  static Future<List<int>> load() async {
-    final fd = await FdroidDatasource.listCachePath();
-    final orion = await OrionCatalog.cachePath();
-    final r = await _call('load', [fd, orion, SourceSettings.fdroid.value, SourceSettings.orion.value]);
+  /// (Re)reads disk caches inside the worker. Only the source that actually changed is read again
+  /// ([fd] / [orion]); the other keeps its in-memory list. Returns [F-Droid apps, Orion apps].
+  static Future<List<int>> load({bool fd = true, bool orion = true}) async {
+    final fdPath = await FdroidDatasource.listCachePath();
+    final orionPath = await OrionCatalog.cachePath();
+    final r = await _call('load', [
+      fdPath,
+      orionPath,
+      SourceSettings.fdroid.value,
+      SourceSettings.orion.value,
+      fd,
+      orion,
+    ]);
     return (r as List).cast<int>();
   }
 
@@ -184,13 +198,26 @@ class _Worker {
   List<int> _load(List a) {
     final fdPath = a[0] as String, orPath = a[1] as String;
     final fdOn = a.length > 2 ? a[2] as bool : false, orOn = a.length > 3 ? a[3] as bool : true;
-    // A source that is switched off is not even read from disk (less memory, faster start).
-    _fd = fdOn && File(fdPath).existsSync() ? fdroidModelsFromCacheFile(fdPath) : const [];
-    _fdOther = _fd.where((x) => !isGameCategory(x.category)).toList();
-    final oc = orOn && File(orPath).existsSync() ? readOrionCacheFile(orPath) : null;
-    _orionApps = oc?.apps ?? const [];
-    _modules = oc?.config?.modules ?? const [];
-    _orion = [for (final x in _orionApps) OrionDatasource.toAppModel(x)];
+    final reFd = a.length > 4 ? a[4] as bool : true, reOr = a.length > 5 ? a[5] as bool : true;
+    // A source that is switched off is dropped from memory and never read from disk.
+    // A source that did not change keeps its list (no second read, no second decode).
+    if (!fdOn) {
+      _fd = const [];
+      _fdOther = const [];
+    } else if (reFd) {
+      _fd = File(fdPath).existsSync() ? fdroidModelsFromCacheFile(fdPath) : const [];
+      _fdOther = _fd.where((x) => !isGameCategory(x.category)).toList();
+    }
+    if (!orOn) {
+      _orionApps = const [];
+      _modules = const [];
+      _orion = const [];
+    } else if (reOr) {
+      final oc = File(orPath).existsSync() ? readOrionCacheFile(orPath) : null;
+      _orionApps = oc?.apps ?? const [];
+      _modules = oc?.config?.modules ?? const [];
+      _orion = [for (final x in _orionApps) OrionDatasource.toAppModel(x)];
+    }
     _byId = {for (final x in _orion) x.id: x};
     for (final x in _fd) {
       _byId.putIfAbsent(x.id, () => x);
@@ -201,6 +228,33 @@ class _Worker {
     }
     _lists.clear();
     return [_fd.length, _orion.length];
+  }
+
+  /// Fingerprint of what Home draws (see [HomeFeed.signature]).
+  static int _signature(HomeFeed f) {
+    var h = Object.hash(f.labels.length, f.fdCount, f.orionCount, f.shelves.length, f.bundles.length);
+    for (final l in f.labels) {
+      h = Object.hash(h, l, f.counts[l.toLowerCase()] ?? 0);
+    }
+    for (final s in f.shelves) {
+      h = Object.hash(h, s.id, s.title, s.fullCount);
+      for (final x in s.preview) {
+        h = Object.hash(h, x.id, x.versionCode);
+      }
+    }
+    for (final b in f.bundles) {
+      h = Object.hash(h, b.id, b.fullCount);
+      for (final x in b.cover) {
+        h = Object.hash(h, x.id);
+      }
+    }
+    for (final c in f.orion) {
+      h = Object.hash(h, c.id, c.title, c.apps.length, c.bundles.length, c.categoryCards.length);
+      for (final x in c.apps.take(12)) {
+        h = Object.hash(h, x.id, x.version);
+      }
+    }
+    return h;
   }
 
   HomeFeed _home(String category, List<AppModel> ds) {
@@ -271,7 +325,7 @@ class _Worker {
           listKey: key, fullCount: b.full.length));
     }
 
-    return HomeFeed(
+    final feed = HomeFeed(
       counts: counts,
       labels: labels,
       shelves: light,
@@ -281,6 +335,16 @@ class _Worker {
           : const [],
       fdCount: _fd.length,
       orionCount: _orion.length,
+    );
+    return HomeFeed(
+      counts: feed.counts,
+      labels: feed.labels,
+      shelves: feed.shelves,
+      bundles: feed.bundles,
+      orion: feed.orion,
+      fdCount: feed.fdCount,
+      orionCount: feed.orionCount,
+      signature: _signature(feed),
     );
   }
 

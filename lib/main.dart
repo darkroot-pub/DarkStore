@@ -28,6 +28,7 @@ import 'data/supabase/sb.dart';
 import 'core/state/settings_providers.dart';
 import 'core/state/premium_providers.dart';
 import 'core/state/source_settings.dart';
+import 'core/catalog/ingest_gate.dart';
 import 'core/utils/providers.dart';
 import 'core/services/app_prefs.dart';
 import 'core/services/notifier_api.dart';
@@ -61,6 +62,7 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  IngestGate.start(); // watch real frame times from the very first frame (see core/catalog/ingest_gate.dart)
   installGlobalErrorHandlers();
 
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(

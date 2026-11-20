@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'skeleton.dart';
@@ -107,6 +109,49 @@ class ShelfSkeleton extends StatelessWidget {
             const SizedBox(height: 14),
           ],
         ]),
+      ),
+    );
+  }
+}
+
+/// [ShelfSkeleton] that stays invisible for the first [delay] and then fades in.
+/// Most starts finish reading the cache in well under that, so nothing flashes on screen;
+/// only a slow first run shows the placeholder. The height is reserved, so nothing jumps.
+class DeferredShelfSkeleton extends StatefulWidget {
+  final Duration delay;
+  const DeferredShelfSkeleton({super.key, this.delay = const Duration(milliseconds: 600)});
+
+  @override
+  State<DeferredShelfSkeleton> createState() => _DeferredShelfSkeletonState();
+}
+
+class _DeferredShelfSkeletonState extends State<DeferredShelfSkeleton> {
+  Timer? _t;
+  bool _show = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer(widget.delay, () {
+      if (mounted) setState(() => _show = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _t?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 300,
+      child: AnimatedOpacity(
+        opacity: _show ? 1 : 0,
+        duration: const Duration(milliseconds: 320),
+        curve: Curves.easeOut,
+        child: _show ? const ShelfSkeleton() : const SizedBox.shrink(),
       ),
     );
   }

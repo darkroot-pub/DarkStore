@@ -23,7 +23,7 @@ import '../../../../widgets/category_shelves.dart';
 import '../../../../widgets/app_bundles.dart';
 import '../../../../widgets/home_banners.dart';
 import '../../../../widgets/home_skeleton.dart';
-import '../../../../widgets/catalog_load_banner.dart';
+import '../../../../core/state/source_settings.dart';
 import '../../../../widgets/new_arrivals.dart';
 import '../../../../widgets/updates_deck.dart';
 import '../../../../core/catalog/catalog_providers.dart';
@@ -85,10 +85,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     // Orion sections). Until that arrives, DarkStore's own content is already on screen.
     // Each category has its own provider instance (it starts empty). Remember the last answer per
     // category so switching back is instant and the shelves never vanish while it reloads.
-    final fresh = ref.watch(homeFeedProvider(_category)).valueOrNull;
+    // Watch only the feed's fingerprint: a background refresh that brings the same content (or a
+    // loading flicker of the provider) does not rebuild Home. The data itself is read, not watched.
+    ref.watch(homeFeedProvider(_category).select((a) => a.valueOrNull?.signature));
+    final fresh = ref.read(homeFeedProvider(_category)).valueOrNull;
     if (fresh != null) _feedCache[_category] = fresh;
     final feed = fresh ?? _feedCache[_category];
-    final sourcesLoading = feed == null || ref.watch(catalogStatusProvider.select((s) => s.busy));
+    // No "loading" box anywhere: the catalogue grows silently. A quiet placeholder appears only
+    // when a source is on, nothing is cached yet, and the wait is longer than half a second.
+    final waitingForSources = feed == null &&
+        (ref.watch(orionEnabledProvider) || ref.watch(fdroidEnabledProvider));
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -155,7 +161,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     ),
                   ),
                   const SliverToBoxAdapter(child: AnnounceStrip()),
-                  const SliverToBoxAdapter(child: CatalogLoadBanner()),
                   // Main banner: same card style as the Orion hero. A banner that
                   // points to an app becomes a featured-app card; picture banners
                   // keep the admin image in the same shape.
@@ -302,8 +307,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         },
                       ),
                     ),
-                  // placeholders while the catalogues are still being read / refreshed
-                  if (sourcesLoading) const SliverToBoxAdapter(child: ShelfSkeleton()),
+                  // first run only (nothing cached yet): a quiet placeholder that fades in late
+                  if (waitingForSources)
+                    const SliverToBoxAdapter(child: DeferredShelfSkeleton()),
                   const SliverToBoxAdapter(child: SizedBox(height: 110)),
                 ],
               ));

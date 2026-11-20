@@ -943,13 +943,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       case 'catalogue':
         final orionOn = ref.watch(orionEnabledProvider);
         final fdOn = ref.watch(fdroidEnabledProvider);
+        final cs = ref.watch(catalogStatusProvider);
+        String syncLine(bool busy, bool err, int n) => busy
+            ? (n > 0 ? '$n apps · refreshing quietly in the background' : 'Preparing in the background…')
+            : err
+                ? 'Could not refresh now, will try again later'
+                : '$n apps ready';
         return [
           _section('Open source apps', [
             _sourceRow(
               logo: const SourceLogo(assetName: 'orion', icon: Icons.public_rounded, color: Color(0xFF7C4DFF)),
               title: 'Open source catalogue (Orion)',
               desc: orionOn
-                  ? 'On: open source apps from the Orion catalogue are shown in Home, Search and Explore.'
+                  ? 'On · ${syncLine(cs.orionBusy, cs.orionError, cs.orionCount)}'
                   : 'Off: Orion apps are hidden and nothing is loaded.',
               value: orionOn,
               onChanged: (v) async {
@@ -961,7 +967,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
               logo: const SourceLogo(assetName: 'fdroid', icon: Icons.android_rounded, color: Color(0xFF2E9E5B)),
               title: 'F-Droid & IzzyOnDroid',
               desc: fdOn
-                  ? 'On: the F-Droid list is downloaded in the background (large, can slow low-end phones).'
+                  ? 'On · ${syncLine(cs.fdBusy, cs.fdError, cs.fdCount)}'
                   : 'Off (default): nothing from F-Droid is downloaded or loaded, so the app stays fast.',
               value: fdOn,
               onChanged: (v) async {

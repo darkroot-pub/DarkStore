@@ -8,9 +8,11 @@ import '../../data/orion/orion_catalog.dart';
 import '../state/source_settings.dart';
 import '../utils/providers.dart';
 import 'catalog_worker.dart';
+import 'ingest_gate.dart';
 import 'source_purge.dart';
 
-/// What the background catalogue pipeline is doing (drives the loading card).
+/// What the background catalogue pipeline is doing. Nothing in Home shows it any more (the
+/// catalogue loads silently); Settings uses it for the small status line under each source.
 class CatalogStatus {
   final bool orionBusy;
   final bool fdBusy;
@@ -57,52 +59,86 @@ final catalogStatusProvider = StateProvider<CatalogStatus>((ref) => _initialStat
 /// Bumped every time the worker re-read the disk caches (screens recompute their slice).
 final catalogVersionProvider = StateProvider<int>((ref) => 0);
 
+/// Which run of the pipeline is current. A settings switch or Retry starts a new run; the old
+/// run notices at its next step and stops instead of touching state that no longer belongs to it.
+int _gen = 0;
+Timer? _bumpTimer;
+
+/// Tells the screens "the catalogue changed". The first one goes out at once (Home fills),
+/// later ones are merged: two sources finishing a few seconds apart cause ONE recompute, not two.
+void _bump(Ref ref, {bool now = false}) {
+  void fire() {
+    _bumpTimer = null;
+    try {
+      ref.read(catalogVersionProvider.notifier).state++;
+    } catch (_) {
+      // the provider was disposed meanwhile (a newer run replaced it)
+    }
+  }
+
+  _bumpTimer?.cancel();
+  if (now) {
+    fire();
+  } else {
+    _bumpTimer = Timer(const Duration(milliseconds: 600), fire);
+  }
+}
+
 /// The whole catalogue pipeline, in the order that never competes with the UI:
 ///   1. wait for the first frame (+ a short idle moment)
-///   2. the worker isolate reads whatever is already on disk: Home fills from it
-///   3. Orion is refreshed on disk (network + parsing in isolates), worker re-reads
-///   4. then F-Droid, the same way
-/// Nothing in here ever hands thousands of apps to the UI isolate.
+///   2. the worker isolate reads whatever is already on disk: Home fills from it at once
+///   3. when the screen is calm, Orion is refreshed on disk (network + parsing in isolates);
+///      only Orion's list is re-read by the worker
+///   4. when the screen is calm again, F-Droid the same way (streamed, paced parser)
+/// Nothing in here ever hands thousands of apps to the UI isolate, and nothing is shown to the
+/// user while it runs: the catalogue grows silently and Home fades new shelves in.
 final catalogBootProvider = FutureProvider<void>((ref) async {
+  final gen = ++_gen;
   await ref.read(startupIdleProvider.future);
-  await _reload(ref);
-  unawaited(_refresh(ref));
+  if (gen != _gen) return;
+  await _reload(ref, now: true);
+  if (gen != _gen) return;
+  unawaited(_refresh(ref, gen));
 });
 
-Future<void> _reload(Ref ref) async {
+Future<void> _reload(Ref ref, {bool fd = true, bool orion = true, bool now = false}) async {
   // Both sources off and the worker never started: there is nothing to read, so do not even start it.
   if (!SourceSettings.orion.value && !SourceSettings.fdroid.value && !CatalogHub.started) {
     final s = ref.read(catalogStatusProvider);
     ref.read(catalogStatusProvider.notifier).state = s.copyWith(fdCount: 0, orionCount: 0);
-    ref.read(catalogVersionProvider.notifier).state++;
+    _bump(ref, now: true);
     return;
   }
   try {
-    final n = await CatalogHub.load();
+    final n = await CatalogHub.load(fd: fd, orion: orion);
     final s = ref.read(catalogStatusProvider);
     ref.read(catalogStatusProvider.notifier).state =
         s.copyWith(fdCount: n[0], orionCount: n[1]);
   } catch (_) {}
-  ref.read(catalogVersionProvider.notifier).state++;
+  _bump(ref, now: now);
 }
 
-Future<void> _refresh(Ref ref) async {
+Future<void> _refresh(Ref ref, int gen) async {
+  bool live() => gen == _gen;
   void set(CatalogStatus Function(CatalogStatus) f) {
+    if (!live()) return;
     final n = ref.read(catalogStatusProvider.notifier);
     n.state = f(n.state);
   }
 
-  // Second and later starts: the files on disk are fresh, nothing changed, so there is nothing to
-  // re-read. (Before, every start re-read both catalogues and rebuilt Home twice for no reason.)
-  var downloaded = false;
+  // Orion ----------------------------------------------------------------------------------
   if (SourceSettings.orion.value) {
     try {
-      downloaded = await OrionCatalog.ensureCache();
+      await IngestGate.calm();
+      if (!live()) return;
+      final downloaded = await OrionCatalog.ensureCache();
+      if (!live()) return;
       if (!SourceSettings.orion.value) {
         unawaited(purgeOrionData()); // switched off while it was downloading
         return;
       }
-      if (downloaded) await _reload(ref);
+      // Fresh files on disk need no re-read; only a real download does (and only Orion's list).
+      if (downloaded) await _reload(ref, fd: false);
       set((s) => s.copyWith(orionBusy: false, orionError: false));
     } catch (_) {
       set((s) => s.copyWith(orionBusy: false, orionError: s.orionCount == 0));
@@ -111,28 +147,33 @@ Future<void> _refresh(Ref ref) async {
     set((s) => s.copyWith(orionBusy: false, orionError: false, orionCount: 0));
     unawaited(purgeOrionData()); // nothing of a switched-off source stays on the phone
   }
+  if (!live()) return;
+
+  // F-Droid --------------------------------------------------------------------------------
   if (!SourceSettings.fdroid.value) {
-    // F-Droid is off (the default): no download, no parsing, nothing in memory, no files left.
+    // Off (the default): no download, no parsing, nothing in memory, no files left.
     set((s) => s.copyWith(fdBusy: false, fdError: false, fdCount: 0));
     unawaited(purgeFdroidData());
     return;
   }
-  if (downloaded) await Future<void>.delayed(const Duration(milliseconds: 900));
   try {
+    await IngestGate.calm();
+    if (!live()) return;
     final fdChanged = await FdroidDatasource().ensureCache(
         onProgress: (p) => ref.read(fdroidProgressProvider.notifier).state = p);
+    if (!live()) return;
     if (!SourceSettings.fdroid.value) {
       unawaited(purgeFdroidData()); // switched off while it was downloading
       return;
     }
-    if (fdChanged) await _reload(ref);
+    if (fdChanged) await _reload(ref, orion: false);
     set((s) => s.copyWith(fdBusy: false, fdError: false));
   } catch (_) {
     set((s) => s.copyWith(fdBusy: false, fdError: s.fdCount == 0));
   }
 }
 
-/// Re-runs the refresh (the "Retry" button of the loading card).
+/// Re-runs the pipeline (settings switch, or a Retry button).
 void retryCatalog(WidgetRef ref) {
   ref.read(catalogStatusProvider.notifier).state = _initialStatus();
   ref.invalidate(catalogBootProvider);

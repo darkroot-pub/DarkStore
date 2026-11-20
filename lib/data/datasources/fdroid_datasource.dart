@@ -8,7 +8,9 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import '../../core/errors/app_exception.dart';
 import '../../core/services/app_prefs.dart';
+import '../../core/catalog/ingest_pacer.dart';
 import '../models/app_model.dart';
+import 'fdroid_stream.dart';
 
 /// One F-Droid style repository we read apps from.
 class FdroidRepo {
@@ -575,22 +577,29 @@ List<Map<String, dynamic>> parseFdroidIndex(Map<String, String> args) {
   final out = <Map<String, dynamic>>[];
   final seen = <String>{};
   final detailsOut = File(args['details']!).openSync(mode: FileMode.write);
+  // Details rows are collected and written in blocks (far fewer tiny disk writes).
+  final detailsBuf = StringBuffer();
+  var detailsRows = 0;
+  void flushDetails() {
+    if (detailsBuf.isEmpty) return;
+    detailsOut.writeStringSync(detailsBuf.toString());
+    detailsBuf.clear();
+  }
+
+  // Never run at 100 % of a core: the UI keeps a free core to draw on.
+  final pacer = IngestPacer();
 
   for (var s = 0; s < n; s++) {
     final repo = args['repo$s'] ?? FdroidDatasource.repoUrl;
     final src = args['src$s'] ?? 'fdroid';
-    dynamic decoded;
+    // Streamed: one app record is decoded at a time (the whole file is never in memory).
     try {
-      decoded = json.fuse(utf8).decode(File(args['index$s']!).readAsBytesSync());
-    } catch (_) {
-      continue;
-    }
-    if (decoded is! Map || decoded['packages'] is! Map) continue;
-    final packages = decoded['packages'] as Map;
-
-  packages.forEach((pkgKey, pkgVal) {
+      streamIndexPackages(
+        args['index$s']!,
+        want: (k) => !seen.contains(k),
+        onTick: pacer.tick,
+        onPackage: (pkgKey, pkgVal) {
     if (pkgVal is! Map) return;
-    if (seen.contains(pkgKey.toString())) return;
     final meta = pkgVal['metadata'];
     final versions = pkgVal['versions'];
     if (meta is! Map || versions is! Map || versions.isEmpty) return;
@@ -733,7 +742,8 @@ List<Map<String, dynamic>> parseFdroidIndex(Map<String, String> args) {
       'anti': anti is Map ? anti.keys.map((e) => '$e').toList() : <String>[],
     };
     seen.add(pkgKey.toString());
-    detailsOut.writeStringSync('${jsonEncode(row)}\n');
+    detailsBuf.write('${jsonEncode(row)}\n');
+    if (++detailsRows % 48 == 0) flushDetails();
     out.add({
       'pkg': row['pkg'],
       'repo': repo,
@@ -753,9 +763,14 @@ List<Map<String, dynamic>> parseFdroidIndex(Map<String, String> args) {
       'updated': row['updated'],
       'ads': anti is Map && anti.containsKey('Ads'),
     });
-  });
+        },
+      );
+    } catch (_) {
+      // an unreadable source is skipped; the others still load
+    }
   }
 
+  flushDetails();
   detailsOut.closeSync();
   if (out.isEmpty) {
     throw const FormatException('Unexpected app index format');
