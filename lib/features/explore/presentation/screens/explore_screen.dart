@@ -1,8 +1,8 @@
 import '../../../../core/utils/game_categories.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../widgets/developer_name_text.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../navigation/app_router.dart' show ActiveBranch;
 import '../../../../core/l10n/l10n.dart';
 import '../../../../data/datasources/fdroid_datasource.dart';
 import '../../../../data/models/app_model.dart';
@@ -65,6 +65,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
 
   @override
   Widget build(BuildContext context) {
+    // IndexedStack builds this branch at start-up even while Home is on screen.
+    // Loading ~7,000 F-Droid/Orion apps here was the main start-up freeze.
+    if (!ActiveBranch.isActive(context, 0)) return const SizedBox.shrink();
+
     ref.watch(languageProvider);
     final appsAsync = ref.watch(appsProvider);
     final fdGames = ref.watch(fdroidGamesProvider);
@@ -410,100 +414,6 @@ class _HeroCard extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _GameRow extends StatelessWidget {
-  final AppModel game;
-  final int? rank;
-  const _GameRow({required this.game, this.rank});
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Pal.surface,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: () => context.push('/app/${game.id}'),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              if (rank != null)
-                SizedBox(
-                  width: 26,
-                  child: Text('$rank',
-                      style: TextStyle(
-                          color: rank! <= 3 ? Pal.gold : Pal.mute,
-                          fontWeight: FontWeight.w900,
-                          fontSize: 16)),
-                ),
-              AppIcon(url: game.logo, size: 60, radius: 15),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(game.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            color: Pal.ink,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 15)),
-                    const SizedBox(height: 2),
-                    DeveloperNameText(
-                      game,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: Pal.sub, fontSize: 12.5),
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        if (game.rating > 0) ...[
-                          const Icon(Icons.star_rounded,
-                              size: 14, color: Color(0xFFFFB800)),
-                          const SizedBox(width: 2),
-                          Text(game.rating.toStringAsFixed(1),
-                              style: TextStyle(color: Pal.sub, fontSize: 12)),
-                          const SizedBox(width: 10),
-                        ],
-                        if (game.sizeLabel.isNotEmpty)
-                          Text(game.sizeLabel,
-                              style: TextStyle(color: Pal.mute, fontSize: 12)),
-                        if (game.isUpcoming) ...[
-                          const SizedBox(width: 10),
-                          const Text('Coming soon',
-                              style: TextStyle(
-                                  color: Color(0xFF9C27B0),
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 12)),
-                        ],
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                decoration: BoxDecoration(
-                  color: Pal.accent.withOpacity(0.14),
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Text(game.isUpcoming ? tr('g_view') : tr('g_get'),
-                    style: TextStyle(
-                        color: Pal.accent,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 12)),
-              ),
-            ],
-          ),
         ),
       ),
     );

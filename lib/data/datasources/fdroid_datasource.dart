@@ -784,16 +784,38 @@ List<Map<String, dynamic>> parseFdroidIndex(Map<String, String> args) {
   final listPath = args['list'];
   if (listPath != null && listPath.isNotEmpty) {
     final ts = int.tryParse(args['ts'] ?? '') ?? 0;
-    File(listPath).writeAsStringSync(
-      jsonEncode({'v': int.tryParse(args['v'] ?? '') ?? 0, 'ts': ts, 'apps': out}),
-      flush: true,
+    final dir = File(listPath).parent.path;
+    // A reader can be decoding the old cache while a refresh writes a new one.
+    // Write to a temp file and swap it in, so a crash never leaves a half file.
+    _writeAtomic(
+      listPath,
+      jsonEncode({
+        'v': int.tryParse(args['v'] ?? '') ?? 0,
+        'ts': ts,
+        'apps': out,
+      }),
     );
-    File('${File(listPath).parent.path}/fdroid_meta.json').writeAsStringSync(
+    _writeAtomic(
+      '$dir/fdroid_meta.json',
       jsonEncode({'ts': ts, 'count': out.length}),
-      flush: true,
     );
   }
   return out;
+}
+
+void _writeAtomic(String path, String contents) {
+  final tmp = File('$path.${DateTime.now().microsecondsSinceEpoch}.tmp');
+  try {
+    tmp.writeAsStringSync(contents, flush: true);
+    tmp.renameSync(path);
+  } catch (_) {
+    if (tmp.existsSync()) {
+      try {
+        tmp.deleteSync();
+      } catch (_) {}
+    }
+    rethrow;
+  }
 }
 
 /// Parses the downloaded index (writing the caches) and returns only the count (isolate).

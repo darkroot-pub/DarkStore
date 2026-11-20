@@ -4,6 +4,7 @@ import 'dart:isolate';
 
 import '../../data/datasources/fdroid_datasource.dart';
 import '../state/source_settings.dart';
+import '../search/search_engine.dart';
 import '../../data/datasources/orion_datasource.dart';
 import '../../data/models/app_model.dart';
 import '../../data/orion/orion_catalog.dart';
@@ -62,38 +63,94 @@ class CatalogHub {
   CatalogHub._();
   static SendPort? _send;
   static Future<void>? _starting;
+  static ReceivePort? _rp;
   static final Map<int, Completer<Object?>> _pending = {};
   static int _next = 1;
 
-  static Future<void> _start() => _starting ??= () async {
-        final rp = ReceivePort();
-        await Isolate.spawn(_workerMain, rp.sendPort, debugName: 'catalog-worker');
-        final ready = Completer<SendPort>();
-        rp.listen((m) {
+  static Future<void> _start() {
+    final current = _starting;
+    if (current != null) return current;
+    final starting = _spawnWorker();
+    _starting = starting;
+    // Keep the original error for current callers, but allow a later retry.
+    starting.then((_) {}, onError: (Object e, StackTrace st) {
+      if (identical(_starting, starting)) {
+        _starting = null;
+        _send = null;
+        _failPending(e, st);
+      }
+    });
+    return starting;
+  }
+
+  static Future<void> _spawnWorker() async {
+    final rp = ReceivePort();
+    _rp = rp;
+    try {
+      await Isolate.spawn(_workerMain, rp.sendPort, debugName: 'catalog-worker');
+      final ready = Completer<SendPort>();
+      rp.listen(
+        (m) {
           if (m is SendPort) {
-            ready.complete(m);
-          } else if (m is List) {
+            if (!ready.isCompleted) ready.complete(m);
+            return;
+          }
+          if (m is List && m.length >= 3) {
             final c = _pending.remove(m[0] as int);
-            if (c == null) return;
-            if (m[2] != null) {
-              c.completeError(StateError('${m[2]}'));
+            if (c == null || c.isCompleted) return;
+            final error = m[2];
+            if (error != null) {
+              c.completeError(StateError('$error'));
             } else {
               c.complete(m[1]);
             }
           }
-        });
-        _send = await ready.future;
-      }();
+        },
+        // A hot restart or an isolate crash closes/errors the port. Never
+        // leave callers waiting forever on a worker that no longer exists.
+        onError: (Object e, StackTrace st) => _workerFailed(rp, e, st),
+        onDone: () => _workerFailed(
+            rp, StateError('catalog worker stopped'), StackTrace.current),
+      );
+      _send = await ready.future;
+    } catch (e, st) {
+      if (identical(_rp, rp)) _rp = null;
+      rp.close();
+      _send = null;
+      _failPending(e, st);
+      rethrow;
+    }
+  }
+
+  static void _workerFailed(ReceivePort rp, Object e, StackTrace st) {
+    if (identical(_rp, rp)) {
+      _rp = null;
+      _send = null;
+      _starting = null;
+    }
+    _failPending(e, st);
+  }
+
+  static void _failPending(Object e, StackTrace st) {
+    if (_pending.isEmpty) return;
+    final waiting = Map<int, Completer<Object?>>.from(_pending);
+    _pending.clear();
+    for (final c in waiting.values) {
+      if (!c.isCompleted) c.completeError(e, st);
+    }
+  }
 
   /// True once the worker isolate exists (it starts on first use, never just for an empty catalogue).
   static bool get started => _send != null;
 
   static Future<Object?> _call(String cmd, Object? arg) async {
     await _start();
+    final port = _send;
+    if (port == null) throw StateError('catalog worker unavailable');
     final id = _next++;
     final c = Completer<Object?>();
     _pending[id] = c;
-    _send!.send([id, cmd, arg]);
+    port.send([id, cmd, arg]);
     return c.future;
   }
 
@@ -140,6 +197,27 @@ class CatalogHub {
   /// package -> [versionCode, versionName]; returns Orion then F-Droid apps with a newer build.
   static Future<List<AppModel>> updates(Map<String, List<Object>> installed) async =>
       ((await _call('updates', installed)) as List).cast<AppModel>();
+
+  /// Searches the catalogues inside the worker. [source]: 0 all, 1 DarkStore,
+  /// 2 Orion, 3 F-Droid. Only the small result list crosses back to the UI.
+  static Future<SearchResult> search(
+    String query,
+    List<AppModel> darkStore,
+    SearchConfig cfg, {
+    int source = 0,
+    SearchFilters filters = const SearchFilters(),
+    SearchSort sort = SearchSort.best,
+    Set<String> installed = const {},
+  }) async =>
+      await _call('search', [
+        query,
+        darkStore,
+        cfg,
+        filters,
+        sort.index,
+        installed.toList(),
+        source,
+      ]) as SearchResult;
 
   /// package -> versionName in, Orion catalogue id -> versionName out.
   static Future<Map<String, String>> orionInstalled(Map<String, String> byPackage) async =>
@@ -189,6 +267,8 @@ class _Worker {
         return [for (final p in (a as List)) if (_byPkg['$p'] != null) _byPkg['$p']!];
       case 'updates':
         return _updates((a as Map).cast<String, List>());
+      case 'search':
+        return _search(a as List);
       case 'orionInstalled':
         return _orionInstalled((a as Map).cast<String, String>());
     }
@@ -228,6 +308,25 @@ class _Worker {
     }
     _lists.clear();
     return [_fd.length, _orion.length];
+  }
+
+  /// Runs search where the big lists already live, so the UI never scans or
+  /// copies thousands of apps for every keystroke.
+  SearchResult _search(List a) {
+    final query = a[0] as String;
+    final darkStore = (a[1] as List).cast<AppModel>();
+    final cfg = a[2] as SearchConfig;
+    final filters = a[3] as SearchFilters;
+    final sort = SearchSort.values[a[4] as int];
+    final installed = (a[5] as List).cast<String>().toSet();
+    final source = a[6] as int;
+    final apps = <AppModel>[
+      if (source == 0 || source == 1) ...darkStore,
+      if (source == 0 || source == 2) ..._orion,
+      if (source == 0 || source == 3) ..._fd,
+    ];
+    return SearchEngine.result(apps, query, cfg,
+        filters: filters, sort: sort, installed: installed);
   }
 
   /// Fingerprint of what Home draws (see [HomeFeed.signature]).

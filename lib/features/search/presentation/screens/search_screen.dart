@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/catalog/catalog_providers.dart';
+import '../../../../core/catalog/catalog_worker.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../core/recommend/recommender.dart' show Suggestion;
 import '../../../../core/search/search_engine.dart';
@@ -52,9 +54,17 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   SearchFilters _filters = const SearchFilters();
   SearchSort _sort = SearchSort.best;
 
-  // results are only recomputed when something that affects them changed
-  String _sig = '';
-  List<SearchHit> _hits = const [];
+  // Results are computed in the catalogue worker and only replaced when the
+  // newest request returns (old answers are ignored).
+  String _searchSig = '';
+  int _searchSeq = 0;
+  SearchResult _result = const SearchResult();
+
+  void _resetResults() {
+    _searchSig = '';
+    _searchSeq++;
+    _result = const SearchResult();
+  }
 
   @override
   void initState() {
@@ -88,7 +98,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final t = q.trim();
     setState(() => _query = t);
     _logTimer?.cancel();
-    if (t.isEmpty) return;
+    if (t.isEmpty) {
+      _resetResults();
+      return;
+    }
     if (commit) {
       SearchHistory.add(t).then((l) {
         if (mounted) setState(() => _history = l);
@@ -105,14 +118,17 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final cfg = ref.read(searchConfigProvider).valueOrNull ?? const SearchConfig();
     if (!cfg.logSearches) return;
     _lastLogged = _query;
-    SearchLog.log(_query, _hits.length);
+    SearchLog.log(_query, _result.hits.length);
   }
 
   void _onQueryChanged(String v) {
     _debounce?.cancel();
     if (v.trim().isEmpty) {
       _logTimer?.cancel();
-      setState(() => _query = '');
+      setState(() {
+        _query = '';
+        _resetResults();
+      });
       return;
     }
     _debounce = Timer(const Duration(milliseconds: 180), () {
@@ -142,43 +158,52 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   // ───────────────────────── search ─────────────────────────
 
-  List<SearchHit> _compute(
+  /// Sends one query to the catalogue worker. The big lists already live there,
+  /// so the UI only receives the small result list back.
+  void _requestSearch(
+    String sig,
     SearchConfig cfg,
     List<AppModel> store,
-    List<AppModel> orion,
-    List<AppModel> fd,
     Set<String> installed,
   ) {
-    final sig = '$_query|${_source.index}|${_filters.minRating}|${_filters.category}|${_filters.noAds}|'
-        '${_filters.hideInstalled}|${_sort.index}|${store.length}|${orion.length}|${fd.length}|'
-        '${installed.length}|${cfg.fuzzy}|${cfg.searchDescriptions}|${cfg.maxResults}|${cfg.synonyms.length}';
-    if (sig == _sig) return _hits;
-    final pool = <AppModel>[
-      if (_source == _SourceFilter.all || _source == _SourceFilter.store) ...store,
-      if (_source == _SourceFilter.all || _source == _SourceFilter.orion) ...orion,
-      if (_source == _SourceFilter.all || _source == _SourceFilter.fdroid) ...fd,
-    ];
-    List<SearchHit> hits;
-    try {
-      hits = SearchEngine.search(pool, _query, cfg, filters: _filters, sort: _sort, installed: installed);
-    } catch (_) {
-      hits = const []; // a search problem must never crash the screen
-    }
-    _sig = sig;
-    _hits = hits;
-    return hits;
+    if (sig == _searchSig) return;
+    _searchSig = sig;
+    final seq = ++_searchSeq;
+    final query = _query;
+    final source = _source;
+    final filters = _filters;
+    final sort = _sort;
+    unawaited(() async {
+      try {
+        final result = await CatalogHub.search(
+          query,
+          store,
+          cfg,
+          source: source.index,
+          filters: filters,
+          sort: sort,
+          installed: installed,
+        );
+        if (!mounted || seq != _searchSeq) return;
+        setState(() => _result = result);
+      } catch (_) {
+        // A search problem must never crash the screen.
+        if (!mounted || seq != _searchSeq) return;
+        setState(() => _result = const SearchResult());
+      }
+    }());
   }
 
-  bool _loading(AsyncValue<List<AppModel>> a, AsyncValue<List<AppModel>> o, AsyncValue<List<AppModel>> f) {
+  bool _loading(AsyncValue<List<AppModel>> store, CatalogStatus status) {
     switch (_source) {
       case _SourceFilter.store:
-        return a.isLoading;
+        return store.isLoading;
       case _SourceFilter.orion:
-        return o.isLoading;
+        return status.orionBusy;
       case _SourceFilter.fdroid:
-        return f.isLoading;
+        return status.fdBusy;
       case _SourceFilter.all:
-        return a.isLoading || o.isLoading || f.isLoading;
+        return store.isLoading || status.busy;
     }
   }
 
@@ -199,18 +224,24 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final tr = ref.tr;
     final cfg = ref.watch(searchConfigProvider).valueOrNull ?? const SearchConfig();
     final storeA = ref.watch(appsProvider);
-    final orionA = ref.watch(orionAppsProvider);
-    final fdA = ref.watch(fdroidAppsProvider);
     final store = storeA.valueOrNull ?? const <AppModel>[];
     final installed = ref.watch(installedSnapshotProvider).valueOrNull?.keys.toSet() ?? const <String>{};
+    final status = ref.watch(catalogStatusProvider);
+    final version = ref.watch(catalogVersionProvider);
+    final loading = _loading(storeA, status);
 
-    final hits = _query.isEmpty
-        ? const <SearchHit>[]
-        : _compute(cfg, store, orionA.valueOrNull ?? const <AppModel>[], fdA.valueOrNull ?? const <AppModel>[], installed);
-    final loading = _loading(storeA, orionA, fdA);
+    final hits = _query.isEmpty ? const <SearchHit>[] : _result.hits;
+    if (_query.isNotEmpty) {
+      final installedKey = Object.hashAll(installed.toList()..sort());
+      final sig = '$_query|${_source.index}|${_filters.minRating}|${_filters.category}|'
+          '${_filters.noAds}|${_filters.hideInstalled}|${_sort.index}|${store.length}|'
+          '$installedKey|$version|${status.orionCount}|${status.fdCount}|'
+          '${cfg.fuzzy}|${cfg.searchDescriptions}|${cfg.maxResults}|'
+          '${cfg.synonyms.length}|${cfg.showSuggestions}';
+      _requestSearch(sig, cfg, store, installed);
+    }
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -236,7 +267,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 child: _query.isEmpty
                     ? _idle(cfg)
                     : hits.isEmpty
-                        ? (loading ? _skeleton() : _none(store, orionA.valueOrNull, fdA.valueOrNull))
+                        ? (loading ? _skeleton() : _none())
                         : _results(hits, loading, installed),
               ),
             ],
@@ -280,7 +311,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                           onPressed: () {
                             _ctrl.clear();
                             _logTimer?.cancel();
-                            setState(() => _query = '');
+                            setState(() {
+                              _query = '';
+                              _resetResults();
+                            });
                             _focus.requestFocus();
                           },
                           icon: Icon(Icons.close_rounded, size: 20, color: Pal.mute),
@@ -414,10 +448,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         itemBuilder: (_, __) => const FdroidSkeletonRow(),
       );
 
-  Widget _none(List<AppModel> store, List<AppModel>? orion, List<AppModel>? fd) {
+  Widget _none() {
     final tr = ref.tr;
-    final all = <AppModel>[...store, ...?orion, ...?fd];
-    final dym = SearchEngine.didYouMean(_query, all);
+    // Suggestions were computed in the same worker call as the (empty) result.
+    final dym = _result.suggestions;
     final restricted = _filters.isActive || _source != _SourceFilter.all;
     return ListView(
       padding: const EdgeInsets.fromLTRB(24, 36, 24, 24),

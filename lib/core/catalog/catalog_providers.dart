@@ -66,8 +66,11 @@ Timer? _bumpTimer;
 
 /// Tells the screens "the catalogue changed". The first one goes out at once (Home fills),
 /// later ones are merged: two sources finishing a few seconds apart cause ONE recompute, not two.
-void _bump(Ref ref, {bool now = false}) {
+void _bump(Ref ref, {bool now = false, int? gen}) {
+  final run = gen ?? _gen;
   void fire() {
+    // A newer run may have replaced this one while the timer was pending.
+    if (run != _gen) return;
     _bumpTimer = null;
     try {
       ref.read(catalogVersionProvider.notifier).state++;
@@ -96,26 +99,29 @@ final catalogBootProvider = FutureProvider<void>((ref) async {
   final gen = ++_gen;
   await ref.read(startupIdleProvider.future);
   if (gen != _gen) return;
-  await _reload(ref, now: true);
+  await _reload(ref, now: true, gen: gen);
   if (gen != _gen) return;
   unawaited(_refresh(ref, gen));
 });
 
-Future<void> _reload(Ref ref, {bool fd = true, bool orion = true, bool now = false}) async {
+Future<void> _reload(Ref ref,
+    {bool fd = true, bool orion = true, bool now = false, int? gen}) async {
+  final run = gen ?? _gen;
   // Both sources off and the worker never started: there is nothing to read, so do not even start it.
   if (!SourceSettings.orion.value && !SourceSettings.fdroid.value && !CatalogHub.started) {
     final s = ref.read(catalogStatusProvider);
     ref.read(catalogStatusProvider.notifier).state = s.copyWith(fdCount: 0, orionCount: 0);
-    _bump(ref, now: true);
+    _bump(ref, now: true, gen: run);
     return;
   }
   try {
     final n = await CatalogHub.load(fd: fd, orion: orion);
+    if (run != _gen) return;
     final s = ref.read(catalogStatusProvider);
     ref.read(catalogStatusProvider.notifier).state =
         s.copyWith(fdCount: n[0], orionCount: n[1]);
   } catch (_) {}
-  _bump(ref, now: now);
+  _bump(ref, now: now, gen: run);
 }
 
 Future<void> _refresh(Ref ref, int gen) async {
@@ -138,7 +144,7 @@ Future<void> _refresh(Ref ref, int gen) async {
         return;
       }
       // Fresh files on disk need no re-read; only a real download does (and only Orion's list).
-      if (downloaded) await _reload(ref, fd: false);
+      if (downloaded) await _reload(ref, fd: false, gen: gen);
       set((s) => s.copyWith(orionBusy: false, orionError: false));
     } catch (_) {
       set((s) => s.copyWith(orionBusy: false, orionError: s.orionCount == 0));
@@ -166,7 +172,7 @@ Future<void> _refresh(Ref ref, int gen) async {
       unawaited(purgeFdroidData()); // switched off while it was downloading
       return;
     }
-    if (fdChanged) await _reload(ref, orion: false);
+    if (fdChanged) await _reload(ref, orion: false, gen: gen);
     set((s) => s.copyWith(fdBusy: false, fdError: false));
   } catch (_) {
     set((s) => s.copyWith(fdBusy: false, fdError: s.fdCount == 0));

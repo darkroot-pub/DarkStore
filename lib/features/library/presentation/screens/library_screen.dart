@@ -10,6 +10,7 @@ import '../../../../core/catalog/catalog_worker.dart';
 import '../../../../core/state/updates_providers.dart';
 import '../../../../data/models/app_model.dart';
 import '../../../../core/utils/providers.dart';
+import '../../../../navigation/app_router.dart' show ActiveBranch;
 import '../../../../data/repositories/download_repository.dart';
 import '../../../../widgets/store_scaffold.dart';
 import '../../../../widgets/error_view.dart';
@@ -84,6 +85,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // IndexedStack builds this branch while Home is still loading. Defer the
+    // installed-package snapshot until the user actually opens Library.
+    if (!ActiveBranch.isActive(context, 2)) return const SizedBox.shrink();
+
     final repo = ref.watch(downloadRepositoryProvider);
     ref.watch(languageProvider);
     final allInstalled =

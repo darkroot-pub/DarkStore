@@ -32,6 +32,13 @@ class SearchHit {
   const SearchHit(this.app, this.score, this.marks);
 }
 
+/// Everything the search screen needs after one off-isolate search.
+class SearchResult {
+  final List<SearchHit> hits;
+  final List<String> suggestions; // "Did you mean …?" when there are no hits
+  const SearchResult([this.hits = const [], this.suggestions = const []]);
+}
+
 class _Doc {
   final String name; // lower case
   final String nameNorm; // words joined by one space
@@ -290,5 +297,23 @@ class SearchEngine {
     }
     found.sort((x, y) => x.$1 != y.$1 ? x.$1.compareTo(y.$1) : x.$2.toLowerCase().compareTo(y.$2.toLowerCase()));
     return [for (final f in found.take(max)) f.$2];
+  }
+
+  /// Runs the whole search step inside the catalogue worker. No big list is
+  /// ever handed back to the UI — only the small result screenful.
+  static SearchResult result(
+    Iterable<AppModel> apps,
+    String query,
+    SearchConfig cfg, {
+    SearchFilters filters = const SearchFilters(),
+    SearchSort sort = SearchSort.best,
+    Set<String> installed = const {},
+  }) {
+    final hits = search(apps, query, cfg,
+        filters: filters, sort: sort, installed: installed);
+    if (hits.isNotEmpty || !cfg.showSuggestions) {
+      return SearchResult(hits, const <String>[]);
+    }
+    return SearchResult(hits, didYouMean(query, apps));
   }
 }

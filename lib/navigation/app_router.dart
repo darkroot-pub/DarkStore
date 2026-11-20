@@ -55,6 +55,29 @@ class _AuthRefresh extends ChangeNotifier {
   }
 }
 
+/// Which tab of the indexed shell is on screen.
+///
+/// Flutter builds *all* branches of an `IndexedStack` (offstage ones are not
+/// painted, but they are still built). Heavy screens read this and skip their
+/// expensive provider watches until the user really opens them — that is what
+/// kept the whole F-Droid/Orion catalogues loading during the first frames.
+class ActiveBranch extends InheritedWidget {
+  final int index;
+  const ActiveBranch({
+    super.key,
+    required this.index,
+    required super.child,
+  });
+
+  static int of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ActiveBranch>()?.index ?? 1;
+
+  static bool isActive(BuildContext context, int index) => of(context) == index;
+
+  @override
+  bool updateShouldNotify(ActiveBranch old) => old.index != index;
+}
+
 final appRouter = GoRouter(
   navigatorKey: rootNavigatorKey,
   initialLocation: '/splash',
@@ -319,7 +342,9 @@ class _ScaffoldWithNav extends ConsumerWidget {
       body: NotificationListener<ScrollNotification>(
         // Chat keeps its bar (typing area); every other tab hides it on scroll.
         onNotification: (n) => idx == 3 ? false : Chrome.onScroll(n),
-        child: navigationShell,
+        // Offstage branches are still built by IndexedStack. This lets them
+        // skip provider watches until the user actually opens the tab.
+        child: ActiveBranch(index: idx, child: navigationShell),
       ),
       bottomNavigationBar: ValueListenableBuilder<bool>(
         valueListenable: Chrome.navVisible,
