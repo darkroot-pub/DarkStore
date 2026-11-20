@@ -193,16 +193,22 @@ class StoreHeader extends ConsumerWidget {
 
 /// A box that slides away when the user scrolls down and floats back in as
 /// soon as they scroll up (no need to return to the top first).
-class SliverFloatingBox extends StatelessWidget {
+class SliverFloatingBox extends StatefulWidget {
   final Widget child;
   final double extent;
   const SliverFloatingBox({super.key, required this.child, required this.extent});
 
   @override
+  State<SliverFloatingBox> createState() => _SliverFloatingBoxState();
+}
+
+class _SliverFloatingBoxState extends State<SliverFloatingBox>
+    with SingleTickerProviderStateMixin {
+  @override
   Widget build(BuildContext context) {
     return SliverPersistentHeader(
       floating: true,
-      delegate: _FloatingBoxDelegate(child, extent),
+      delegate: _FloatingBoxDelegate(widget.child, widget.extent, vsync: this),
     );
   }
 }
@@ -222,7 +228,13 @@ class SliverStoreHeader extends StatelessWidget {
 class _FloatingBoxDelegate extends SliverPersistentHeaderDelegate {
   final Widget child;
   final double extent;
-  _FloatingBoxDelegate(this.child, this.extent);
+  final TickerProvider _vsync;
+
+  _FloatingBoxDelegate(this.child, this.extent, {required TickerProvider vsync})
+      : _vsync = vsync;
+
+  @override
+  TickerProvider get vsync => _vsync;
 
   @override
   double get minExtent => 0;
