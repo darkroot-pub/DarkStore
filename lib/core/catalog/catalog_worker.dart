@@ -7,6 +7,7 @@ import '../state/source_settings.dart';
 import '../search/search_engine.dart';
 import '../../data/datasources/orion_datasource.dart';
 import '../../data/models/app_model.dart';
+import '../../data/models/search_config.dart';
 import '../../data/orion/orion_catalog.dart';
 import '../../data/orion/orion_logic.dart';
 import '../../data/orion/orion_models.dart';
