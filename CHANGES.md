@@ -196,6 +196,16 @@ UI/UX:
   spinners; localized empty states for filtered games and missing developers; Notifications cards
   follow light/dark tokens; verification callout is theme-aware.
 
+## 1n. First-run setup guide (v15)
+New `/onboarding` route shown once on a fresh install, between the splash and login gates:
+- `core/services/onboarding_gate.dart`: synchronous first-run flag (`pref_onboarding_done`) loaded
+  during boot, so the router redirect never flashes the wrong page. Existing installs see no guide.
+- Four steps: welcome, language selection (English / नेपाली / हिन्दी), permission setup
+  (notifications, optional background activity, install-unknown-apps shortcut) and a short
+  "how to use" guide (find, download/install, manage/chat). Back/Skip/Next/Explore controls,
+  page dots, themed with `Pal` tokens and localized through `kTranslations`.
+- Agreement, update/event dialogs and deep links wait until onboarding is finished.
+
 ## 2. Image architecture (one pipeline for the whole app)
 - `core/utils/image_cache.dart`: `ImageHub` = memory index -> disk cache (any address) -> network.
   Hedged request: if the first address is slow (3 s) the proxy/mirror starts in parallel, first one wins.

@@ -40,6 +40,7 @@ import 'data/models/app_ads_config.dart';
 import 'core/services/event_service.dart';
 import 'widgets/event_popup.dart';
 import 'core/services/agreement_gate.dart';
+import 'core/services/onboarding_gate.dart';
 import 'widgets/app_dialog.dart';
 import 'widgets/update_dialog.dart';
 import 'theme/palette.dart';
@@ -95,6 +96,8 @@ Future<List<String>> _boot() async {
     CacheStore.init()
         .then((_) => CacheStore.warm(['live_apps', 'live_banners', 'live_collections']))
         .then((_) => ''),
+    // First-run guide flag. Kept last so boot[0..2] stay language/theme/premium.
+    OnboardingGate.load().then((_) => ''),
   ]);
   local.ignore(); // an early failure below must not also raise this one unhandled
   // The saved-login snapshot is plain local storage too: read it while Firebase starts.
@@ -252,7 +255,7 @@ class _DarkStoreAppState extends ConsumerState<DarkStoreApp>
     // Wait until the splash has handed over to the home screen.
     for (var i = 0; i < 50; i++) {
       final loc = appRouter.routeInformationProvider.value.uri.path;
-      if (loc != '/splash' && loc != '/') break;
+      if (loc != '/splash' && loc != '/' && loc != '/onboarding') break;
       await Future.delayed(const Duration(milliseconds: 100));
     }
     await Future.delayed(const Duration(milliseconds: 250));

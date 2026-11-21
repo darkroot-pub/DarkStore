@@ -36,7 +36,7 @@ class AgreementGate {
       // Wait until the app has left the splash / login page and a screen is showing.
       for (var i = 0; i < 80; i++) {
         final loc = appRouter.routeInformationProvider.value.uri.path;
-        if (loc != '/splash' && loc != '/' && loc != '/login') break;
+        if (loc != '/splash' && loc != '/' && loc != '/onboarding' && loc != '/login') break;
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
       await Future<void>.delayed(const Duration(milliseconds: 250));

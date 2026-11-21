@@ -26,7 +26,7 @@ class DeepLinkService {
   DateTime _lastAt = DateTime.fromMillisecondsSinceEpoch(0);
 
   /// Pages a link may NOT be opened on top of (the app is not ready yet).
-  static const _notReady = {'/', '/splash', '/login', '/verify-email', '/suspended'};
+  static const _notReady = {'/', '/splash', '/onboarding', '/login', '/verify-email', '/suspended'};
 
   Future<void> attach(GoRouter router) async {
     if (_attached) return;

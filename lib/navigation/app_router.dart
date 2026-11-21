@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../core/l10n/l10n.dart';
 import '../core/session/session_store.dart';
 import '../core/services/suspension_gate.dart';
+import '../core/services/onboarding_gate.dart';
 import '../core/ui/chrome_controller.dart';
 import '../core/state/nav_ui_provider.dart';
 import '../data/models/nav_ui_config.dart';
@@ -23,6 +24,7 @@ import '../features/profile/presentation/screens/profile_screen.dart';
 import '../features/settings/presentation/screens/settings_screen.dart';
 import '../features/notifications/presentation/screens/notifications_screen.dart';
 import '../features/splash/splash_screen.dart';
+import '../features/onboarding/presentation/screens/onboarding_screen.dart';
 import '../features/referral/presentation/screens/referral_screen.dart';
 import '../features/developer/presentation/screens/developer_profile_screen.dart';
 import '../features/submit/presentation/screens/submit_app_screen.dart';
@@ -44,12 +46,14 @@ class _AuthRefresh extends ChangeNotifier {
     _sub = FirebaseAuth.instance.authStateChanges().listen((_) => notifyListeners());
     SessionStore.changed.addListener(notifyListeners);
     SuspensionGate.suspended.addListener(notifyListeners);
+    OnboardingGate.completed.addListener(notifyListeners);
   }
   late final StreamSubscription<User?> _sub;
   @override
   void dispose() {
     SessionStore.changed.removeListener(notifyListeners);
     SuspensionGate.suspended.removeListener(notifyListeners);
+    OnboardingGate.completed.removeListener(notifyListeners);
     _sub.cancel();
     super.dispose();
   }
@@ -87,9 +91,14 @@ final appRouter = GoRouter(
   redirect: (context, state) {
     final loc = state.matchedLocation;
     if (loc == '/splash') return null; // splash decides how to open
+    // First run: show the language / permission / how-to guide before login.
+    if (!OnboardingGate.completed.value && loc != '/onboarding') return '/onboarding';
     // Before Firebase has answered, the saved snapshot of the last signed-in user
     // decides (optimistic: open Home at once). Firebase then confirms or corrects it.
     final loggedIn = SessionStore.isLoggedIn;
+    if (OnboardingGate.completed.value && loc == '/onboarding') {
+      return loggedIn ? '/apps' : '/login';
+    }
     if (!loggedIn) return loc == '/login' ? null : '/login';
     // Suspended account: nothing but the dedicated page. Lifted -> back to the app.
     final sus = SuspensionGate.suspended.value;
@@ -102,6 +111,11 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/splash',
       builder: (_, __) => const SplashScreen(),
+    ),
+    GoRoute(
+      path: '/onboarding',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (_, __) => const OnboardingScreen(),
     ),
     GoRoute(
       path: '/login',
