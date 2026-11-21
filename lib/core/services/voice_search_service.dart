@@ -5,8 +5,15 @@ class VoiceSearchService {
   VoiceSearchService._();
   static const _ch = MethodChannel('com.darkstore.darkroot/voice');
 
-  static String localeFor(String lang) =>
-      lang == 'ne' ? 'ne-NP' : (lang == 'hi' ? 'hi-IN' : 'en-US');
+  static String localeFor(String lang) => switch (lang) {
+        'ne' => 'ne-NP',
+        'hi' => 'hi-IN',
+        'de' => 'de-DE',
+        'bn' => 'bn-BD',
+        'ja' => 'ja-JP',
+        'ru' => 'ru-RU',
+        _ => 'en-US',
+      };
 
   /// Opens the system voice dialog. Returns the spoken text, or null when the
   /// user cancelled / nothing was understood. Throws [PlatformException] when

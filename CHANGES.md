@@ -196,6 +196,13 @@ UI/UX:
   spinners; localized empty states for filtered games and missing developers; Notifications cards
   follow light/dark tokens; verification callout is theme-aware.
 
+## 1q. Seven languages (v18)
+Added German (de), Bengali/Bangladesh (bn), Japanese (ja) and Russian (ru) alongside
+English/Nepali/Hindi. `kTranslations` is now 7 values per key (all 339 keys translated), the
+language index mapping in `core/l10n/l10n.dart` resolves the new codes, voice search uses the
+correct speech locale per language, and both the onboarding and Settings language pickers list
+all seven options automatically. Version `6.1.5+609`.
+
 ## 1p. Onboarding back-navigation fix (v17)
 Returning from a permission dialog or system settings fired the onboarding `PopScope`, which
 stepped the PageView backward (Permissions → Language). System back is now a no-op during the

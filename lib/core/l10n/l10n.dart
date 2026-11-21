@@ -10,11 +10,15 @@ class AppLanguage {
   const AppLanguage(this.code, this.nativeName, this.englishName);
 }
 
-/// Languages offered in Settings (same as the Kotlin app: en / ne / hi).
+/// Languages offered in Settings and the first-run guide.
 const List<AppLanguage> kLanguages = [
   AppLanguage('en', 'English', 'English'),
   AppLanguage('ne', 'नेपाली', 'Nepali'),
   AppLanguage('hi', 'हिन्दी', 'Hindi'),
+  AppLanguage('de', 'Deutsch', 'German'),
+  AppLanguage('bn', 'বাংলা', 'Bengali'),
+  AppLanguage('ja', '日本語', 'Japanese'),
+  AppLanguage('ru', 'Русский', 'Russian'),
 ];
 
 /// Translation lookup. Mirrors the Kotlin `L10n.get` behaviour:
@@ -30,11 +34,15 @@ class L10n {
   static String get(String key, String lang) {
     final row = kTranslations[key];
     if (row == null || row.isEmpty) return key;
-    final idx = lang == 'ne'
-        ? 1
-        : lang == 'hi'
-            ? 2
-            : 0;
+    final idx = switch (lang) {
+      'ne' => 1,
+      'hi' => 2,
+      'de' => 3,
+      'bn' => 4,
+      'ja' => 5,
+      'ru' => 6,
+      _ => 0,
+    };
     final v = idx < row.length ? row[idx] : '';
     return v.trim().isEmpty ? row[0] : v;
   }
