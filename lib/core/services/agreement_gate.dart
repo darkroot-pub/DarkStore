@@ -47,7 +47,17 @@ class AgreementGate {
         }
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
+      // Still on the guide/login after the wait? Never cover it with the
+      // required agreement; it will be checked again after the next sign-in.
+      final gated = const {'/', '/splash', '/onboarding', '/login'};
+      if (gated.contains(appRouter.routeInformationProvider.value.uri.path) ||
+          !OnboardingGate.completed.value) {
+        return;
+      }
       await Future<void>.delayed(const Duration(milliseconds: 250));
+
+      // Retry any acceptance whose server write failed on a previous launch.
+      await terms.retryPendingAcceptance();
 
       // Fast path: this account accepted the saved text -> no waiting for the network.
       final cached = await terms.cachedPolicy();

@@ -828,7 +828,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                   trailing: _chevron()),
             if (isMember)
               _row(Icons.person_rounded, 'Edit profile',
-                  onTap: () => context.go('/profile'), trailing: _chevron()),
+                  onTap: () => context.push('/profile'), trailing: _chevron()),
           ]),
         ];
       case 'look':

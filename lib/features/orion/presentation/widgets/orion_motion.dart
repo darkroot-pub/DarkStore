@@ -216,6 +216,7 @@ final Map<String, Color?> _tints = {};
 Future<Color?> orionIconColor(String url) async {
   if (url.isEmpty) return null;
   if (_tints.containsKey(url)) return _tints[url];
+  if (_tints.length > 2000) _tints.clear();
   try {
     final file = await ImageHub.fetch(url, px: 96);
     if (file == null) return _tints[url] = null;

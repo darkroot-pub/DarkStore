@@ -15,6 +15,9 @@ class TermsService {
   static const _kKey = 'terms_accepted_key';
   static const _kDate = 'terms_accepted_at';
   static const _kCache = 'terms_policy_cache';
+  static const _kPending = 'terms_pending_acceptance';
+  static const _kPendingEmail = 'terms_pending_email';
+  static const _kPendingName = 'terms_pending_name';
 
   static const _fallback = {
     'title': 'DARK Store Terms',
@@ -140,11 +143,33 @@ class TermsService {
     await p.setString(_uidKey(uid),
         policy['fallback'] == '1' ? 'offline' : keyOf(policy));
     await accept(policy);
+    // Mark pending first: if the network write fails, the next launch retries
+    // instead of trusting the local "already accepted" fast path forever.
+    await p.setBool(_kPending, true);
+    await p.setString(_kPendingEmail, email);
+    await p.setString(_kPendingName, name);
+    await retryPendingAcceptance();
+  }
+
+  /// Retries a server write that failed when the user first accepted. Safe to
+  /// call at every startup; it is a no-op once the record exists locally.
+  Future<void> retryPendingAcceptance() async {
+    final p = await SharedPreferences.getInstance();
+    if (p.getBool(_kPending) != true) return;
+    final uid = Sb.uid;
+    if (uid.isEmpty) return;
+    final policy = await cachedPolicy();
+    if (policy == null) return;
     try {
       await SupabaseExtraDatasource().saveTermsAgreement(
-          id: uid, email: email, name: name, version: keyOf(policy));
+        id: uid,
+        email: p.getString(_kPendingEmail) ?? '',
+        name: p.getString(_kPendingName) ?? '',
+        version: keyOf(policy),
+      );
+      await p.setBool(_kPending, false);
     } catch (e) {
-      debugPrint('saveTermsAgreement: $e');
+      debugPrint('saveTermsAgreement retry: $e');
     }
   }
 

@@ -31,7 +31,6 @@ import '../features/submit/presentation/screens/submit_app_screen.dart';
 import '../features/submit/presentation/screens/security_report_screen.dart';
 import '../features/collections/presentation/screens/collection_screen.dart';
 import '../features/auth/presentation/screens/auth_screen.dart';
-import '../features/auth/presentation/screens/email_verification_screen.dart';
 import '../features/auth/presentation/screens/suspension_screen.dart';
 import '../theme/palette.dart';
 import '../widgets/tappable.dart';
@@ -246,10 +245,10 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/submit',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (_, s) =>
-          SubmitAppScreen(
+      builder: (_, s) => _BackSafe(
+          child: SubmitAppScreen(
               updateAppId: s.uri.queryParameters['update'],
-              editOnly: s.uri.queryParameters['mode'] == 'edit'),
+              editOnly: s.uri.queryParameters['mode'] == 'edit')),
     ),
     GoRoute(
       path: '/security/:id',
@@ -261,11 +260,6 @@ final appRouter = GoRouter(
       path: '/help',
       parentNavigatorKey: rootNavigatorKey,
       builder: (_, __) => const _BackSafe(child: HelpScreen()),
-    ),
-    GoRoute(
-      path: '/verify-email',
-      parentNavigatorKey: rootNavigatorKey,
-      builder: (_, __) => const EmailVerificationScreen(),
     ),
     GoRoute(
       path: '/suspended',
@@ -284,11 +278,13 @@ final appRouter = GoRouter(
       builder: (context, state) {
         final chatId = state.pathParameters['chatId']!;
         final q = state.uri.queryParameters;
-        return ConversationScreen(
-          chatId: chatId,
-          otherUid: q['uid'] ?? '',
-          otherName: q['name'] ?? 'User',
-          otherPhoto: q['photo'] ?? '',
+        return _BackSafe(
+          child: ConversationScreen(
+            chatId: chatId,
+            otherUid: q['uid'] ?? '',
+            otherName: q['name'] ?? 'User',
+            otherPhoto: q['photo'] ?? '',
+          ),
         );
       },
     ),

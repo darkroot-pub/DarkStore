@@ -166,7 +166,10 @@ Future<void> _refresh(Ref ref, int gen) async {
     await IngestGate.calm();
     if (!live()) return;
     final fdChanged = await FdroidDatasource().ensureCache(
-        onProgress: (p) => ref.read(fdroidProgressProvider.notifier).state = p);
+        onProgress: (p) {
+          // A cancelled/obsolete run must not write progress for the current one.
+          if (live()) ref.read(fdroidProgressProvider.notifier).state = p;
+        });
     if (!live()) return;
     if (!SourceSettings.fdroid.value) {
       unawaited(purgeFdroidData()); // switched off while it was downloading

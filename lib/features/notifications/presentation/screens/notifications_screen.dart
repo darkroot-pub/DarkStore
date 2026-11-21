@@ -14,8 +14,11 @@ import '../../../../widgets/home_skeleton.dart';
 import '../../../../widgets/store_scaffold.dart';
 import '../../../../theme/palette.dart';
 
-class NotificationsScreen extends ConsumerWidget {
+class NotificationsScreen extends ConsumerStatefulWidget {
   const NotificationsScreen({super.key});
+
+  @override
+  ConsumerState<NotificationsScreen> createState() => NotificationsScreenState();
 
   Future<List<NoticeModel>> _merged(List<NoticeModel> remote) async {
     final local = await PushService.localNotices();
@@ -41,6 +44,21 @@ class NotificationsScreen extends ConsumerWidget {
 
   Future<void> _openDetail(BuildContext context, WidgetRef ref, NoticeModel n) =>
       showNoticeDialog(context, n);
+}
+
+class NotificationsScreenState extends ConsumerState<NotificationsScreen> {
+  // FutureBuilder must keep the SAME future across rebuilds, otherwise marking
+  // one notice read re-reads disk and flashes the remote-only list each time.
+  Future<List<NoticeModel>>? _mergedFuture;
+  Object? _remoteKey;
+
+  Future<List<NoticeModel>> _mergedOnce(List<NoticeModel> remote) {
+    if (_mergedFuture == null || !identical(_remoteKey, remote)) {
+      _remoteKey = remote;
+      _mergedFuture = widget._merged(remote);
+    }
+    return _mergedFuture!;
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -75,7 +93,7 @@ class NotificationsScreen extends ConsumerWidget {
                       onPressed: () async {
                         final remote =
                             ref.read(noticesProvider).valueOrNull ?? const [];
-                        final all = await _merged(remote);
+                        final all = await widget._merged(remote);
                         await ref
                             .read(readNoticeIdsProvider.notifier)
                             .markRead(all.map((n) => n.id));
@@ -97,7 +115,7 @@ class NotificationsScreen extends ConsumerWidget {
                     onRetry: () => ref.invalidate(noticesProvider),
                   ),
                   data: (remote) => FutureBuilder<List<NoticeModel>>(
-                    future: _merged(remote),
+                    future: _mergedOnce(remote),
                     builder: (context, snap) {
                       final notices = snap.data ?? remote;
                       if (notices.isEmpty) {
@@ -131,7 +149,7 @@ class NotificationsScreen extends ConsumerWidget {
                           return _NoticeTile(
                             notice: n,
                             isRead: read.contains(n.id),
-                            onTap: () => _openDetail(context, ref, n),
+                            onTap: () => widget._openDetail(context, ref, n),
                           );
                         },
                       );

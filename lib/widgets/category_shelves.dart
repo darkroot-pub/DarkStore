@@ -561,85 +561,109 @@ class _ShelfSheetState extends ConsumerState<_ShelfSheet> {
       initialChildSize: .68,
       minChildSize: .4,
       maxChildSize: .94,
-      builder: (_, sc) => ListView(
-        controller: sc,
-        padding: const EdgeInsets.only(bottom: 32),
-        children: [
-          Center(
-            child: Container(
-                margin: const EdgeInsets.only(top: 12),
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                    color: Pal.line, borderRadius: BorderRadius.circular(4))),
-          ),
-          OrionSectionTitle(widget.data.title,
-              subtitle: widget.data.subtitle ?? '${widget.data.count} apps'),
-          SizedBox(
-            height: 44,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(20, 4, 12, 4),
-              children: [
-                if (multi) ...[
-                  _chip('All',
-                      on: _src < 0,
-                      count: allCount,
-                      onTap: () => _reset(() => _src = -1)),
-                  for (var s = 0; s < 3; s++)
-                    if (counts[s] > 0)
-                      _chip(names[s],
-                          on: _src == s,
-                          count: counts[s],
-                          onTap: () => _reset(() => _src = s)),
-                ],
-                _chip('Top',
-                    on: _sort == _Sort.top,
-                    onTap: () => _reset(() => _sort = _Sort.top)),
-                _chip('A–Z',
-                    on: _sort == _Sort.az,
-                    onTap: () => _reset(() => _sort = _Sort.az)),
-                _chip('Rating',
-                    on: _sort == _Sort.rating,
-                    onTap: () => _reset(() => _sort = _Sort.rating)),
-                _chip('Ad-free',
-                    on: adFree,
-                    locked: !premium,
-                    onTap: () => premium ? _reset(() => _adFree = !_adFree) : _gate()),
-                _chip('Under 25 MB',
-                    on: small,
-                    locked: !premium,
-                    onTap: () => premium ? _reset(() => _small = !_small) : _gate()),
-              ],
-            ),
-          ),
-          if (remote && _fetching && list.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(40),
-              child: Center(child: CircularProgressIndicator(strokeWidth: 2.4)),
-            )
-          else if (list.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(32),
-              child: Center(
-                  child: Text('No apps match these filters',
-                      style: TextStyle(color: Pal.sub))),
-            ),
-          for (final a in list.take(shown))
-            _SheetRow(
-              key: ValueKey(a.id),
-              app: a,
-              onTap: () {
-                final router = GoRouter.of(context);
-                Navigator.of(context).pop();
-                router.push('/app/${a.id}');
-              },
-            ),
-          if (shown < totalCount)
-            Padding(
+      builder: (_, sc) {
+        // Build rows lazily: an eager ListView(children:) mounted every row
+        // (and its image request) as soon as the sheet opened, and grew without
+        // bound as the user tapped "Show more".
+        final hasEmpty = list.isEmpty;
+        final hasFooter = shown < totalCount;
+        final count = 3 + (hasEmpty ? 1 : shown) + (hasFooter ? 1 : 0);
+        return ListView.builder(
+          controller: sc,
+          padding: const EdgeInsets.only(bottom: 32),
+          itemCount: count,
+          itemBuilder: (context, index) {
+            if (index == 0) {
+              return Center(
+                child: Container(
+                  margin: const EdgeInsets.only(top: 12),
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                      color: Pal.line, borderRadius: BorderRadius.circular(4)),
+                ),
+              );
+            }
+            if (index == 1) {
+              return OrionSectionTitle(widget.data.title,
+                  subtitle:
+                      widget.data.subtitle ?? '${widget.data.count} apps');
+            }
+            if (index == 2) {
+              return SizedBox(
+                height: 44,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(20, 4, 12, 4),
+                  children: [
+                    if (multi) ...[
+                      _chip('All',
+                          on: _src < 0,
+                          count: allCount,
+                          onTap: () => _reset(() => _src = -1)),
+                      for (var s = 0; s < 3; s++)
+                        if (counts[s] > 0)
+                          _chip(names[s],
+                              on: _src == s,
+                              count: counts[s],
+                              onTap: () => _reset(() => _src = s)),
+                    ],
+                    _chip('Top',
+                        on: _sort == _Sort.top,
+                        onTap: () => _reset(() => _sort = _Sort.top)),
+                    _chip('A–Z',
+                        on: _sort == _Sort.az,
+                        onTap: () => _reset(() => _sort = _Sort.az)),
+                    _chip('Rating',
+                        on: _sort == _Sort.rating,
+                        onTap: () => _reset(() => _sort = _Sort.rating)),
+                    _chip('Ad-free',
+                        on: adFree,
+                        locked: !premium,
+                        onTap: () =>
+                            premium ? _reset(() => _adFree = !_adFree) : _gate()),
+                    _chip('Under 25 MB',
+                        on: small,
+                        locked: !premium,
+                        onTap: () =>
+                            premium ? _reset(() => _small = !_small) : _gate()),
+                  ],
+                ),
+              );
+            }
+            if (index == 3 && hasEmpty) {
+              if (remote && _fetching) {
+                return const Padding(
+                  padding: EdgeInsets.all(40),
+                  child:
+                      Center(child: CircularProgressIndicator(strokeWidth: 2.4)),
+                );
+              }
+              return Padding(
+                padding: const EdgeInsets.all(32),
+                child: Center(
+                    child: Text('No apps match these filters',
+                        style: TextStyle(color: Pal.sub))),
+              );
+            }
+            final row = index - 3 - (hasEmpty ? 1 : 0);
+            if (row < shown) {
+              final a = list[row];
+              return _SheetRow(
+                key: ValueKey(a.id),
+                app: a,
+                onTap: () {
+                  final router = GoRouter.of(context);
+                  Navigator.of(context).pop();
+                  router.push('/app/${a.id}');
+                },
+              );
+            }
+            return Padding(
               padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
               child: FilledButton.tonal(
-                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48)),
                 onPressed: remote
                     ? (_fetching ? null : () => _fetch(reset: false))
                     : () => setState(() => _shown += _step),
@@ -651,9 +675,10 @@ class _ShelfSheetState extends ConsumerState<_ShelfSheet> {
                     : Text(
                         'Show ${math.min(_step, totalCount - shown)} more · ${totalCount - shown} left'),
               ),
-            ),
-        ],
-      ),
+            );
+          },
+        );
+      },
     );
   }
 }

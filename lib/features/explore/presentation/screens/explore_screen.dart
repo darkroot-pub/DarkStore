@@ -34,6 +34,31 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
   String _genre = 'All';
   late final PageController _page = PageController(viewportFraction: 0.9);
 
+  // Building shelves groups + sorts thousands of games. Doing it inside build()
+  // dropped frames; compute once per (sort, genre, catalogue) change instead.
+  List<ShelfData> _shelves = const [];
+  String _shelvesSig = '';
+
+  void _updateShelves(
+      bool genreAll, List<AppModel> ds, List<AppModel> orion, List<AppModel> fd) {
+    final sig = '${_sort.name}|$_genre|$genreAll|${ds.length}|${orion.length}|${fd.length}';
+    if (sig == _shelvesSig) return;
+    _shelvesSig = sig;
+    Future<List<ShelfData>> work() => genreAll
+        ? buildCategoryShelvesAsync(
+            ds: ds,
+            orion: orion,
+            fd: fd,
+            mergeGames: false,
+            minApps: 3,
+            maxShelves: 18)
+        : Future(() => buildSourceShelves(_genre, ds: ds, orion: orion, fd: fd));
+    work().then((built) {
+      if (!mounted || _shelvesSig != sig) return;
+      setState(() => _shelves = built);
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -139,6 +164,8 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
                       .take(5)
                       .toList();
 
+              _updateShelves(genreAll, shown, orionG, fdShownList);
+
               return FeedFade(
                 hidden: feedHidden,
                 child: CustomScrollView(
@@ -168,37 +195,26 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
                     if (genres.length > 1)
                       SliverToBoxAdapter(child: _genreChips(genres)),
                     // Shelves per genre (DarkStore, then Orion, then F-Droid).
-                    ...() {
-                      final shelves = genreAll
-                          ? buildCategoryShelves(
-                              ds: shown,
-                              orion: orionG,
-                              fd: fdShownList,
-                              mergeGames: false,
-                              minApps: 3,
-                              maxShelves: 18)
-                          : buildSourceShelves(_genre,
-                              ds: shown, orion: orionG, fd: fdShownList);
-                      return [
-                        for (var i = 0; i < shelves.length; i++)
-                          SliverToBoxAdapter(
-                            child: CategoryShelf(
-                              data: shelves[i],
-                              index: i,
-                              revealId:
-                                  'games-shelf-${_sort.name}-${shelves[i].id}',
-                            ),
+                    // Computed off build() in [_updateShelves] to avoid jank.
+                    ...[
+                      for (var i = 0; i < _shelves.length; i++)
+                        SliverToBoxAdapter(
+                          child: CategoryShelf(
+                            data: _shelves[i],
+                            index: i,
+                            revealId:
+                                'games-shelf-${_sort.name}-${_shelves[i].id}',
                           ),
-                        if (shelves.isEmpty && !fdLoading)
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: const EdgeInsets.all(32),
-                              child: Center(child: Text(ref.tr('g_none_shelves'))),
-                            ),
+                        ),
+                      if (_shelves.isEmpty && !fdLoading)
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.all(32),
+                            child: Center(child: Text(ref.tr('g_none_shelves'))),
                           ),
-                        const SliverToBoxAdapter(child: SizedBox(height: 110)),
-                      ];
-                    }(),
+                        ),
+                      const SliverToBoxAdapter(child: SizedBox(height: 110)),
+                    ],
                   ],
                 ],
               ));

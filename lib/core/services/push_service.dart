@@ -10,6 +10,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'app_prefs.dart';
 import 'device_guard_service.dart';
+import 'onboarding_gate.dart';
 import 'chat_push_state.dart';
 import '../../data/datasources/supabase_extra_datasource.dart';
 import '../../data/supabase/sb.dart';
@@ -181,18 +182,22 @@ class PushService {
       }
     } catch (_) {}
 
-    // Android 13+ runtime permission (both plugins, so it is never missed).
-    try {
-      await _fln
-          .resolvePlatformSpecificImplementation<
-              AndroidFlutterLocalNotificationsPlugin>()
-          ?.requestNotificationsPermission();
-    } catch (_) {}
-
     final messaging = FirebaseMessaging.instance;
-    try {
-      await messaging.requestPermission(alert: true, badge: true, sound: true);
-    } catch (_) {}
+    // During first run the onboarding guide owns the permission prompt. Asking
+    // here too produced a second system dialog right after the guide asked.
+    if (OnboardingGate.completed.value) {
+      // Android 13+ runtime permission (both plugins, so it is never missed).
+      try {
+        await _fln
+            .resolvePlatformSpecificImplementation<
+                AndroidFlutterLocalNotificationsPlugin>()
+            ?.requestNotificationsPermission();
+      } catch (_) {}
+
+      try {
+        await messaging.requestPermission(alert: true, badge: true, sound: true);
+      } catch (_) {}
+    }
 
     FirebaseMessaging.onMessage.listen(_onForeground);
     FirebaseMessaging.onMessageOpenedApp.listen((m) {
@@ -394,10 +399,7 @@ class PushService {
       'isRead': false,
     };
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString('local_notices') ?? '[]';
-    final list = (jsonDecode(raw) as List)
-        .map((e) => Map<String, dynamic>.from(e as Map))
-        .toList();
+    final list = _decodeNotices(prefs.getString('local_notices'));
     if (list.any((e) => e['id'] == id)) return;
     list.insert(0, notice);
     await prefs.setString(
@@ -406,14 +408,28 @@ class PushService {
 
   static Future<List<Map<String, dynamic>>> localNotices() async {
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString('local_notices') ?? '[]';
-    return (jsonDecode(raw) as List)
-        .map((e) => Map<String, dynamic>.from(e as Map))
+    return _decodeNotices(prefs.getString('local_notices'))
         .where((m) =>
             m['type'] != 'chat' &&
             !'${m['id']}'.startsWith('chat_') &&
             !SuspensionGate.isSuspensionNotice('${m['type']}', '${m['title']}'))
         .toList();
+  }
+
+  /// A truncated or older-format cache must never crash the notification
+  /// screen or the background handler — treat it as an empty list instead.
+  static List<Map<String, dynamic>> _decodeNotices(String? raw) {
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return const [];
+      return decoded
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    } catch (_) {
+      return const [];
+    }
   }
 }
 

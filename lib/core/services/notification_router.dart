@@ -8,6 +8,7 @@ import '../../navigation/app_router.dart';
 import '../../widgets/event_popup.dart';
 import '../utils/providers.dart';
 import 'event_service.dart';
+import 'onboarding_gate.dart';
 import 'suspension_gate.dart';
 
 /// One place that decides where a tapped notification goes.
@@ -46,8 +47,16 @@ class NotificationRouter {
     final u = FirebaseAuth.instance.currentUser;
     if (u == null || u.isAnonymous) return false;
     try {
+      // Do not consume taps while the guide, login or suspension page is up:
+      // any route we push would be redirected away and the notice lost.
+      const notReady = {
+        '/', '/splash', '/onboarding', '/login', '/verify-email', '/suspended'
+      };
       final p = appRouter.routerDelegate.currentConfiguration.uri.path;
-      return p != '/splash' && p != '/login' && p.isNotEmpty;
+      if (p.isEmpty || notReady.contains(p)) return false;
+      if (!OnboardingGate.completed.value) return false;
+      if (SuspensionGate.suspended.value) return false;
+      return true;
     } catch (_) {
       return false;
     }

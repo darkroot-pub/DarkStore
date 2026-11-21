@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
@@ -17,6 +18,14 @@ import '../orion/orion_service.dart';
 /// idle -> downloading -> verifying -> completed (= ready to install)
 ///      -> installing (handed to Android) -> installed (confirmed by Android,
 ///      see InstallStatusService; never inferred from a database field).
+/// File names come from catalogue data. Keep the dots in normal package names
+/// (so existing downloads are still found) but never allow a path separator.
+String _safeFileId(String raw) {
+  final cleaned = raw.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+  final trimmed = cleaned.replaceFirst(RegExp(r'^\.+'), '');
+  return trimmed.isEmpty ? 'app' : trimmed;
+}
+
 enum DownloadStatus {
   idle,
   queued,
@@ -161,6 +170,10 @@ class DownloadRepository extends ChangeNotifier {
 
   /// Deletes cached APKs; returns how many bytes were freed.
   Future<int> clearCache() async {
+    if (_cancelTokens.isNotEmpty) {
+      throw const DownloadException(
+          'A download is still running. Wait for it or cancel it first.');
+    }
     final d = Directory(await _downloadDir());
     var freed = 0;
     await for (final f in d.list()) {
@@ -208,6 +221,18 @@ class DownloadRepository extends ChangeNotifier {
     final cancelToken = CancelToken();
     _cancelTokens[app.id] = cancelToken;
     bool current() => _cancelTokens[app.id] == cancelToken && !cancelToken.isCancelled;
+    // Abort if the user deleted/cancelled while we were awaiting I/O. Throwing a
+    // cancel exception routes into the existing catch block, which cleans up the
+    // .part file and refuses to re-add a task after the user removed it.
+    void keepCurrent() {
+      if (!current()) {
+        throw DioException(
+          requestOptions: RequestOptions(path: url),
+          type: DioExceptionType.cancel,
+          message: 'Cancelled',
+        );
+      }
+    }
 
     var task = DownloadTask(
       appId: app.id,
@@ -224,9 +249,8 @@ class DownloadRepository extends ChangeNotifier {
     String? partPath;
     try {
       final dir = await _downloadDir();
-      final safeName = app.packageName.isNotEmpty
-          ? app.packageName
-          : app.id.replaceAll(RegExp(r'[^\w\-]'), '_');
+      final safeName = _safeFileId(
+          app.packageName.isNotEmpty ? app.packageName : app.id);
       final filePath = '$dir/$safeName.apk';
       // Download into a .part file: a half-finished download can never be
       // mistaken for a finished APK.
@@ -330,6 +354,7 @@ class DownloadRepository extends ChangeNotifier {
       }
 
       // ---- verifying ----------------------------------------------------
+      keepCurrent();
       task = task.copyWith(status: DownloadStatus.verifying, updatedAt: DateTime.now());
       _tasks[app.id] = task;
       notifyListeners();
@@ -338,6 +363,7 @@ class DownloadRepository extends ChangeNotifier {
       if (!await part.exists() || await part.length() < 1000) {
         throw const DownloadException('Downloaded file is invalid or empty');
       }
+      keepCurrent();
       if (task.totalBytes > 0 && await part.length() != task.totalBytes) {
         throw const DownloadException(
             'The download was incomplete. Please try again.');
@@ -346,21 +372,25 @@ class DownloadRepository extends ChangeNotifier {
       final raf = await part.open();
       final head = await raf.read(4);
       await raf.close();
+      keepCurrent();
       if (head.length < 4 || head[0] != 0x50 || head[1] != 0x4B) {
         throw const DownloadException(
             'The link did not return an APK file (it returned a web page). Check that the file is shared as "Anyone with the link".');
       }
       if (expectedSha != null) {
         final got = (await sha256.bind(part.openRead()).first).toString();
+        keepCurrent();
         if (got != expectedSha) {
           throw const DownloadException(
               'The downloaded file does not match the publisher\'s checksum, so it was discarded. Please try again.');
         }
       }
+      keepCurrent();
       final out = File(filePath);
       if (await out.exists()) await out.delete();
       await part.rename(filePath);
 
+      keepCurrent();
       _tasks[app.id] = task.copyWith(
         localPath: filePath,
         progress: 1.0,
@@ -370,9 +400,17 @@ class DownloadRepository extends ChangeNotifier {
       notifyListeners();
 
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('download_${app.id}', filePath);
+      keepCurrent();
+      await prefs.setString(
+          'download_${app.id}',
+          jsonEncode({
+            'path': filePath,
+            'name': app.name,
+            'package': app.packageName,
+          }));
 
       if (await AppPrefs.instance.autoInstall()) {
+        keepCurrent();
         await installApk(app.id);
       }
     } catch (e) {
@@ -496,18 +534,38 @@ class DownloadRepository extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     final keys = prefs.getKeys().where((k) => k.startsWith('download_'));
     for (final key in keys) {
-      final path = prefs.getString(key);
-      if (path == null) continue;
+      final raw = prefs.getString(key);
+      if (raw == null) continue;
+
+      // New format is a small JSON object; older builds stored a bare path.
+      String path = raw;
+      String name = '';
+      String package = '';
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map) {
+          path = decoded['path']?.toString() ?? '';
+          name = decoded['name']?.toString() ?? '';
+          package = decoded['package']?.toString() ?? '';
+        }
+      } catch (_) {
+        // Bare path from an older build — keep the original value.
+      }
+      if (path.isEmpty) continue;
+
+      final appId = key.replaceFirst('download_', '');
+      // Never overwrite an in-flight download with a restored "completed" row.
+      if (_tasks.containsKey(appId)) continue;
+
       final file = File(path);
       if (!await file.exists()) {
         await prefs.remove(key);
         continue;
       }
-      final appId = key.replaceFirst('download_', '');
       _tasks[appId] = DownloadTask(
         appId: appId,
-        appName: appId,
-        packageName: '',
+        appName: name.isEmpty ? appId : name,
+        packageName: package,
         apkUrl: '',
         localPath: path,
         status: DownloadStatus.completed,

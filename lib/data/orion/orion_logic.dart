@@ -550,6 +550,8 @@ final Map<String, _Normed> _normCache = {};
 _Normed _normed(OrionApp a) {
   final c = _normCache[a.id];
   if (c != null && identical(c.src, a)) return c;
+  // Bound the memo: each entry keeps a full copy of the description text.
+  if (_normCache.length > 4000) _normCache.clear();
   return _normCache[a.id] = _Normed(a);
 }
 

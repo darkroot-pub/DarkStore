@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import 'profile_ui_config.dart';
@@ -94,7 +95,11 @@ class AnnounceConfig {
     final text = '${m['text'] ?? ''}'.trim();
     return AnnounceConfig(
       enabled: _b(m['enabled'], false),
-      id: '${m['id'] ?? ''}'.trim().isEmpty ? '${text.hashCode}' : '${m['id']}'.trim(),
+      // hashCode changes between process runs; a stable encoding keeps a
+      // dismissed strip dismissed after app/runtime updates.
+      id: '${m['id'] ?? ''}'.trim().isEmpty
+          ? base64Url.encode(utf8.encode(text))
+          : '${m['id']}'.trim(),
       text: text.length > 240 ? text.substring(0, 240) : text,
       emoji: '${m['emoji'] ?? ''}'.trim().characters.take(2).toString(),
       style: _o(m['style'], const ['info', 'success', 'warning', 'promo', 'custom'], 'info'),

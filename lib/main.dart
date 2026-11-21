@@ -265,6 +265,13 @@ class _DarkStoreAppState extends ConsumerState<DarkStoreApp>
       }
       await Future.delayed(const Duration(milliseconds: 100));
     }
+    // If the user is still on a pre-content screen after the wait, do not
+    // force dialogs over the guide/login — retry on the next launch instead.
+    final gated = const {'/', '/splash', '/onboarding', '/login'};
+    if (gated.contains(appRouter.routeInformationProvider.value.uri.path) ||
+        !OnboardingGate.completed.value) {
+      return;
+    }
     await Future.delayed(const Duration(milliseconds: 250));
     final ctx = rootNavigatorKey.currentContext;
     if (ctx == null || !ctx.mounted) return;

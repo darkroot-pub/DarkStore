@@ -1,0 +1,4 @@
+# Release signing material is supplied by CI secrets, never committed.
+*.keystore
+*.jks
+key.properties

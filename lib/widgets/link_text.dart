@@ -1,7 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
+import '../core/utils/open_link.dart' as safe_link;
 
 final _linkRe = RegExp(
   r'(https?:\/\/[^\s<>"]+|www\.[^\s<>"]+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+|\b[a-z0-9-]+\.(?:com|net|org|io|app|dev|xyz|me|co|in|np|info|cloud|store|ai)\b(?:\/[^\s<>"]*)?)',
@@ -48,14 +48,10 @@ String? imageLinkOf(String text) {
   return (ext || hosted) ? hits.first.target : null;
 }
 
-Future<void> openLink(BuildContext context, String target) async {
-  final u = Uri.tryParse(target);
-  if (u == null) return;
-  final ok = await launchUrl(u, mode: LaunchMode.externalApplication).catchError((_) => false);
-  if (!ok && context.mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Couldn't open this link.")));
-  }
-}
+/// Delegate to the shared, allow-listed opener so untrusted review/chat text
+/// cannot launch market:, tel: or arbitrary custom-scheme apps.
+Future<void> openLink(BuildContext context, String target) =>
+    safe_link.openLink(context, target);
 
 /// Text where links / e-mails / bare domains are underlined and tappable.
 /// Tap = open, long-press = copy the link.

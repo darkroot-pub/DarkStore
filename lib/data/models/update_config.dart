@@ -46,6 +46,12 @@ class UpdateConfig {
           if (l.trim().isNotEmpty) l.trim().replaceFirst(RegExp(r'^[-•*]\s*'), '')
       ];
 
+  static bool _bool(dynamic v) {
+    if (v is bool) return v;
+    final t = '$v'.toLowerCase();
+    return t == 'true' || t == '1';
+  }
+
   factory UpdateConfig.fromMap(Map<dynamic, dynamic> map) {
     int code = 0;
     final raw = map['latestVersionCode'];
@@ -60,7 +66,7 @@ class UpdateConfig {
       apkDownloadUrl: map['apkDownloadUrl']?.toString() ?? '',
       updateTitle: map['updateTitle']?.toString() ?? 'Update available',
       updateMessage: map['updateMessage']?.toString() ?? '',
-      forceUpdate: map['forceUpdate'] == true,
+      forceUpdate: _bool(map['forceUpdate']),
       minVersionCode: int.tryParse('${map['minVersionCode'] ?? 0}') ?? 0,
       releaseNotes: map['releaseNotes']?.toString() ?? '',
       remindHours: int.tryParse('${map['remindHours'] ?? 0}') ?? 0,

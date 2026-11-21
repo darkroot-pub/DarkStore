@@ -220,21 +220,17 @@ class _SmartImageState extends State<SmartImage> {
   Widget build(BuildContext context) {
     Widget body;
     if (_file != null) {
-      final dpr = MediaQuery.devicePixelRatioOf(context).clamp(1.0, 3.0);
-      final w = widget.width, h = widget.height;
-      int? cw, ch;
-      if (w != null && w.isFinite && w > 0) {
-        cw = (w * dpr).round();
-      } else if (h != null && h.isFinite && h > 0) {
-        ch = (h * dpr).round();
-      }
+      // The file on disk is already a bucketed proxy (256/720/1280). Decoding it
+      // at the widget's exact pixel width would create a separate GPU texture
+      // for every icon size on screen. Decode at the bucket instead so all
+      // widgets showing the same picture share one ImageCache entry.
+      final cw = _px;
       body = Image.file(
         _file!,
         width: widget.width,
         height: widget.height,
         fit: widget.fit,
         cacheWidth: cw,
-        cacheHeight: ch,
         filterQuality: FilterQuality.low,
         gaplessPlayback: true,
         frameBuilder: (_, child, frame, sync) {

@@ -79,32 +79,6 @@ class MainActivity : FlutterActivity() {
             }
         }
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.darkstore.darkroot/legacy_session")
-            .setMethodCallHandler { call, result ->
-                when (call.method) {
-                    "read" -> result.success(
-                        try { LegacySession.read(applicationContext) } catch (e: Exception) { null }
-                    )
-                    "save" -> {
-                        try {
-                            LegacySession.save(
-                                applicationContext,
-                                call.argument<String>("uid") ?: "",
-                                call.argument<String>("email") ?: "",
-                                call.argument<String>("name") ?: "",
-                                call.argument<String>("refreshToken") ?: "",
-                            )
-                        } catch (_: Exception) {}
-                        result.success(true)
-                    }
-                    "clear" -> {
-                        try { LegacySession.clear(applicationContext) } catch (_: Exception) {}
-                        result.success(true)
-                    }
-                    else -> result.notImplemented()
-                }
-            }
-
         // Voice search through the system speech recogniser.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, voiceChannel)
             .setMethodCallHandler { call, result ->

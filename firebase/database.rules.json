@@ -4,24 +4,24 @@
       ".indexOn": ["packageName", "submittedBy"],
   ".read": true,
       "$appId": {
-        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true) || (!data.exists() && newData.child('submittedBy').val() === auth.token.email && newData.child('isApproved').val() === false) || (data.exists() && data.child('submittedBy').val() === auth.token.email && newData.child('isApproved').val() === data.child('isApproved').val()))",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (!data.exists() && newData.child('submittedBy').val() === auth.token.email && newData.child('isApproved').val() === false) || (data.exists() && data.child('submittedBy').val() === auth.token.email && newData.child('isApproved').val() === data.child('isApproved').val()))",
         "isSuspended": {
-          ".validate": "newData.isBoolean() && (newData.val() === data.val() || (!data.exists() && newData.val() === false) || (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true)))"
+          ".validate": "newData.isBoolean() && (newData.val() === data.val() || (!data.exists() && newData.val() === false) || (root.child('users').child(auth.uid).child('role').val() === 'admin'))"
         },
         "suspensionReason": {
-          ".validate": "newData.isString() && (newData.val() === data.val() || (!data.exists() && newData.val() === '') || (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true)))"
+          ".validate": "newData.isString() && (newData.val() === data.val() || (!data.exists() && newData.val() === '') || (root.child('users').child(auth.uid).child('role').val() === 'admin'))"
         },
         "isFeatured": {
-          ".validate": "newData.isBoolean() && (newData.val() === data.val() || (!data.exists() && newData.val() === false) || (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true)))"
+          ".validate": "newData.isBoolean() && (newData.val() === data.val() || (!data.exists() && newData.val() === false) || (root.child('users').child(auth.uid).child('role').val() === 'admin'))"
         },
         "isPopular": {
-          ".validate": "newData.isBoolean() && (newData.val() === data.val() || (!data.exists() && newData.val() === false) || (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true)))"
+          ".validate": "newData.isBoolean() && (newData.val() === data.val() || (!data.exists() && newData.val() === false) || (root.child('users').child(auth.uid).child('role').val() === 'admin'))"
         },
         "isRecent": {
-          ".validate": "newData.isBoolean() && (newData.val() === data.val() || (!data.exists() && newData.val() === false) || (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true)))"
+          ".validate": "newData.isBoolean() && (newData.val() === data.val() || (!data.exists() && newData.val() === false) || (root.child('users').child(auth.uid).child('role').val() === 'admin'))"
         },
         "isPremium": {
-          ".validate": "newData.isBoolean() && (newData.val() === data.val() || (!data.exists() && newData.val() === false) || (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true)))"
+          ".validate": "newData.isBoolean() && (newData.val() === data.val() || (!data.exists() && newData.val() === false) || (root.child('users').child(auth.uid).child('role').val() === 'admin'))"
         },
         "isOnHold": {
           ".validate": "newData.isBoolean()"
@@ -50,15 +50,15 @@
       ".read": "auth != null",
       "$userId": {
         ".read": "auth != null",
-        ".write": "auth != null && (auth.uid === $userId || root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))",
+        ".write": "auth != null && (auth.uid === $userId || root.child('users').child(auth.uid).child('role').val() === 'admin')",
         "role": {
-          ".validate": "newData.isString() && (newData.val() === 'user' || newData.val() === 'developer' || root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))"
+          ".validate": "newData.isString() && (newData.val() === 'user' || newData.val() === 'developer' || root.child('users').child(auth.uid).child('role').val() === 'admin')"
         },
         "isPremiumMember": {
-          ".validate": "newData.isBoolean() && (newData.val() === false || data.val() === true || root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))"
+          ".validate": "newData.isBoolean() && (newData.val() === false || data.val() === true || root.child('users').child(auth.uid).child('role').val() === 'admin')"
         },
         "isSuspended": {
-          ".validate": "newData.isBoolean() && (newData.val() === data.val() || (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true)) || (newData.val() === false && data.val() !== true))"
+          ".validate": "newData.isBoolean() && (newData.val() === data.val() || (root.child('users').child(auth.uid).child('role').val() === 'admin') || (newData.val() === false && data.val() !== true))"
         }
       }
     },
@@ -66,8 +66,8 @@
       ".indexOn": ["submittedBy", "packageName", "status"],
   ".read": "auth != null",
       "$submissionId": {
-        ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true) || (data.exists() && data.child('submittedBy').val() === auth.token.email))",
-        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true) || (!data.exists() && newData.child('submittedBy').val() === auth.token.email && newData.child('status').val() === 'Pending' && root.child('submissionLocks').child(newData.child('packageName').val().toLowerCase().replace('.', '_')).val() === auth.token.email) || (data.exists() && newData.exists() && data.child('submittedBy').val() === auth.token.email && newData.child('status').val() === data.child('status').val()) || (data.exists() && !newData.exists() && data.child('submittedBy').val() === auth.token.email && data.child('status').val() === 'Pending'))",
+        ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (data.exists() && data.child('submittedBy').val() === auth.token.email))",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (!data.exists() && newData.child('submittedBy').val() === auth.token.email && newData.child('status').val() === 'Pending' && root.child('submissionLocks').child(newData.child('packageName').val().toLowerCase().replace('.', '_')).val() === auth.token.email) || (data.exists() && newData.exists() && data.child('submittedBy').val() === auth.token.email && newData.child('status').val() === data.child('status').val()) || (data.exists() && !newData.exists() && data.child('submittedBy').val() === auth.token.email && data.child('status').val() === 'Pending'))",
         "packageName": {
           ".validate": "data.exists() || newData.val().matches(/^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+$/)"
         },
@@ -86,21 +86,21 @@
       }
     },
     "adminSecurity": {
-      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))"
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')",
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')"
     },
     "banners": {
       ".read": "auth != null",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))"
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')"
     },
     "collections": {
       ".read": "auth != null",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))"
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')"
     },
     "notices": {
       ".read": true,
       "$noticeId": {
-        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))"
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')"
       }
     },
     "terms_agreements": {
@@ -109,11 +109,11 @@
     },
     "app_policy": {
       ".read": true,
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))"
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')"
     },
     "premiumConfig": {
       ".read": true,
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))",
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')",
       "isFree": {
         ".read": true,
         ".write": false
@@ -137,11 +137,11 @@
     },
     "DarkStoreUpdate": {
       ".read": true,
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))"
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')"
     },
     "unityAdsConfig": {
       ".read": true,
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))",
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')",
       "enabled": {
         ".validate": "newData.isBoolean()"
       },
@@ -154,16 +154,16 @@
     },
     "notifierConfig": {
       ".read": true,
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))"
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')"
     },
     "maintenanceConfig": {
       ".read": true,
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))"
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')"
     },
     "auditLog": {
-      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))",
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')",
       "$logId": {
-        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))"
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')"
       }
     },
     "chats": {
@@ -223,7 +223,7 @@
       "messages": {
         ".read": "auth != null",
         "$msgId": {
-          ".write": "auth != null && ((!data.exists() && newData.child('senderId').val() === auth.uid) || (data.exists() && (data.child('senderId').val() === auth.uid || (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true)))))",
+          ".write": "auth != null && ((!data.exists() && newData.child('senderId').val() === auth.uid) || (data.exists() && (data.child('senderId').val() === auth.uid || (root.child('users').child(auth.uid).child('role').val() === 'admin'))))",
           ".validate": "!newData.exists() || !newData.child('text').exists() || (newData.child('text').isString() && newData.child('text').val().length <= 600)",
           "reactions": {
             "$rUid": {
@@ -236,79 +236,79 @@
     "submissionLocks": {
       ".read": "auth != null",
       "$pkg": {
-        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true) || (!data.exists() && newData.val() === auth.token.email) || (data.exists() && !newData.exists() && data.val() === auth.token.email))",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (!data.exists() && newData.val() === auth.token.email) || (data.exists() && !newData.exists() && data.val() === auth.token.email))",
         ".validate": "newData.isString()"
       }
     },
     "darkstoreReports": {
-      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))",
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')",
       "$reportId": {
-        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true) || (!data.exists() && newData.child('reporterUid').val() === auth.uid))",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (!data.exists() && newData.child('reporterUid').val() === auth.uid))",
         ".validate": "newData.hasChildren(['id','category','message','reporterUid','createdAt']) && newData.child('message').isString() && newData.child('message').val().length >= 10 && newData.child('message').val().length <= 1000 && newData.child('category').isString() && newData.child('category').val().length <= 30 && newData.child('createdAt').isNumber() && newData.child('createdAt').val() <= now + 300000"
       }
     },
     "referralCodes": {
-      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))"
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')",
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')"
     },
     "referrals": {
       ".indexOn": [
         "referrerUid"
       ],
-      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))",
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')",
       "$newUid": {
         ".read": "auth != null && (auth.uid === $newUid || data.child('referrerUid').val() === auth.uid)",
-        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))"
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')"
       }
     },
     "referralStats": {
-      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))",
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')",
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')",
       "$uid": {
         ".read": "auth != null && auth.uid === $uid"
       }
     },
     "deviceRegistry": {
-      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))"
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')",
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')"
     },
     "fraudAlerts": {
-      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))"
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')",
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')"
     },
     "fraudStrikes": {
-      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))",
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')",
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')",
       "$uid": {
         ".read": "auth != null && auth.uid === $uid"
       }
     },
     "userDevices": {
-      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))"
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')",
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')"
     },
     "deviceOwner": {
-      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))"
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')",
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')"
     },
     "deviceRedeemed": {
-      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))"
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')",
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')"
     },
     "premiumGrants": {
-      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))",
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')",
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')",
       "$uid": {
         ".read": "auth != null && auth.uid === $uid"
       }
     },
     "userFlags": {
-      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))"
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')",
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')"
     },
     "eventConfig": {
       ".read": true,
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))",
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')",
       "title": {
         ".validate": "newData.isString() && newData.val().length <= 120"
       },
@@ -322,7 +322,7 @@
     "appAds": {
       ".read": "auth != null",
       "$appId": {
-        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')",
         ".validate": "newData.hasChildren(['adsEnabled'])",
         "adsEnabled": {
           ".validate": "newData.isBoolean()"
@@ -346,16 +346,16 @@
     },
     "adsConfig": {
       ".read": "auth != null",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))"
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')"
     },
     "userUnlocks": {
       "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true)))",
+        ".read": "auth != null && (auth.uid === $uid || (root.child('users').child(auth.uid).child('role').val() === 'admin'))",
         ".write": false
       }
     },
     "adRewards": {
-      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))",
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')",
       ".write": false
     },
     "adRewardOids": {
@@ -363,7 +363,7 @@
       ".write": false
     },
     "adVerifyFailures": {
-      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || (auth.token.email === 'davidstha900@gmail.com' && auth.token.email_verified === true))",
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin')",
       ".write": false
     }
   }

@@ -255,6 +255,14 @@ class ImageHub {
   static int _active = 0;
   static const int _maxActive = 8;
 
+  /// Memo maps are an optimisation, not storage. Bound them so browsing a big
+  /// catalogue cannot pin thousands of entries for the whole session.
+  static const int _maxMemo = 4000;
+  static void _trimMemo() {
+    if (_ready.length > _maxMemo) _ready.clear();
+    if (dead.length > _maxMemo) dead.clear();
+  }
+
   /// Images whose proxy and direct fetch both failed this session.
   static final Set<String> dead = {};
 
@@ -291,7 +299,11 @@ class ImageHub {
     if (!ImageDisk.ready || !isNetworkImageUrl(u)) return null;
     for (final c in candidates(u, px)) {
       final f = ImageDisk.peek(c);
-      if (f != null) return _ready[key] = f;
+      if (f != null) {
+        _ready[key] = f;
+        _trimMemo();
+        return f;
+      }
     }
     return null;
   }
@@ -372,6 +384,7 @@ class ImageHub {
     } else {
       dead.add(job.key);
     }
+    _trimMemo();
     if (!job.done.isCompleted) job.done.complete(result);
   }
 

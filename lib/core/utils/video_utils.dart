@@ -1,3 +1,6 @@
+bool _validId(String s) =>
+    s.length == 11 && RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(s);
+
 /// Extract YouTube ID from common URL shapes.
 String? youtubeIdFromUrl(String url) {
   if (url.isEmpty) return null;
@@ -6,17 +9,20 @@ String? youtubeIdFromUrl(String url) {
     // youtu.be/ID
     if (uri.host.contains('youtu.be') && uri.pathSegments.isNotEmpty) {
       final id = uri.pathSegments.first;
-      if (id.length == 11) return id;
+      if (_validId(id)) return id;
     }
+    final youtubeHost = uri.host.toLowerCase().contains('youtube.com') ||
+        uri.host.toLowerCase().contains('youtu.be');
+    if (!youtubeHost) return null;
     // youtube.com/watch?v=ID
     final v = uri.queryParameters['v'];
-    if (v != null && v.length == 11) return v;
+    if (v != null && _validId(v)) return v;
     // /embed/ID /shorts/ID /live/ID /v/ID
     final segs = uri.pathSegments;
     for (var i = 0; i < segs.length - 1; i++) {
       if (['embed', 'shorts', 'live', 'v'].contains(segs[i]) &&
-          segs[i + 1].length >= 11) {
-        return segs[i + 1].substring(0, 11);
+          _validId(segs[i + 1])) {
+        return segs[i + 1];
       }
     }
   }
