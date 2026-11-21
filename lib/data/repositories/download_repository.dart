@@ -227,7 +227,7 @@ class DownloadRepository extends ChangeNotifier {
     void keepCurrent() {
       if (!current()) {
         throw DioException(
-          requestOptions: RequestOptions(path: url),
+          requestOptions: RequestOptions(path: app.apkUrl),
           type: DioExceptionType.cancel,
           message: 'Cancelled',
         );

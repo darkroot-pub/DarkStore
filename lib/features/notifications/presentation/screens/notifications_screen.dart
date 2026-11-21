@@ -61,7 +61,7 @@ class NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final noticesAsync = ref.watch(noticesProvider);
     final read = ref.watch(readNoticeIdsProvider);
 
