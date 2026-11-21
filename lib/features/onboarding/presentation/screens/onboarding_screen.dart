@@ -86,9 +86,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
     return PopScope(
       canPop: false,
-      onPopInvoked: (didPop) {
-        if (!didPop && _page > 0) _goTo(_page - 1);
-      },
+      // System back must not step the PageView backwards: returning from a
+      // permission dialog / system settings also fires a pop here, which used
+      // to drop the user from Permissions back to Language. Use the visible
+      // Back button for intentional navigation.
+      onPopInvoked: (_) {},
       child: Scaffold(
         body: StoreBackground(
           child: SafeArea(

@@ -196,6 +196,12 @@ UI/UX:
   spinners; localized empty states for filtered games and missing developers; Notifications cards
   follow light/dark tokens; verification callout is theme-aware.
 
+## 1p. Onboarding back-navigation fix (v17)
+Returning from a permission dialog or system settings fired the onboarding `PopScope`, which
+stepped the PageView backward (Permissions → Language). System back is now a no-op during the
+guide; the visible Back button remains the intentional way to move between pages.
+Version `6.1.4+608`.
+
 ## 1o. Onboarding redirect fix (v16)
 Fresh installs hit `GoException: redirect loop detected /login => /onboarding` because the
 first-run guard let `/onboarding` fall through to the generic login redirect. The guard now
