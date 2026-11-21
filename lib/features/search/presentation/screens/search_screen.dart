@@ -320,6 +320,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 style: TextStyle(color: Pal.ink, fontSize: 15.5),
                 decoration: InputDecoration(
                   border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  disabledBorder: InputBorder.none,
+                  errorBorder: InputBorder.none,
                   prefixIcon: Icon(Icons.search_rounded, color: Pal.sub, size: 22),
                   prefixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 0),
                   hintText: cfg.hint.isNotEmpty ? cfg.hint : ref.tr('search_hint'),
