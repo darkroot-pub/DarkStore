@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../navigation/app_router.dart';
 import '../../widgets/agreement_screen.dart';
+import 'onboarding_gate.dart';
 import 'terms_service.dart';
 
 /// Shows the Terms & Community Agreement AFTER sign-in / sign-up (and on a later start
@@ -33,10 +34,17 @@ class AgreementGate {
       final uid = user.uid;
       final terms = TermsService();
 
-      // Wait until the app has left the splash / login page and a screen is showing.
-      for (var i = 0; i < 80; i++) {
+      // Wait until the first-run guide is finished and a real screen is showing;
+      // otherwise the required terms page would cover the onboarding flow.
+      for (var i = 0; i < 600; i++) {
         final loc = appRouter.routeInformationProvider.value.uri.path;
-        if (loc != '/splash' && loc != '/' && loc != '/onboarding' && loc != '/login') break;
+        if (OnboardingGate.completed.value &&
+            loc != '/splash' &&
+            loc != '/' &&
+            loc != '/onboarding' &&
+            loc != '/login') {
+          break;
+        }
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
       await Future<void>.delayed(const Duration(milliseconds: 250));

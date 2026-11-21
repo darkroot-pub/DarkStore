@@ -199,7 +199,8 @@ UI/UX:
 ## 1n. First-run setup guide (v15)
 New `/onboarding` route shown once on a fresh install, between the splash and login gates:
 - `core/services/onboarding_gate.dart`: synchronous first-run flag (`pref_onboarding_done`) loaded
-  during boot, so the router redirect never flashes the wrong page. Existing installs see no guide.
+  during boot, so the router redirect never flashes the wrong page. Installs without a saved
+  flag (including upgrades) see the guide once, then it never returns.
 - Four steps: welcome, language selection (English / नेपाली / हिन्दी), permission setup
   (notifications, optional background activity, install-unknown-apps shortcut) and a short
   "how to use" guide (find, download/install, manage/chat). Back/Skip/Next/Explore controls,

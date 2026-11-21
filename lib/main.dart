@@ -252,10 +252,17 @@ class _DarkStoreAppState extends ConsumerState<DarkStoreApp>
   Future<void> _bootstrapDialogs() async {
     // Start the event lookup right away; it never delays the app.
     final eventFuture = EventService.instance.fetchOpenEvent();
-    // Wait until the splash has handed over to the home screen.
-    for (var i = 0; i < 50; i++) {
+    // Wait until the splash has handed over AND the first-run guide is done.
+    // Onboarding can take a while (language + permissions + tour), so dialogs
+    // must not appear on top of it after a fixed timeout.
+    for (var i = 0; i < 600; i++) {
       final loc = appRouter.routeInformationProvider.value.uri.path;
-      if (loc != '/splash' && loc != '/' && loc != '/onboarding') break;
+      if (OnboardingGate.completed.value &&
+          loc != '/splash' &&
+          loc != '/' &&
+          loc != '/onboarding') {
+        break;
+      }
       await Future.delayed(const Duration(milliseconds: 100));
     }
     await Future.delayed(const Duration(milliseconds: 250));
