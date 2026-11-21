@@ -196,6 +196,12 @@ UI/UX:
   spinners; localized empty states for filtered games and missing developers; Notifications cards
   follow light/dark tokens; verification callout is theme-aware.
 
+## 1o. Onboarding redirect fix (v16)
+Fresh installs hit `GoException: redirect loop detected /login => /onboarding` because the
+first-run guard let `/onboarding` fall through to the generic login redirect. The guard now
+returns `null` on `/onboarding` while the flag is false; it only forwards to login/home after
+the guide is finished. Version `6.1.3+607`.
+
 ## 1n. First-run setup guide (v15)
 New `/onboarding` route shown once on a fresh install, between the splash and login gates:
 - `core/services/onboarding_gate.dart`: synchronous first-run flag (`pref_onboarding_done`) loaded

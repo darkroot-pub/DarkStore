@@ -92,11 +92,15 @@ final appRouter = GoRouter(
     final loc = state.matchedLocation;
     if (loc == '/splash') return null; // splash decides how to open
     // First run: show the language / permission / how-to guide before login.
-    if (!OnboardingGate.completed.value && loc != '/onboarding') return '/onboarding';
+    // Returning null on /onboarding is essential: the generic login redirect
+    // below would otherwise bounce back and GoRouter reports a redirect loop.
+    if (!OnboardingGate.completed.value) {
+      return loc == '/onboarding' ? null : '/onboarding';
+    }
     // Before Firebase has answered, the saved snapshot of the last signed-in user
     // decides (optimistic: open Home at once). Firebase then confirms or corrects it.
     final loggedIn = SessionStore.isLoggedIn;
-    if (OnboardingGate.completed.value && loc == '/onboarding') {
+    if (loc == '/onboarding') {
       return loggedIn ? '/apps' : '/login';
     }
     if (!loggedIn) return loc == '/login' ? null : '/login';
