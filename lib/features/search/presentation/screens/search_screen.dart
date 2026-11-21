@@ -45,6 +45,7 @@ class SearchScreen extends ConsumerStatefulWidget {
 class _SearchScreenState extends ConsumerState<SearchScreen> {
   final _ctrl = TextEditingController();
   final _focus = FocusNode();
+  bool _searchFocused = false;
   String _query = '';
   Timer? _debounce;
   Timer? _logTimer;
@@ -69,6 +70,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   @override
   void initState() {
     super.initState();
+    _focus.addListener(() {
+      if (mounted) setState(() => _searchFocused = _focus.hasFocus);
+    });
     SearchHistory.load().then((l) {
       if (mounted) setState(() => _history = l);
     });
@@ -288,9 +292,27 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             icon: const Icon(Icons.arrow_back_ios_new, size: 20),
           ),
           Expanded(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              decoration: BoxDecoration(color: Pal.surface, borderRadius: BorderRadius.circular(28)),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOut,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: Pal.surface,
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(
+                  color: _searchFocused ? Pal.accent : Pal.soft,
+                  width: _searchFocused ? 1.6 : 1,
+                ),
+                boxShadow: _searchFocused
+                    ? [
+                        BoxShadow(
+                          color: Pal.accent.withOpacity(.18),
+                          blurRadius: 14,
+                          offset: const Offset(0, 4),
+                        ),
+                      ]
+                    : const [],
+              ),
               child: TextField(
                 controller: _ctrl,
                 focusNode: _focus,
@@ -298,6 +320,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 style: TextStyle(color: Pal.ink, fontSize: 15.5),
                 decoration: InputDecoration(
                   border: InputBorder.none,
+                  prefixIcon: Icon(Icons.search_rounded, color: Pal.sub, size: 22),
+                  prefixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 0),
                   hintText: cfg.hint.isNotEmpty ? cfg.hint : ref.tr('search_hint'),
                   hintStyle: TextStyle(color: Pal.mute, fontSize: 15),
                   isDense: true,
@@ -505,6 +529,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final tr = ref.tr;
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+      cacheExtent: 200,
+      addAutomaticKeepAlives: false,
       itemCount: hits.length + 1 + (loading ? 1 : 0),
       separatorBuilder: (_, i) => SizedBox(height: i == 0 ? 2 : 10),
       itemBuilder: (_, i) {

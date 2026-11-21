@@ -7,18 +7,23 @@ class AppLanguage {
   final String code;
   final String nativeName;
   final String englishName;
-  const AppLanguage(this.code, this.nativeName, this.englishName);
+  /// Speech-recognition locale for this language (used by VoiceSearchService).
+  final String speechLocale;
+  const AppLanguage(this.code, this.nativeName, this.englishName,
+      {this.speechLocale = 'en-US'});
 }
 
-/// Languages offered in Settings and the first-run guide.
+/// Single source of truth for the language list. Adding a language means
+/// adding ONE row here; the translation index and the speech locale derive
+/// from it (see L10n.get and VoiceSearchService.localeFor).
 const List<AppLanguage> kLanguages = [
-  AppLanguage('en', 'English', 'English'),
-  AppLanguage('ne', 'नेपाली', 'Nepali'),
-  AppLanguage('hi', 'हिन्दी', 'Hindi'),
-  AppLanguage('de', 'Deutsch', 'German'),
-  AppLanguage('bn', 'বাংলা', 'Bengali'),
-  AppLanguage('ja', '日本語', 'Japanese'),
-  AppLanguage('ru', 'Русский', 'Russian'),
+  AppLanguage('en', 'English', 'English', speechLocale: 'en-US'),
+  AppLanguage('ne', 'नेपाली', 'Nepali', speechLocale: 'ne-NP'),
+  AppLanguage('hi', 'हिन्दी', 'Hindi', speechLocale: 'hi-IN'),
+  AppLanguage('de', 'Deutsch', 'German', speechLocale: 'de-DE'),
+  AppLanguage('bn', 'বাংলা', 'Bengali', speechLocale: 'bn-BD'),
+  AppLanguage('ja', '日本語', 'Japanese', speechLocale: 'ja-JP'),
+  AppLanguage('ru', 'Русский', 'Russian', speechLocale: 'ru-RU'),
 ];
 
 /// Translation lookup. Mirrors the Kotlin `L10n.get` behaviour:
@@ -34,16 +39,11 @@ class L10n {
   static String get(String key, String lang) {
     final row = kTranslations[key];
     if (row == null || row.isEmpty) return key;
-    final idx = switch (lang) {
-      'ne' => 1,
-      'hi' => 2,
-      'de' => 3,
-      'bn' => 4,
-      'ja' => 5,
-      'ru' => 6,
-      _ => 0,
-    };
-    final v = idx < row.length ? row[idx] : '';
+    // Derive the column index from kLanguages so the list order and the
+    // translation table can never drift apart.
+    final idx = kLanguages.indexWhere((l) => l.code == lang);
+    final i = idx < 0 ? 0 : idx;
+    final v = i < row.length ? row[i] : '';
     return v.trim().isEmpty ? row[0] : v;
   }
 

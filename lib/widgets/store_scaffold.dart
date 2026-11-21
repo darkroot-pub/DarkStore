@@ -473,7 +473,8 @@ class AppTileCard extends ConsumerWidget {
       );
     }
 
-    return Semantics(
+    return RepaintBoundary(
+      child: Semantics(
       button: onTap != null,
       label: subtitle.isEmpty ? name : '$name, $subtitle',
       excludeSemantics: true,
@@ -571,6 +572,7 @@ class AppTileCard extends ConsumerWidget {
             ),
           ),
         ),
+      ),
       ),
     );
   }

@@ -40,6 +40,18 @@ class BootSplash extends StatelessWidget {
               ]),
               style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: 1),
             ),
+            const SizedBox(height: 28),
+            SizedBox(
+              width: 120,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: const LinearProgressIndicator(
+                  minHeight: 3,
+                  backgroundColor: Color(0x33FFFFFF),
+                  valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF6CB6FF)),
+                ),
+              ),
+            ),
           ]),
         ),
       ),
