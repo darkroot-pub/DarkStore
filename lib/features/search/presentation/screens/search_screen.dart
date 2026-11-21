@@ -319,11 +319,20 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 textInputAction: TextInputAction.search,
                 style: TextStyle(color: Pal.ink, fontSize: 15.5),
                 decoration: InputDecoration(
+                  // The global theme sets filled:true with a white fill. With
+                  // InputBorder.none (zero corner radius) that fill paints as a
+                  // square rectangle poking out of our rounded container.
+                  // Turn it off so only the AnimatedContainer draws a surface.
+                  filled: false,
+                  fillColor: Colors.transparent,
+                  hoverColor: Colors.transparent,
+                  focusColor: Colors.transparent,
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
                   focusedBorder: InputBorder.none,
                   disabledBorder: InputBorder.none,
                   errorBorder: InputBorder.none,
+                  focusedErrorBorder: InputBorder.none,
                   prefixIcon: Icon(Icons.search_rounded, color: Pal.sub, size: 22),
                   prefixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 0),
                   hintText: cfg.hint.isNotEmpty ? cfg.hint : ref.tr('search_hint'),
