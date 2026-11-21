@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/state/perf_settings.dart';
-import '../../../../data/orion/orion_logic.dart';
 import '../../../../data/orion/orion_models.dart';
 import '../../../../theme/palette.dart';
 import 'orion_motion.dart';

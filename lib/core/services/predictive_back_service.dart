@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
-import 'package:go_router/go_router.dart';
 import '../../navigation/app_router.dart';
 
 /// Service to handle Android predictive back gesture.

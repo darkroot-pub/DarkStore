@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../navigation/app_router.dart' show ActiveBranch;
 import '../../../../core/l10n/l10n.dart';
-import '../../../../data/datasources/fdroid_datasource.dart';
 import '../../../../data/models/app_model.dart';
 import '../../../../theme/palette.dart';
 import '../../../../core/utils/providers.dart';

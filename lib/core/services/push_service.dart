@@ -14,7 +14,6 @@ import 'onboarding_gate.dart';
 import 'chat_push_state.dart';
 import '../../data/datasources/supabase_extra_datasource.dart';
 import '../../data/supabase/sb.dart';
-import '../../data/models/user_model.dart';
 
 /// Client side of the DarkStore notifier worker.
 /// - Saves FCM token → users/{uid}/fcmToken (needed for chat + targeted pushes)

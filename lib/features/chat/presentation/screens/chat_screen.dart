@@ -7,7 +7,6 @@ import '../../../../data/datasources/supabase_extra_datasource.dart';
 import '../../../../data/models/chat_preview_model.dart';
 import '../../../../data/models/user_model.dart';
 import '../../../../widgets/error_view.dart';
-import '../../../../widgets/home_skeleton.dart';
 import '../../../../widgets/skeleton.dart';
 import '../../../../widgets/feature_off_view.dart';
 import '../../../../core/state/announce_provider.dart';

@@ -10,7 +10,6 @@ import '../core/state/announce_provider.dart';
 import '../core/state/premium_providers.dart';
 import '../data/models/app_box_config.dart';
 import '../core/utils/providers.dart';
-import '../theme/app_theme.dart';
 import '../theme/palette.dart';
 import 'tappable.dart';
 

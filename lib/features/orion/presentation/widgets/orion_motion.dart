@@ -3,12 +3,10 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shimmer/shimmer.dart';
 
 import '../../../../core/utils/image_cache.dart';
-import '../../../../core/utils/image_url.dart';
 import '../../../../core/state/perf_settings.dart';
 import '../../../../widgets/smart_image.dart';
 import '../../../../data/orion/orion_logic.dart';

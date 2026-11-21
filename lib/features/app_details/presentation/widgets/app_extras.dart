@@ -3,7 +3,6 @@ import '../../../../widgets/net_image.dart';
 import '../../../../widgets/html_text.dart';
 import '../../../../widgets/link_text.dart' show LinkText;
 import 'dart:convert';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

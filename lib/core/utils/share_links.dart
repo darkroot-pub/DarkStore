@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 
 /// Matches Kotlin ShareLinks.kt
 class ShareLinks {

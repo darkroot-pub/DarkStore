@@ -1,17 +1,11 @@
 import 'dart:async';
-import '../../../../core/services/suspension_gate.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'email_verification_screen.dart';
 import '../../../../navigation/app_router.dart' show rootNavigatorKey;
 import 'package:go_router/go_router.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/services/auth_service.dart';
-import '../../../../core/services/device_guard_service.dart';
 import '../../../../core/session/session_store.dart';
-import '../../../../core/services/push_service.dart';
 import '../../../../widgets/app_dialog.dart';
 import '../../../../core/errors/app_error.dart';
 

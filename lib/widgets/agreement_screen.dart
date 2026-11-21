@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'popup_frame.dart';
 import 'app_dialog.dart';
 import 'package:flutter/services.dart';
-import '../core/services/terms_service.dart';
 import '../theme/palette.dart';
 
 /// One numbered part of the agreement.
