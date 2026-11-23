@@ -6,14 +6,9 @@ import 'package:darkroot/widgets/home_source_bar.dart';
 void main() {
   group('HomeSource', () {
     test('worker ids and section visibility', () {
-      expect(HomeSource.all.code, -1);
       expect(HomeSource.darkstore.code, 0);
       expect(HomeSource.orion.code, 1);
       expect(HomeSource.fdroid.code, 2);
-
-      expect(HomeSource.all.isStore, isTrue);
-      expect(HomeSource.all.isOrion, isTrue);
-      expect(HomeSource.all.isFdroid, isTrue);
 
       expect(HomeSource.darkstore.isStore, isTrue);
       expect(HomeSource.darkstore.isOrion, isFalse);
@@ -30,18 +25,18 @@ void main() {
 
     test('labels are stable', () {
       expect(HomeSource.values.map((s) => s.label).toList(),
-          ['All', 'DarkStore', 'Orion', 'F-Droid']);
+          ['DarkStore', 'Orion', 'F-Droid']);
     });
   });
 
   group('source UI', () {
-    testWidgets('bar shows four source tabs and reports taps',
+    testWidgets('bar shows source tabs and reports taps',
         (tester) async {
-      HomeSource picked = HomeSource.all;
+      HomeSource picked = HomeSource.darkstore;
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(
           body: HomeSourceBar(
-            selected: HomeSource.all,
+            selected: HomeSource.darkstore;
             counts: const {
               HomeSource.orion: 42,
               HomeSource.fdroid: 1200,
