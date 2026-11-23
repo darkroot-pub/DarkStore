@@ -420,7 +420,11 @@ class _Worker {
 
     List<ShelfData> shelves;
     var bundles = <BundleData>[];
-    if (category == 'All') {
+    if (source == 0) {
+      // The DarkStore page is built from DarkStore's own shelves in Home; the generated
+      // catalogue shelves / bundles belong to Orion and F-Droid only (nothing is computed here).
+      shelves = const <ShelfData>[];
+    } else if (category == 'All') {
       shelves = mixShelves(
         buildCategoryShelves(ds: dsC, orion: orC, fd: fdC),
         buildThemedShelves(ds: dsC, orion: orC, fd: fdC),

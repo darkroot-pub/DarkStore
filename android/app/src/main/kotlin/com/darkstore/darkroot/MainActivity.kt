@@ -29,6 +29,38 @@ class MainActivity : FlutterActivity() {
     private var backInvokedCallback: OnBackInvokedCallback? = null
     private var isBackCallbackRegistered = false
 
+    companion object {
+        private var crashLogInstalled = false
+    }
+
+    /// Writes an Android-level crash (with its stack trace) to a small file just before the
+    /// process dies; the Dart CrashReporter sends it on the next start.
+    private fun installCrashLog() {
+        if (crashLogInstalled) return
+        crashLogInstalled = true
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        val file = java.io.File(applicationContext.filesDir, "ds_native_crash.txt")
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            try {
+                val sw = java.io.StringWriter()
+                error.printStackTrace(java.io.PrintWriter(sw))
+                val rt = Runtime.getRuntime()
+                val usedMb = (rt.totalMemory() - rt.freeMemory()) / 1048576
+                file.writeText(
+                    "thread=${thread.name} heapUsedMb=$usedMb heapMaxMb=${rt.maxMemory() / 1048576}\n" +
+                        sw.toString().take(6000)
+                )
+            } catch (ignored: Throwable) {
+            }
+            previous?.uncaughtException(thread, error)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        installCrashLog()
+        super.onCreate(savedInstanceState)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 

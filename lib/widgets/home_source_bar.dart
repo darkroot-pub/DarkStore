@@ -8,28 +8,24 @@ import 'source_logo.dart';
 /// state layer stays free of Flutter widget dependencies.
 extension HomeSourceStyle on HomeSource {
   IconData get icon => switch (this) {
-        HomeSource.all => Icons.apps_rounded,
         HomeSource.darkstore => Icons.local_mall_rounded,
         HomeSource.orion => Icons.public_rounded,
         HomeSource.fdroid => Icons.android_rounded,
       };
 
   Color get color => switch (this) {
-        HomeSource.all => const Color(0xFF00A8C5),
         HomeSource.darkstore => const Color(0xFF4F7CE0),
         HomeSource.orion => const Color(0xFF7C4DFF),
         HomeSource.fdroid => const Color(0xFF2E9E5B),
       };
 
   String get assetName => switch (this) {
-        HomeSource.all => 'all',
         HomeSource.darkstore => 'darkstore',
         HomeSource.orion => 'orion',
         HomeSource.fdroid => 'fdroid',
       };
 
   String get blurb => switch (this) {
-        HomeSource.all => 'Everything from every catalogue',
         HomeSource.darkstore => 'Featured apps from the DarkStore community',
         HomeSource.orion => 'Open-source apps from the Orion catalogue',
         HomeSource.fdroid => 'Free & open-source apps from F-Droid and IzzyOnDroid',
@@ -43,7 +39,7 @@ String _compactCount(int? n) {
 }
 
 /// A single, segmented "browse by source" control for the top of Home.
-/// Four fixed options, each with its own brand colour, icon and app count.
+/// Three fixed options, each with its own brand colour, icon and app count.
 class HomeSourceBar extends StatelessWidget {
   final HomeSource selected;
   final Map<HomeSource, int> counts;

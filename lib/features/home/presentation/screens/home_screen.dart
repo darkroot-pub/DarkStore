@@ -17,7 +17,7 @@ import '../../../../data/orion/orion_models.dart';
 import '../../../orion/presentation/widgets/orion_sections.dart';
 import '../../../orion/presentation/widgets/orion_motion.dart';
 import '../../../../widgets/category_shelves.dart';
-import '../../../../widgets/app_bundles.dart';
+import '../../../../widgets/ds_app_row.dart';
 import '../../../../widgets/home_banners.dart';
 import '../../../../widgets/home_skeleton.dart';
 import '../../../../core/state/source_settings.dart';
@@ -49,7 +49,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   /// Which data source this section of Home is showing. Switching it swaps in a
   /// feed built by the catalogue worker for that source only.
-  HomeSource _source = HomeSource.all;
+  HomeSource _source = HomeSource.darkstore;
+
+  /// Sort of the DarkStore "All apps" list: 0 newest, 1 top rated, 2 A-Z.
+  int _dsSort = 0;
 
   /// Bumped on every category pick; list rows and shelves get new reveal ids,
   /// so their entrance animation replays each time instead of only once.
@@ -114,8 +117,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     );
   }
 
-  /// Shared source switch so "All", the disabled view and the main feed all
-  /// show the same control in the same place.
+  /// Shared source switch so the disabled view and the main feed show the same control in the
+  /// same place.
   Widget _sourceBar(
     List<AppModel> apps,
     Map<HomeSource, int> counts, {
@@ -125,7 +128,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     return HomeSourceBar(
       selected: _source,
       counts: {
-        HomeSource.all: apps.length,
         HomeSource.darkstore: apps.length,
         ...counts,
       },
@@ -173,10 +175,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         (_source == HomeSource.fdroid && !fdOn);
     // No "loading" box anywhere: the catalogue grows silently. A quiet placeholder appears only
     // when the selected source is on, nothing is cached yet, and the wait is longer than half a second.
-    final waitingForSources = feed == null &&
-        (_source == HomeSource.all
-            ? (orionOn || fdOn)
-            : (_source == HomeSource.orion ? orionOn : fdOn));
+    final waitingForSources =
+        feed == null && !_source.isStore && (_source == HomeSource.orion ? orionOn : fdOn);
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -220,6 +220,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   : dsOnly.where((a) => a.isRecent).toList();
               final recommended =
                   featured.isNotEmpty ? featured : popular.take(8).toList();
+              // Every public DarkStore app of the picked category, in the picked order
+              final storeList = [...dsOnly];
+              int byName(AppModel a, AppModel b) =>
+                  a.name.toLowerCase().compareTo(b.name.toLowerCase());
+              switch (_dsSort) {
+                case 1:
+                  storeList.sort((a, b) {
+                    final r = b.rating.compareTo(a.rating);
+                    return r != 0 ? r : byName(a, b);
+                  });
+                  break;
+                case 2:
+                  storeList.sort(byName);
+                  break;
+                default:
+                  storeList.sort((a, b) {
+                    final r = b.addedAt.compareTo(a.addedAt);
+                    return r != 0 ? r : byName(a, b);
+                  });
+              }
 
               return FeedFade(
                 hidden: feedHidden,
@@ -398,17 +418,59 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     SliverToBoxAdapter(child: SectionTitle(layout.title('free', ref.tr('sec_free')))),
                     _hList(recent.take(12).toList(), from: 'recent'),
                   ],
-                  // Order: DarkStore first, then bundles, then Orion, then catalogue shelves.
-                  if (_source.isStore &&
-                      feed != null &&
-                      _category == 'All' &&
-                      feed.bundles.isNotEmpty)
+                  // ── All DarkStore apps (the end of the DarkStore page) ───────────────
+                  if (_source.isStore) ...[
                     SliverToBoxAdapter(
-                      child: Reveal(
-                        id: 'home-bundles-$_catEpoch',
-                        child: AppBundlesSection(bundles: feed.bundles),
+                      child: SectionTitle(_category == 'All'
+                          ? 'All apps · ${storeList.length}'
+                          : '$_category · ${storeList.length}'),
+                    ),
+                    SliverToBoxAdapter(
+                      child: DsSortBar(
+                        selected: _dsSort,
+                        onChanged: (v) => setState(() => _dsSort = v),
                       ),
                     ),
+                    if (storeList.isEmpty)
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
+                          child: Text(
+                            'No DarkStore apps in this category yet.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: Pal.sub, fontSize: 13),
+                          ),
+                        ),
+                      )
+                    else
+                      SliverList(
+                        delegate: SliverChildBuilderDelegate(
+                          (context, i) {
+                            final app = storeList[i];
+                            final hero = 'all-${app.id}';
+                            return Reveal(
+                              id: 'ds-row-$_catEpoch-$_dsSort-${app.id}',
+                              index: i,
+                              child: DsAppRow(
+                                app: app,
+                                heroTag: hero,
+                                onTap: () => context.push('/app/${app.id}', extra: hero),
+                              ),
+                            );
+                          },
+                          childCount: storeList.length,
+                          addAutomaticKeepAlives: false,
+                          findChildIndexCallback: (k) {
+                            if (k is ValueKey<String>) {
+                              final j = storeList.indexWhere(
+                                  (a) => 'reveal|ds-row-$_catEpoch-$_dsSort-${a.id}' == k.value);
+                              return j < 0 ? null : j;
+                            }
+                            return null;
+                          },
+                        ),
+                      ),
+                  ],
                   // ── Orion section ──────────────────────────────────────────────────
                   if (_source.isOrion &&
                       feed != null &&
@@ -420,18 +482,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   if (_source.isOrion && feed != null && _category == 'All')
                     ..._orionSections(context, ref, feed.orion),
                   // ── Catalogue shelves (scoped to the selected source) ────────────
-                  if (feed != null && feed.shelves.isNotEmpty) ...[
+                  if (!_source.isStore && feed != null && feed.shelves.isNotEmpty) ...[
                     if (_source == HomeSource.fdroid)
                       const SliverToBoxAdapter(
                         child: SourceSectionHeader(source: HomeSource.fdroid),
-                      )
-                    else if (_source == HomeSource.all)
-                      const SliverToBoxAdapter(
-                        child: SourceSectionHeader(
-                          source: HomeSource.all,
-                          title: 'Browse every catalogue',
-                          subtitle: 'DarkStore · Orion · F-Droid',
-                        ),
                       ),
                     // One lazy list: only the shelves near the screen are built (before, every
                     // shelf of a 5,000-app catalogue was built at once, which froze the app).

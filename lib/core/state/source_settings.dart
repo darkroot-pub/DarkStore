@@ -49,25 +49,24 @@ final orionEnabledProvider = StateProvider<bool>((ref) => SourceSettings.orion.v
 final fdroidEnabledProvider = StateProvider<bool>((ref) => SourceSettings.fdroid.value);
 
 /// A source section on Home. [code] is the worker's source id:
-/// -1 = all sources, 0 = DarkStore, 1 = Orion, 2 = F-Droid.
-enum HomeSource { all, darkstore, orion, fdroid }
+/// 0 = DarkStore, 1 = Orion, 2 = F-Droid. (There is no mixed "All" section any more: each
+/// source has its own clearly separated page.)
+enum HomeSource { darkstore, orion, fdroid }
 
 extension HomeSourceX on HomeSource {
   int get code => switch (this) {
-        HomeSource.all => -1,
         HomeSource.darkstore => 0,
         HomeSource.orion => 1,
         HomeSource.fdroid => 2,
       };
 
   String get label => switch (this) {
-        HomeSource.all => 'All',
         HomeSource.darkstore => 'DarkStore',
         HomeSource.orion => 'Orion',
         HomeSource.fdroid => 'F-Droid',
       };
 
-  bool get isStore => this == HomeSource.all || this == HomeSource.darkstore;
-  bool get isOrion => this == HomeSource.all || this == HomeSource.orion;
-  bool get isFdroid => this == HomeSource.all || this == HomeSource.fdroid;
+  bool get isStore => this == HomeSource.darkstore;
+  bool get isOrion => this == HomeSource.orion;
+  bool get isFdroid => this == HomeSource.fdroid;
 }

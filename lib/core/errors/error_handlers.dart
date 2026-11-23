@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/l10n.dart';
 import 'app_error.dart';
+import '../services/crash_reporter.dart';
 import '../services/net_service.dart';
 
 /// Installed once at start-up. Two jobs:
@@ -19,14 +20,22 @@ void installGlobalErrorHandlers() {
     } else {
       FlutterError.presentError(details);
     }
-    if (isNetworkError(details.exception)) Net.reportNetworkError();
+    if (isNetworkError(details.exception)) {
+      Net.reportNetworkError();
+    } else {
+      CrashReporter.instance.record(details.exception, details.stack);
+    }
   };
 
   // Errors thrown outside Flutter's own callbacks (un-awaited futures, streams).
   // Returning true means "handled": the app keeps running.
   WidgetsBinding.instance.platformDispatcher.onError = (error, stack) {
     debugPrint('Unhandled error: $error\n$stack');
-    if (isNetworkError(error)) Net.reportNetworkError();
+    if (isNetworkError(error)) {
+      Net.reportNetworkError();
+    } else {
+      CrashReporter.instance.record(error, stack);
+    }
     return true;
   };
 

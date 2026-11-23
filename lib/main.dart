@@ -28,6 +28,7 @@ import 'core/state/settings_providers.dart';
 import 'core/state/premium_providers.dart';
 import 'core/state/source_settings.dart';
 import 'core/catalog/ingest_gate.dart';
+import 'core/services/crash_reporter.dart';
 import 'core/utils/providers.dart';
 import 'core/services/app_prefs.dart';
 import 'core/services/deep_link_service.dart';
@@ -152,6 +153,11 @@ Future<void> _backgroundInit() async {
   await SchedulerBinding.instance.endOfFrame;
   await Future<void>.delayed(const Duration(milliseconds: 350));
   Net.start();
+  // crash / low-memory reporting (see core/services/crash_reporter.dart)
+  unawaited(CrashReporter.instance.init());
+  appRouter.routeInformationProvider.addListener(() {
+    CrashReporter.instance.screen = appRouter.routeInformationProvider.value.uri.toString();
+  });
   // Firebase's own answer about the saved login (usually a few ms). Nothing
   // else is converted or restored any more: the old Kotlin session is gone.
   try {
