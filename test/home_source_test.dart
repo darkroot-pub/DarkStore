@@ -30,13 +30,13 @@ void main() {
   });
 
   group('source UI', () {
-    testWidgets('bar shows source tabs and reports taps',
+    testWidgets('bar shows three source tabs and reports taps',
         (tester) async {
       HomeSource picked = HomeSource.darkstore;
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(
           body: HomeSourceBar(
-            selected: HomeSource.darkstore;
+            selected: HomeSource.darkstore,
             counts: const {
               HomeSource.orion: 42,
               HomeSource.fdroid: 1200,
