@@ -21,6 +21,7 @@ import '../../../../widgets/app_bundles.dart';
 import '../../../../widgets/home_banners.dart';
 import '../../../../widgets/home_skeleton.dart';
 import '../../../../core/state/source_settings.dart';
+import '../../../../widgets/home_source_bar.dart';
 import '../../../../widgets/new_arrivals.dart';
 import '../../../../widgets/updates_deck.dart';
 import '../../../../core/catalog/catalog_providers.dart';
@@ -46,6 +47,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     with FeedScroll<HomeScreen> {
   String _category = 'All';
 
+  /// Which data source this section of Home is showing. Switching it swaps in a
+  /// feed built by the catalogue worker for that source only.
+  HomeSource _source = HomeSource.all;
+
   /// Bumped on every category pick; list rows and shelves get new reveal ids,
   /// so their entrance animation replays each time instead of only once.
   int _catEpoch = 0;
@@ -60,6 +65,76 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   void dispose() {
     disposeFeedScroll();
     super.dispose();
+  }
+
+  /// Switching source is a pure view change: the feed provider is re-keyed and
+  /// the worker answers with only that source's apps. Scroll up first so the
+  /// new section never appears halfway down the old one.
+  Future<void> _pickSource(HomeSource source) async {
+    if (source == _source) return;
+    if (feedScroll.hasClients && feedScroll.offset > 8) {
+      await feedScroll.animateTo(
+        0,
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+      );
+    }
+    if (!mounted) return;
+    setState(() => _source = source);
+  }
+
+  /// Source bar + a helpful card for a source that is currently switched off.
+  Widget _disabledView(
+    BuildContext context,
+    WidgetRef ref,
+    List<AppModel> apps, {
+    required bool orionOn,
+    required bool fdOn,
+  }) {
+    return FeedFade(
+      hidden: feedHidden,
+      child: ListView(
+        physics: const BouncingScrollPhysics(
+            parent: AlwaysScrollableScrollPhysics()),
+        children: [
+          _sourceBar(apps, const {}, orionOn: orionOn, fdOn: fdOn),
+          SourceDisabledCard(
+            source: _source,
+            onEnable: () async {
+              await setSourceEnabled(
+                ref,
+                orion: _source == HomeSource.orion ? true : null,
+                fdroid: _source == HomeSource.fdroid ? true : null,
+              );
+            },
+          ),
+          const SizedBox(height: 110),
+        ],
+      ),
+    );
+  }
+
+  /// Shared source switch so "All", the disabled view and the main feed all
+  /// show the same control in the same place.
+  Widget _sourceBar(
+    List<AppModel> apps,
+    Map<HomeSource, int> counts, {
+    required bool orionOn,
+    required bool fdOn,
+  }) {
+    return HomeSourceBar(
+      selected: _source,
+      counts: {
+        HomeSource.all: apps.length,
+        HomeSource.darkstore: apps.length,
+        ...counts,
+      },
+      enabled: {
+        HomeSource.orion: orionOn,
+        HomeSource.fdroid: fdOn,
+      },
+      onChanged: _pickSource,
+    );
   }
 
   @override
@@ -82,16 +157,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     // Orion sections). Until that arrives, DarkStore's own content is already on screen.
     // Each category has its own provider instance (it starts empty). Remember the last answer per
     // category so switching back is instant and the shelves never vanish while it reloads.
+    final orionOn = ref.watch(orionEnabledProvider);
+    final fdOn = ref.watch(fdroidEnabledProvider);
+    // One feed per (category, source). The worker only ever sends back apps from
+    // that source, so each section of Home is genuinely separate.
+    final feedKey = (category: _category, source: _source.code);
     // Watch only the feed's fingerprint: a background refresh that brings the same content (or a
     // loading flicker of the provider) does not rebuild Home. The data itself is read, not watched.
-    ref.watch(homeFeedProvider(_category).select((a) => a.valueOrNull?.signature));
-    final fresh = ref.read(homeFeedProvider(_category)).valueOrNull;
-    if (fresh != null) _feedCache[_category] = fresh;
-    final feed = fresh ?? _feedCache[_category];
+    ref.watch(homeFeedProvider(feedKey).select((a) => a.valueOrNull?.signature));
+    final fresh = ref.read(homeFeedProvider(feedKey)).valueOrNull;
+    final cacheKey = '${feedKey.category}|${feedKey.source}';
+    if (fresh != null) _feedCache[cacheKey] = fresh;
+    final feed = fresh ?? _feedCache[cacheKey];
+    final sourceDisabled = (_source == HomeSource.orion && !orionOn) ||
+        (_source == HomeSource.fdroid && !fdOn);
     // No "loading" box anywhere: the catalogue grows silently. A quiet placeholder appears only
-    // when a source is on, nothing is cached yet, and the wait is longer than half a second.
+    // when the selected source is on, nothing is cached yet, and the wait is longer than half a second.
     final waitingForSources = feed == null &&
-        (ref.watch(orionEnabledProvider) || ref.watch(fdroidEnabledProvider));
+        (_source == HomeSource.all
+            ? (orionOn || fdOn)
+            : (_source == HomeSource.orion ? orionOn : fdOn));
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -105,6 +190,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               onRetry: () => ref.invalidate(appsProvider),
             ),
             data: (apps) {
+              // A source that is switched off gets a clear explanation and a
+              // one-tap way to enable it, instead of an empty, confusing feed.
+              if (sourceDisabled) {
+                return _disabledView(context, ref, apps,
+                    orionOn: orionOn, fdOn: fdOn);
+              }
               final cats = feed?.labels ?? const ['All'];
               final categoryCounts = feed?.counts ?? <String, int>{'all': apps.length};
 
@@ -177,6 +268,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                           fallback: const _HeroFallback()),
                     ),
                   ),
+                  // Browse by data source: DarkStore, Orion or F-Droid.
+                  SliverToBoxAdapter(
+                    child: _sourceBar(
+                      apps,
+                      {
+                        HomeSource.orion: feed?.orionCount ?? 0,
+                        HomeSource.fdroid: feed?.fdCount ?? 0,
+                      },
+                      orionOn: orionOn,
+                      fdOn: fdOn,
+                    ),
+                  ),
                   // Updates from every source (DarkStore, Orion, F-Droid).
                   const SliverToBoxAdapter(child: UpdatesDeck()),
                   // Use Orion's own animated scalloped category controls.
@@ -216,11 +319,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       },
                     ),
                   ),
-                  if (_category == 'All' && layout.show('collections'))
+                  // ── DarkStore section ──────────────────────────────────────────────
+                  if (_source.isStore)
+                    const SliverToBoxAdapter(
+                      child: SourceSectionHeader(source: HomeSource.darkstore),
+                    ),
+                  if (_source.isStore &&
+                      _category == 'All' &&
+                      layout.show('collections'))
                     const SliverToBoxAdapter(child: CollectionStrip()),
-                  if (layout.show('saved'))
+                  if (_source.isStore && layout.show('saved'))
                     SliverToBoxAdapter(child: _SavedShelf(epoch: _catEpoch)),
-                  if (layout.show('newArrivals') && newest.length >= 2)
+                  if (_source.isStore &&
+                      layout.show('newArrivals') &&
+                      newest.length >= 2)
                     SliverToBoxAdapter(
                       child: Reveal(
                         id: 'home-new-arrivals-$_catEpoch',
@@ -229,7 +341,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       ),
                     ),
                   // Suggestions made on this phone from what the person has, saved and opened
-                  if (_category == 'All' && forYou.isNotEmpty)
+                  if (_source.isStore && _category == 'All' && forYou.isNotEmpty)
                     SliverToBoxAdapter(
                       child: SuggestionShelf(
                         title: reco.forYouTitle.isNotEmpty ? reco.forYouTitle : ref.tr('rec_for_you'),
@@ -237,7 +349,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         from: 'foryou',
                       ),
                     ),
-                  if (_category == 'All' && because != null && becauseItems.length >= 3)
+                  if (_source.isStore &&
+                      _category == 'All' &&
+                      because != null &&
+                      becauseItems.length >= 3)
                     SliverToBoxAdapter(
                       child: SuggestionShelf(
                         title: reco.becauseTitle.isNotEmpty
@@ -248,16 +363,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         showReason: false,
                       ),
                     ),
-                  if (layout.show('recommended') && recommended.isNotEmpty) ...[
+                  if (_source.isStore &&
+                      layout.show('recommended') &&
+                      recommended.isNotEmpty) ...[
                     SliverToBoxAdapter(
                         child: SectionTitle(layout.title('recommended', ref.tr('sec_recommended')))),
                     _hList(recommended, from: 'recommended'),
                   ],
-                  if (layout.show('popular') && popular.isNotEmpty) ...[
+                  if (_source.isStore &&
+                      layout.show('popular') &&
+                      popular.isNotEmpty) ...[
                     SliverToBoxAdapter(child: SectionTitle(layout.title('popular', ref.tr('sec_popular')))),
                     _hList(popular.take(12).toList(), showRating: true, from: 'popular'),
                   ],
-                  if (_category == 'All' && trendingItems.length >= 3)
+                  if (_source.isStore &&
+                      _category == 'All' &&
+                      trendingItems.length >= 3)
                     SliverToBoxAdapter(
                       child: SuggestionShelf(
                         title: reco.trendingTitle.isNotEmpty ? reco.trendingTitle : ref.tr('rec_trending'),
@@ -265,26 +386,55 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         from: 'trending',
                       ),
                     ),
-                  if (layout.show('upcoming') && upcoming.isNotEmpty) ...[
+                  if (_source.isStore &&
+                      layout.show('upcoming') &&
+                      upcoming.isNotEmpty) ...[
                     SliverToBoxAdapter(child: SectionTitle(layout.title('upcoming', 'Coming soon'))),
                     _hList(upcoming.take(12).toList(), from: 'upcoming'),
                   ],
-                  if (layout.show('free') && recent.isNotEmpty) ...[
+                  if (_source.isStore &&
+                      layout.show('free') &&
+                      recent.isNotEmpty) ...[
                     SliverToBoxAdapter(child: SectionTitle(layout.title('free', ref.tr('sec_free')))),
                     _hList(recent.take(12).toList(), from: 'recent'),
                   ],
-                  // Order: DarkStore first, then bundles, Orion, then categories.
-                  if (feed != null && _category == 'All' && feed.bundles.isNotEmpty)
+                  // Order: DarkStore first, then bundles, then Orion, then catalogue shelves.
+                  if (_source.isStore &&
+                      feed != null &&
+                      _category == 'All' &&
+                      feed.bundles.isNotEmpty)
                     SliverToBoxAdapter(
                       child: Reveal(
                         id: 'home-bundles-$_catEpoch',
                         child: AppBundlesSection(bundles: feed.bundles),
                       ),
                     ),
-                  if (feed != null && _category == 'All') ..._orionSections(context, ref, feed.orion),
-                  // One lazy list: only the shelves near the screen are built (before, every shelf of a
-                  // 5,000-app catalogue was built at once, which froze the app while sources loaded).
-                  if (feed != null && feed.shelves.isNotEmpty)
+                  // ── Orion section ──────────────────────────────────────────────────
+                  if (_source.isOrion &&
+                      feed != null &&
+                      _category == 'All' &&
+                      feed.orion.isNotEmpty)
+                    const SliverToBoxAdapter(
+                      child: SourceSectionHeader(source: HomeSource.orion),
+                    ),
+                  if (_source.isOrion && feed != null && _category == 'All')
+                    ..._orionSections(context, ref, feed.orion),
+                  // ── Catalogue shelves (scoped to the selected source) ────────────
+                  if (feed != null && feed.shelves.isNotEmpty) ...[
+                    if (_source == HomeSource.fdroid)
+                      const SliverToBoxAdapter(
+                        child: SourceSectionHeader(source: HomeSource.fdroid),
+                      )
+                    else if (_source == HomeSource.all)
+                      const SliverToBoxAdapter(
+                        child: SourceSectionHeader(
+                          source: HomeSource.all,
+                          title: 'Browse every catalogue',
+                          subtitle: 'DarkStore · Orion · F-Droid',
+                        ),
+                      ),
+                    // One lazy list: only the shelves near the screen are built (before, every
+                    // shelf of a 5,000-app catalogue was built at once, which froze the app).
                     SliverList(
                       delegate: SliverChildBuilderDelegate(
                         (context, i) => CategoryShelf(
@@ -304,6 +454,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         },
                       ),
                     ),
+                  ],
                   // first run only (nothing cached yet): a quiet placeholder that fades in late
                   if (waitingForSources)
                     const SliverToBoxAdapter(child: DeferredShelfSkeleton()),

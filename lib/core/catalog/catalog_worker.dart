@@ -171,8 +171,11 @@ class CatalogHub {
     return (r as List).cast<int>();
   }
 
-  static Future<HomeFeed> home(String category, List<AppModel> darkStore) async =>
-      await _call('home', [category, darkStore]) as HomeFeed;
+  /// Home's slice for one category. [source] uses -1 all, 0 DarkStore, 1 Orion,
+  /// 2 F-Droid so each source can have its own clearly separated section.
+  static Future<HomeFeed> home(String category, List<AppModel> darkStore,
+          {int source = -1}) async =>
+      await _call('home', [category, darkStore, source]) as HomeFeed;
 
   static Future<ListPage> page(
     String key, {
@@ -257,7 +260,8 @@ class _Worker {
         return _load(a as List);
       case 'home':
         final l = a as List;
-        return _home(l[0] as String, (l[1] as List).cast<AppModel>());
+        return _home(l[0] as String, (l[1] as List).cast<AppModel>(),
+            l.length > 2 ? l[2] as int : -1);
       case 'page':
         return _page(a as List);
       case 'byId':
@@ -357,7 +361,7 @@ class _Worker {
     return h;
   }
 
-  HomeFeed _home(String category, List<AppModel> ds) {
+  HomeFeed _home(String category, List<AppModel> ds, [int source = -1]) {
     final want = category.toLowerCase();
     bool inCat(AppModel x) => category == 'All'
         ? true
@@ -365,13 +369,20 @@ class _Worker {
             ? isGameCategory(x.category)
             : x.category.toLowerCase() == want);
 
-    // category chips: counts over all three sources, best first
+    // Category chips follow the selected source, so an F-Droid tab does not
+    // advertise categories that only exist in Orion or DarkStore.
+    final countLists = switch (source) {
+      0 => [ds],
+      1 => [_orion],
+      2 => [_fdOther],
+      _ => [ds, _orion, _fdOther],
+    };
     final seenIds = <String>{};
     final counts = <String, int>{};
     final labels = <String>['All'];
     final seen = <String>{'all'};
     var total = 0, games = 0;
-    for (final list in [ds, _orion, _fdOther]) {
+    for (final list in countLists) {
       for (final x in list) {
         if (!seenIds.add(x.id)) continue;
         total++;
@@ -392,9 +403,20 @@ class _Worker {
       return byCount != 0 ? byCount : x.toLowerCase().compareTo(y.toLowerCase());
     });
 
-    final dsC = ds.where((x) => !x.isFdroid && !x.isOrion && inCat(x)).toList();
-    final orC = _orion.where(inCat).toList();
-    final fdC = _fdOther.where(inCat).toList();
+    var dsC = ds.where((x) => !x.isFdroid && !x.isOrion && inCat(x)).toList();
+    var orC = _orion.where(inCat).toList();
+    var fdC = _fdOther.where(inCat).toList();
+    // only the chosen source's apps reach the shelves for this feed
+    if (source == 0) {
+      orC = const <AppModel>[];
+      fdC = const <AppModel>[];
+    } else if (source == 1) {
+      dsC = const <AppModel>[];
+      fdC = const <AppModel>[];
+    } else if (source == 2) {
+      dsC = const <AppModel>[];
+      orC = const <AppModel>[];
+    }
 
     List<ShelfData> shelves;
     var bundles = <BundleData>[];
@@ -430,7 +452,9 @@ class _Worker {
       labels: labels,
       shelves: light,
       bundles: lightBundles,
-      orion: category == 'All' && _orionApps.isNotEmpty
+      orion: category == 'All' &&
+              (source == -1 || source == 1) &&
+              _orionApps.isNotEmpty
           ? buildStorefront(_orionApps, modules: _modules)
           : const [],
       fdCount: _fd.length,

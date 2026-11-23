@@ -204,13 +204,14 @@ Future<void> setSourceEnabled(WidgetRef ref, {bool? orion, bool? fdroid}) async 
   retryCatalog(ref);
 }
 
-/// Home's slice of the big catalogues for one category chip (small result).
-final homeFeedProvider =
-    FutureProvider.autoDispose.family<HomeFeed, String>((ref, category) async {
+/// Home's slice of the big catalogues for one category and one source (small result).
+/// Source ids match [CatalogHub.home]: -1 all, 0 DarkStore, 1 Orion, 2 F-Droid.
+final homeFeedProvider = FutureProvider.autoDispose
+    .family<HomeFeed, ({String category, int source})>((ref, key) async {
   await ref.watch(catalogBootProvider.future);
   ref.watch(catalogVersionProvider);
   final ds = ref.watch(appsProvider).valueOrNull ?? const <AppModel>[];
-  return CatalogHub.home(category, ds);
+  return CatalogHub.home(key.category, ds, source: key.source);
 });
 
 /// Saved-for-later apps: DarkStore ones from memory, the rest from the worker.
