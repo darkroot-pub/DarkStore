@@ -41,6 +41,7 @@ class RankBadge extends StatelessWidget {
     final c = _colors(rank);
     final medal = rank <= 3;
     return Semantics(
+      container: true,
       label: 'Rank $rank',
       excludeSemantics: true,
       child: SizedBox(
