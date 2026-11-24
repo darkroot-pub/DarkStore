@@ -11,6 +11,7 @@ import '../../data/models/app_box_config.dart';
 import '../../data/models/recommend_config.dart';
 import '../../data/models/share_config.dart';
 import '../../data/models/support_config.dart';
+import '../../data/models/publish_guide_config.dart';
 import '../../data/supabase/sb.dart';
 
 Stream<T> _configStream<T>(String key, String cache, T Function(Map<dynamic, dynamic>) make) {
@@ -70,3 +71,7 @@ final reviewConfigProvider = StreamProvider<ReviewConfig>(
 /// The look of the app cards used all over the store (admin panel -> App box).
 final appBoxProvider = StreamProvider<AppBoxConfig>(
     (ref) => _configStream<AppBoxConfig>('appBoxUiConfig', 'app_box_ui', AppBoxConfig.fromMap));
+
+/// "How to publish your own app": the Home notice and the guide page (admin panel -> Publish guide).
+final publishGuideProvider = StreamProvider<PublishGuideConfig>((ref) =>
+    _configStream<PublishGuideConfig>('publishGuideConfig', 'publish_guide', PublishGuideConfig.fromMap));

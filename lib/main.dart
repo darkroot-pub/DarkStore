@@ -65,10 +65,16 @@ Future<void> main() async {
   IngestGate.start(); // watch real frame times from the very first frame (see core/catalog/ingest_gate.dart)
   installGlobalErrorHandlers();
 
+  // Full screen: the app draws behind the status bar and the navigation bar (both see-through).
+  // Screens already keep their content clear of the bars through SafeArea / MediaQuery padding.
+  // Settings > Look & feel > "Hide system bars" goes further (see PerfSettings.fullScreen).
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     statusBarColor: Colors.transparent,
     statusBarIconBrightness: Brightness.dark,
-    systemNavigationBarColor: Colors.white,
+    systemNavigationBarColor: Colors.transparent,
+    systemNavigationBarDividerColor: Colors.transparent,
+    systemNavigationBarContrastEnforced: false,
     systemNavigationBarIconBrightness: Brightness.dark,
   ));
 
@@ -378,13 +384,15 @@ class _DarkStoreAppState extends ConsumerState<DarkStoreApp>
         final isDark = Theme.of(context).brightness == Brightness.dark;
         Pal.dark = isDark;
         Pal.amoled = isDark && themeKey == 'amoled';
-        final chrome = '$isDark|${Pal.bgBottom.value}';
+        final chrome = '$isDark';
         if (chrome != _chromeSig) {
           _chromeSig = chrome;
           SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
             statusBarColor: Colors.transparent,
             statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
-            systemNavigationBarColor: Pal.bgBottom,
+            systemNavigationBarColor: Colors.transparent,
+            systemNavigationBarDividerColor: Colors.transparent,
+            systemNavigationBarContrastEnforced: false,
             systemNavigationBarIconBrightness:
                 isDark ? Brightness.light : Brightness.dark,
           ));

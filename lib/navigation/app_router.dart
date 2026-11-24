@@ -35,6 +35,7 @@ import '../features/auth/presentation/screens/suspension_screen.dart';
 import '../theme/palette.dart';
 import '../widgets/tappable.dart';
 import '../features/help/presentation/screens/help_screen.dart';
+import '../features/publish_guide/presentation/screens/publish_guide_screen.dart';
 
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -241,6 +242,11 @@ final appRouter = GoRouter(
       parentNavigatorKey: rootNavigatorKey,
       builder: (_, s) => _BackSafe(
           child: CollectionScreen(collectionId: s.pathParameters['id']!)),
+    ),
+    GoRoute(
+      path: '/publish-guide',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (_, __) => const _BackSafe(child: PublishGuideScreen()),
     ),
     GoRoute(
       path: '/submit',

@@ -29,6 +29,7 @@ import '../../../../core/catalog/catalog_worker.dart';
 import '../../../../core/state/wishlist_providers.dart';
 import '../../../../widgets/wishlist_button.dart';
 import '../../../../widgets/announce_strip.dart';
+import '../../../../widgets/publish_guide_notice.dart';
 import '../../../../widgets/suggestion_shelf.dart';
 import '../../../../core/recommend/recommender.dart';
 import '../../../../core/state/announce_provider.dart';
@@ -234,6 +235,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     ),
                   ),
                   const SliverToBoxAdapter(child: AnnounceStrip()),
+                  const SliverToBoxAdapter(child: PublishGuideNotice()),
                   // Main banner: shown at the top of EVERY section (DarkStore, Orion, F-Droid).
                   // Same card style as the Orion hero. A banner that
                   // points to an app becomes a featured-app card; picture banners

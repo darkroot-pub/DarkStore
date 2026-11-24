@@ -19,6 +19,10 @@ class PerfSettings {
   static final ValueNotifier<bool> noAnim = ValueNotifier(false);
   static final ValueNotifier<bool> haptics = ValueNotifier(true);
 
+  /// "Hide system bars": true = immersive full screen (status + navigation bar hidden, a swipe
+  /// from the edge shows them briefly). false = edge-to-edge: bars stay but are see-through.
+  static final ValueNotifier<bool> fullScreen = ValueNotifier(false);
+
   /// "Smooth motion": prefer the display's highest refresh rate (default on).
   static final ValueNotifier<bool> highRefresh = ValueNotifier(true);
   static const MethodChannel _display = MethodChannel('com.darkstore.darkroot/display');
@@ -47,6 +51,7 @@ class PerfSettings {
       noAnim.value = p.getBool('perf_no_anim') ?? false;
       haptics.value = p.getBool('perf_haptics') ?? true;
       highRefresh.value = p.getBool('perf_high_refresh') ?? true;
+      fullScreen.value = p.getBool('perf_full_screen') ?? false;
     } catch (_) {}
     try {
       final a = await DeviceInfoPlugin().androidInfo;
@@ -54,6 +59,15 @@ class PerfSettings {
     } catch (_) {}
     apply();
     _applyRefresh();
+    applySystemBars();
+  }
+
+  /// Applies [fullScreen] to the window.
+  static void applySystemBars() {
+    try {
+      SystemChrome.setEnabledSystemUIMode(
+          fullScreen.value ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge);
+    } catch (_) {}
   }
 
   static bool get _wantHighRefresh => highRefresh.value || effective == PerfMode.boost;
@@ -115,6 +129,12 @@ class PerfSettings {
     highRefresh.value = v;
     _applyRefresh();
     (await SharedPreferences.getInstance()).setBool('perf_high_refresh', v);
+  }
+
+  static Future<void> setFullScreen(bool v) async {
+    fullScreen.value = v;
+    applySystemBars();
+    (await SharedPreferences.getInstance()).setBool('perf_full_screen', v);
   }
 
   static Future<void> setHaptics(bool v) async {

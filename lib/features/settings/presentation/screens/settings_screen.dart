@@ -903,6 +903,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                   (v) => PerfSettings.setNoAnim(v)),
             ]),
           ),
+          ValueListenableBuilder<bool>(
+            valueListenable: PerfSettings.fullScreen,
+            builder: (context, full, _) => _section('Screen', [
+              _toggle(Icons.fullscreen_rounded, 'Hide system bars',
+                  'Full screen: hides the status bar and the navigation bar. Swipe from the edge to show them for a moment.',
+                  full, (v) => PerfSettings.setFullScreen(v)),
+            ]),
+          ),
         ];
       case 'downloads':
         return [
@@ -1068,6 +1076,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       default: // about
         return [
           _section(ref.tr('g_about'), [
+            _row(Icons.rocket_launch_rounded, 'Publish your own app',
+                desc: 'How to submit and publish an app on DarkStore',
+                trailing: _chevron(),
+                onTap: () => context.push('/publish-guide')),
             _row(Icons.info_rounded, 'DarkRoot Store',
                 desc: '${ref.tr('version')} $_version'),
             _row(Icons.policy_rounded, ref.tr('legal_t'),
