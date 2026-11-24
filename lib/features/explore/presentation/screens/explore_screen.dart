@@ -31,7 +31,6 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
     with FeedScroll<ExploreScreen> {
   _GameSort _sort = _GameSort.all;
   String _genre = 'All';
-  late final PageController _page = PageController(viewportFraction: 0.9);
 
   // Building shelves groups + sorts thousands of games. Doing it inside build()
   // dropped frames; compute once per (sort, genre, catalogue) change instead.
@@ -66,7 +65,6 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
 
   @override
   void dispose() {
-    _page.dispose();
     disposeFeedScroll();
     super.dispose();
   }
@@ -226,53 +224,78 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
 
   Widget _header(int count) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 16, 10, 6),
+      padding: const EdgeInsets.fromLTRB(18, 14, 14, 10),
       child: Row(
         children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(15),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Pal.accent, Pal.accent.withOpacity(.68)],
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Pal.accent.withOpacity(.32),
+                  blurRadius: 12,
+                  offset: const Offset(0, 5),
+                ),
+              ],
+            ),
+            child: const Icon(Icons.sports_esports_rounded,
+                color: Colors.white, size: 26),
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(ref.tr('nav_Games'),
                     style: TextStyle(
-                        fontSize: 30,
+                        fontSize: 26,
                         fontWeight: FontWeight.w900,
                         color: Pal.ink,
+                        height: 1.1,
                         letterSpacing: -0.5)),
                 if (count > 0)
-                  Text('$count game${count == 1 ? '' : 's'} to play',
-                      style: TextStyle(color: Pal.sub, fontSize: 13)),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text('$count game${count == 1 ? '' : 's'} to play',
+                        style: TextStyle(color: Pal.sub, fontSize: 12.5)),
+                  ),
               ],
             ),
           ),
-          IconButton(tooltip: 'Search', 
-            onPressed: () => context.push('/search'),
-            icon: Icon(Icons.search_rounded, color: Pal.ink, size: 26),
+          Material(
+            color: Pal.surface,
+            shape: CircleBorder(side: BorderSide(color: Pal.line)),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () => context.push('/search'),
+              child: SizedBox(
+                width: 46,
+                height: 46,
+                child: Tooltip(
+                  message: 'Search',
+                  child: Icon(Icons.search_rounded, color: Pal.ink, size: 24),
+                ),
+              ),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _hero(List<AppModel> list) {
-    return SizedBox(
-      height: 196,
-      child: PageView.builder(
-        controller: _page,
-        itemCount: list.length,
-        padEnds: true,
-        itemBuilder: (_, i) => Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-          child: _HeroCard(game: list[i]),
-        ),
-      ),
-    );
-  }
+  Widget _hero(List<AppModel> list) => _HeroCarousel(games: list);
 
   Widget _genreChips(List<String> genres) {
     final all = ['All', ...genres];
     return SizedBox(
-      height: 44,
+      height: 46,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(16, 0, 8, 6),
@@ -282,19 +305,11 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
           final sel = (_genre == c) || (c == 'All' && !genres.contains(_genre));
           return Padding(
             padding: const EdgeInsets.only(right: 8),
-            child: ChoiceChip(
-              label: Text(c == 'All' ? tr('g_all') : c),
+            child: _Pill(
+              label: c == 'All' ? tr('g_all') : c,
               selected: sel,
-              showCheckmark: false,
-              visualDensity: VisualDensity.compact,
-              selectedColor: Pal.accent.withOpacity(0.16),
-              backgroundColor: Pal.surface,
-              side: BorderSide(color: sel ? Pal.accent : Pal.line),
-              labelStyle: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                  color: sel ? Pal.accent : Pal.sub),
-              onSelected: (_) => setState(() => _genre = c),
+              compact: true,
+              onTap: () => setState(() => _genre = c),
             ),
           );
         },
@@ -303,34 +318,21 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
   }
 
   Widget _chips() {
-    Widget chip(String label, IconData icon, _GameSort v) {
-      final sel = _sort == v;
-      return Padding(
-        padding: const EdgeInsets.only(right: 8),
-        child: ChoiceChip(
-          avatar: Icon(icon, size: 16, color: sel ? Colors.white : Pal.sub),
-          label: Text(label),
-          selected: sel,
-          showCheckmark: false,
-          selectedColor: Pal.accent,
-          backgroundColor: Pal.surface,
-          side: BorderSide(color: sel ? Pal.accent : Pal.line),
-          labelStyle: TextStyle(
-              color: sel ? Colors.white : Pal.ink,
-              fontWeight: FontWeight.w700,
-              fontSize: 13),
-          onSelected: (_) => setState(() {
-            _sort = v;
-          }),
-        ),
-      );
-    }
+    Widget chip(String label, IconData icon, _GameSort v) => Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: _Pill(
+            label: label,
+            icon: icon,
+            selected: _sort == v,
+            onTap: () => setState(() => _sort = v),
+          ),
+        );
 
     return SizedBox(
-      height: 52,
+      height: 58,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+        padding: const EdgeInsets.fromLTRB(16, 8, 8, 10),
         children: [
           chip(tr('g_all'), Icons.sports_esports_rounded, _GameSort.all),
           chip(tr('g_popular'), Icons.local_fire_department_rounded,
@@ -339,6 +341,163 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
           chip(tr('g_top'), Icons.emoji_events_rounded, _GameSort.top),
         ],
       ),
+    );
+  }
+}
+
+/// Filter pill. The main row ("All / Popular / New / Top") is solid accent when selected;
+/// the compact genre row is a soft tint, so the two rows read as different levels.
+class _Pill extends StatelessWidget {
+  final String label;
+  final IconData? icon;
+  final bool selected;
+  final bool compact;
+  final VoidCallback onTap;
+
+  const _Pill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.icon,
+    this.compact = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final strong = !compact;
+    final bg = selected
+        ? (strong ? Pal.accent : Pal.accent.withOpacity(.14))
+        : Pal.surface;
+    final fg = selected ? (strong ? Colors.white : Pal.accent) : (strong ? Pal.ink : Pal.sub);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      excludeSemantics: true,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: selected ? Pal.accent : Pal.line),
+          boxShadow: selected && strong
+              ? [
+                  BoxShadow(
+                    color: Pal.accent.withOpacity(.32),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ]
+              : const [],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(22),
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: compact ? 34 : 40),
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: compact ? 13 : 15),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (icon != null) ...[
+                      Icon(icon, size: 17, color: fg),
+                      const SizedBox(width: 6),
+                    ],
+                    Text(label,
+                        style: TextStyle(
+                            color: fg,
+                            fontWeight: compact ? FontWeight.w600 : FontWeight.w700,
+                            fontSize: compact ? 12.5 : 13)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Featured games: the centred card is full size, its neighbours shrink a little, and dots
+/// below show where you are. Owns its controller so paging never rebuilds the whole screen.
+class _HeroCarousel extends StatefulWidget {
+  final List<AppModel> games;
+  const _HeroCarousel({required this.games});
+
+  @override
+  State<_HeroCarousel> createState() => _HeroCarouselState();
+}
+
+class _HeroCarouselState extends State<_HeroCarousel> {
+  late final PageController _c = PageController(viewportFraction: 0.88);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  double _page() {
+    try {
+      if (_c.hasClients && _c.position.haveDimensions) return _c.page ?? 0;
+    } catch (_) {}
+    return 0;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final list = widget.games;
+    return Column(
+      children: [
+        SizedBox(
+          height: 208,
+          child: PageView.builder(
+            controller: _c,
+            itemCount: list.length,
+            padEnds: true,
+            itemBuilder: (_, i) => AnimatedBuilder(
+              animation: _c,
+              builder: (context, child) {
+                final d = (_page() - i).abs().clamp(0.0, 1.0).toDouble();
+                return Transform.scale(scale: 1 - d * 0.06, child: child);
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                child: _HeroCard(game: list[i]),
+              ),
+            ),
+          ),
+        ),
+        if (list.length > 1)
+          AnimatedBuilder(
+            animation: _c,
+            builder: (_, __) {
+              final cur = _page().round();
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = 0; i < list.length; i++)
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
+                      width: i == cur ? 18 : 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: i == cur ? Pal.accent : Pal.line,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+      ],
     );
   }
 }
@@ -353,82 +512,150 @@ class _HeroCard extends StatelessWidget {
     return Tappable(
       radius: BorderRadius.circular(24),
       onTap: () => context.push('/app/${game.id}'),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Container(color: Pal.tint),
-            if (bg.startsWith('http'))
-              SmartImage(bg, fit: BoxFit.cover, px: 700),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Colors.black.withOpacity(0.05),
-                    Colors.black.withOpacity(0.78),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(.18),
+              blurRadius: 16,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(24),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Container(color: Pal.tint),
+              if (bg.startsWith('http'))
+                SmartImage(bg, fit: BoxFit.cover, px: 700),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.black.withOpacity(.22),
+                      Colors.transparent,
+                      Colors.black.withOpacity(.86),
+                    ],
+                    stops: const [0, .38, 1],
+                  ),
+                ),
+              ),
+              Positioned(
+                top: 12,
+                left: 12,
+                right: 12,
+                child: Row(
+                  children: [
+                    if (game.category.trim().isNotEmpty)
+                      Flexible(child: _Glass(text: game.category)),
+                    const Spacer(),
+                    if (game.rating > 0)
+                      _Glass(
+                        text: game.rating.toStringAsFixed(1),
+                        icon: Icons.star_rounded,
+                      ),
                   ],
                 ),
               ),
-            ),
-            Positioned(
-              left: 14,
-              right: 14,
-              bottom: 14,
-              child: Row(
-                children: [
-                  AppIcon(url: game.logo, size: 58, radius: 14),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(game.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800)),
-                        const SizedBox(height: 2),
-                        Row(
-                          children: [
-                            if (game.rating > 0) ...[
-                              const Icon(Icons.star_rounded,
-                                  size: 15, color: Color(0xFFFFB800)),
-                              const SizedBox(width: 3),
-                              Text(game.rating.toStringAsFixed(1),
-                                  style: const TextStyle(
-                                      color: Colors.white, fontSize: 12.5)),
-                              const SizedBox(width: 8),
-                            ],
-                            if (game.sizeLabel.isNotEmpty)
-                              Text(game.sizeLabel,
+              Positioned(
+                left: 14,
+                right: 14,
+                bottom: 14,
+                child: Row(
+                  children: [
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: Colors.white.withOpacity(.55), width: 1.2),
+                      ),
+                      child: AppIcon(
+                          url: game.logo, size: 56, radius: 15, name: game.name),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(game.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 18,
+                                  height: 1.15,
+                                  fontWeight: FontWeight.w800)),
+                          if (game.sizeLabel.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 3),
+                              child: Text(game.sizeLabel,
                                   style: const TextStyle(
                                       color: Colors.white70, fontSize: 12.5)),
-                          ],
-                        ),
-                      ],
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: Pal.accent,
-                      borderRadius: BorderRadius.circular(20),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+                      decoration: BoxDecoration(
+                        color: Pal.accent,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(game.isUpcoming ? tr('g_soon') : tr('g_get'),
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 12.5)),
                     ),
-                    child: Text(game.isUpcoming ? tr('g_soon') : tr('g_get'),
-                        style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 12.5)),
-                  ),
-                ],
+                  ],
+                ),
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Small frosted label on top of a hero picture (genre, rating).
+class _Glass extends StatelessWidget {
+  final String text;
+  final IconData? icon;
+  const _Glass({required this.text, this.icon});
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Colors.black.withOpacity(.42),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white.withOpacity(.18), width: .8),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 14, color: const Color(0xFFFFC83D)),
+              const SizedBox(width: 3),
+            ],
+            Flexible(
+              child: Text(text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700)),
             ),
           ],
         ),

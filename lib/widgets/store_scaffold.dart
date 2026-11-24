@@ -1,6 +1,7 @@
 import 'package:flutter/rendering.dart' show FloatingHeaderSnapConfiguration;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'app_icon.dart';
+import 'rank_badge.dart';
 import '../core/services/voice_search_service.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
@@ -410,7 +411,7 @@ class AppTileCard extends ConsumerWidget {
   /// Small corner label (NEW / HOT / TOP), shown only when the admin turns tags on.
   final String? tag;
 
-  /// Position in a ranked shelf (1, 2, 3 ...): drawn as a small round badge in the corner.
+  /// Position in a ranked shelf (1, 2, 3 ...): drawn as a metallic corner tab ([RankBadge]).
   final int? rank;
 
   const AppTileCard({
@@ -443,7 +444,15 @@ class AppTileCard extends ConsumerWidget {
             end: Alignment.bottomRight,
             colors: [cfg.cardColor ?? Pal.surface, cfg.cardColor2!],
           )
-        : null;
+        : (!cfg.custom
+            // built-in look: a soft tint behind the icon fading into the card colour
+            ? LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Pal.tint.withOpacity(Pal.dark ? .55 : .42), Pal.surface],
+                stops: const [0, .62],
+              )
+            : null);
     final shadows = cfg.shadow == 'none'
         ? const <BoxShadow>[]
         : [
@@ -511,7 +520,11 @@ class AppTileCard extends ConsumerWidget {
     return RepaintBoundary(
       child: Semantics(
       button: onTap != null,
-      label: subtitle.isEmpty ? name : '$name, $subtitle',
+      label: [
+        if (rank != null) 'Rank $rank',
+        name,
+        if (subtitle.isNotEmpty) subtitle,
+      ].join(', '),
       excludeSemantics: true,
       onTap: onTap,
       child: DecoratedBox(
@@ -546,17 +559,34 @@ class AppTileCard extends ConsumerWidget {
                                   ? const <BoxShadow>[]
                                   : [
                                       BoxShadow(
-                                        color: Colors.black.withOpacity(.14),
-                                        blurRadius: 10,
-                                        offset: const Offset(0, 4),
+                                        color: Colors.black.withOpacity(.12),
+                                        blurRadius: 9,
+                                        offset: const Offset(0, 3),
                                       ),
                                     ],
                             ),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(cfg.logoRadiusPx),
-                              child: logo.startsWith('http')
-                                  ? AppIcon(url: logo, size: cfg.logoSize, radius: cfg.logoRadiusPx)
-                                  : _ph(cfg.logoSize),
+                            child: DecoratedBox(
+                              // hairline ring: keeps white icons defined on the light card
+                              position: DecorationPosition.foreground,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(cfg.logoRadiusPx),
+                                border: Border.all(
+                                    color: Colors.black.withOpacity(Pal.dark ? .0 : .07),
+                                    width: .7),
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(cfg.logoRadiusPx),
+                                child: logo.startsWith('http')
+                                    ? AppIcon(
+                                        url: logo,
+                                        size: cfg.logoSize,
+                                        radius: cfg.logoRadiusPx,
+                                        name: name)
+                                    : AppMonogram(
+                                        name: name,
+                                        size: cfg.logoSize,
+                                        radius: cfg.logoRadiusPx),
+                              ),
                             ),
                           ),
                         ),
@@ -593,37 +623,12 @@ class AppTileCard extends ConsumerWidget {
                       ],
                     ],
                   ),
+                  // flush in the card's top-left corner (the card clips it), clear of the icon
                   if (!showTag && rank != null)
                     Positioned(
-                      top: 6,
-                      left: 6,
-                      child: Container(
-                        width: 22,
-                        height: 22,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: rank == 1
-                              ? const Color(0xFFF2A81D)
-                              : (rank! <= 3 ? Pal.accent : Pal.ink.withOpacity(.55)),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withOpacity(.18),
-                              blurRadius: 4,
-                              offset: const Offset(0, 1),
-                            ),
-                          ],
-                        ),
-                        child: Text(
-                          '$rank',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                            height: 1,
-                          ),
-                        ),
-                      ),
+                      top: -12,
+                      left: -10,
+                      child: RankBadge(rank!),
                     ),
                   if (showTag)
                     Positioned(
@@ -657,11 +662,4 @@ class AppTileCard extends ConsumerWidget {
       ),
     );
   }
-
-  Widget _ph(double size) => Container(
-        width: size,
-        height: size,
-        color: Pal.soft,
-        child: Icon(Icons.android, color: Pal.mute),
-      );
 }

@@ -328,7 +328,60 @@ class _ShelfTile extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(8),
           child: Column(children: [
-            AppIcon(url: app.logo, size: 84, radius: 20, name: app.name),
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(.14),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: AppIcon(url: app.logo, size: 84, radius: 20, name: app.name),
+                ),
+                // rating chip hangs off the icon's lower edge (inside the old 8px gap)
+                if (app.rating > 0)
+                  Positioned(
+                    right: 4,
+                    bottom: -6,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Pal.surface,
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(color: Pal.line, width: .8),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(.10),
+                            blurRadius: 4,
+                            offset: const Offset(0, 1),
+                          ),
+                        ],
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.star_rounded, size: 11, color: Pal.star),
+                            const SizedBox(width: 1),
+                            Text(app.rating.toStringAsFixed(1),
+                                style: TextStyle(
+                                    fontSize: 10.5,
+                                    height: 1.1,
+                                    fontWeight: FontWeight.w800,
+                                    color: Pal.ink)),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
             const SizedBox(height: 8),
             SizedBox(
               height: 36,
