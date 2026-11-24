@@ -14,6 +14,7 @@ import '../../../../data/models/profile_ui_config.dart';
 import '../../../../data/models/app_model.dart';
 import '../../../../data/models/submission_model.dart';
 import '../../../../data/models/user_model.dart';
+import '../../../../widgets/data_sources_picker.dart';
 import '../../../../widgets/store_scaffold.dart';
 import '../widgets/edit_profile_sheet.dart';
 import '../widgets/people_list_sheet.dart';
@@ -273,6 +274,23 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       fontSize: 28, fontWeight: FontWeight.w800)),
               const SizedBox(height: 14),
               Reveal(id: 'profile-hero', index: 0, child: _hero(user, profile, isGuest)),
+              const SizedBox(height: 16),
+              // Which catalogues the store shows (DarkStore is always on)
+              _card(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Data sources',
+                        style: TextStyle(
+                            fontSize: 17, fontWeight: FontWeight.w800, color: Pal.ink)),
+                    const SizedBox(height: 3),
+                    Text('Choose which apps appear in the store.',
+                        style: TextStyle(fontSize: 12.5, color: Pal.sub)),
+                    const SizedBox(height: 12),
+                    const DataSourcesPicker(),
+                  ],
+                ),
+              ),
               const SizedBox(height: 16),
               if (_busy)
                 const Center(child: CircularProgressIndicator())

@@ -46,11 +46,15 @@ class HomeSourceBar extends StatelessWidget {
   final Map<HomeSource, bool> enabled;
   final ValueChanged<HomeSource> onChanged;
 
+  /// Which tabs to show (Home passes DarkStore plus only the sources that are switched on).
+  final List<HomeSource> sources;
+
   const HomeSourceBar({
     super.key,
     required this.selected,
     this.counts = const {},
     this.enabled = const {},
+    this.sources = HomeSource.values,
     required this.onChanged,
   });
 
@@ -67,8 +71,7 @@ class HomeSourceBar extends StatelessWidget {
         ),
         child: Row(
           children: [
-            for (final source in HomeSource.values)
-              Expanded(child: _tab(source)),
+            for (final source in sources) Expanded(child: _tab(source)),
           ],
         ),
       ),

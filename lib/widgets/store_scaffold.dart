@@ -357,13 +357,23 @@ class SectionTitle extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 10),
       child: Row(
         children: [
+          // small accent bar: gives every shelf a clear start
+          Container(
+            width: 4,
+            height: 20,
+            margin: const EdgeInsets.only(right: 10),
+            decoration: BoxDecoration(
+              color: Pal.accent,
+              borderRadius: BorderRadius.circular(3),
+            ),
+          ),
           Expanded(
             child: Text(
               title,
               style: TextStyle(
                 fontSize: 18,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.2,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.3,
                 color: Pal.ink,
               ),
             ),
@@ -400,6 +410,9 @@ class AppTileCard extends ConsumerWidget {
   /// Small corner label (NEW / HOT / TOP), shown only when the admin turns tags on.
   final String? tag;
 
+  /// Position in a ranked shelf (1, 2, 3 ...): drawn as a small round badge in the corner.
+  final int? rank;
+
   const AppTileCard({
     super.key,
     required this.name,
@@ -409,6 +422,7 @@ class AppTileCard extends ConsumerWidget {
     this.onTap,
     this.heroTag,
     this.tag,
+    this.rank,
   });
 
   @override
@@ -417,9 +431,12 @@ class AppTileCard extends ConsumerWidget {
     final shape = BorderRadius.circular(cfg.cardRadius);
     final scale = MediaQuery.textScalerOf(context);
     final centered = cfg.centered;
+    // built-in look: a hairline edge so white cards stay defined on a light background
     final side = cfg.borderWidth > 0
         ? BorderSide(color: cfg.borderColor ?? Pal.soft, width: cfg.borderWidth)
-        : BorderSide.none;
+        : (cfg.custom
+            ? BorderSide.none
+            : BorderSide(color: Pal.line.withOpacity(.6), width: .8));
     final gradient = cfg.cardColor2 != null
         ? LinearGradient(
             begin: Alignment.topLeft,
@@ -454,7 +471,7 @@ class AppTileCard extends ConsumerWidget {
             Icon(Icons.star_rounded, size: 13, color: Pal.star),
           ],
         );
-        if (cfg.ratingStyle != 'pill') return r;
+        if (cfg.ratingStyle != 'pill' && cfg.custom) return r;
         return DecoratedBox(
           decoration: BoxDecoration(
             color: Pal.star.withOpacity(0.16),
@@ -463,13 +480,31 @@ class AppTileCard extends ConsumerWidget {
           child: Padding(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1), child: r),
         );
       }
-      if (!cfg.showSubtitle) return const SizedBox.shrink();
-      return Text(
-        subtitle,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        textAlign: centered ? TextAlign.center : TextAlign.start,
-        style: TextStyle(fontSize: 12, color: Pal.mute),
+      if (!cfg.showSubtitle || subtitle.isEmpty) return const SizedBox.shrink();
+      if (cfg.custom) {
+        return Text(
+          subtitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: centered ? TextAlign.center : TextAlign.start,
+          style: TextStyle(fontSize: 12, color: Pal.mute),
+        );
+      }
+      // built-in look: the line under the name is a small soft pill (size, category, reason)
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: Pal.soft,
+          borderRadius: BorderRadius.circular(9),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+          child: Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 11, color: Pal.sub, height: 1.15),
+          ),
+        ),
       );
     }
 
@@ -504,11 +539,25 @@ class AppTileCard extends ConsumerWidget {
                         tag: heroTag ?? 'app-tile-$name',
                         child: Material(
                           color: Colors.transparent,
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(cfg.logoRadiusPx),
-                            child: logo.startsWith('http')
-                                ? AppIcon(url: logo, size: cfg.logoSize, radius: cfg.logoRadiusPx)
-                                : _ph(cfg.logoSize),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(cfg.logoRadiusPx),
+                              boxShadow: cfg.shadow == 'none'
+                                  ? const <BoxShadow>[]
+                                  : [
+                                      BoxShadow(
+                                        color: Colors.black.withOpacity(.14),
+                                        blurRadius: 10,
+                                        offset: const Offset(0, 4),
+                                      ),
+                                    ],
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(cfg.logoRadiusPx),
+                              child: logo.startsWith('http')
+                                  ? AppIcon(url: logo, size: cfg.logoSize, radius: cfg.logoRadiusPx)
+                                  : _ph(cfg.logoSize),
+                            ),
                           ),
                         ),
                       ),
@@ -544,6 +593,38 @@ class AppTileCard extends ConsumerWidget {
                       ],
                     ],
                   ),
+                  if (!showTag && rank != null)
+                    Positioned(
+                      top: 6,
+                      left: 6,
+                      child: Container(
+                        width: 22,
+                        height: 22,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: rank == 1
+                              ? const Color(0xFFF2A81D)
+                              : (rank! <= 3 ? Pal.accent : Pal.ink.withOpacity(.55)),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(.18),
+                              blurRadius: 4,
+                              offset: const Offset(0, 1),
+                            ),
+                          ],
+                        ),
+                        child: Text(
+                          '$rank',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                            height: 1,
+                          ),
+                        ),
+                      ),
+                    ),
                   if (showTag)
                     Positioned(
                       top: 8,

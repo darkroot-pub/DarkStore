@@ -86,54 +86,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     setState(() => _source = source);
   }
 
-  /// Source bar + a helpful card for a source that is currently switched off.
-  Widget _disabledView(
-    BuildContext context,
-    WidgetRef ref,
-    List<AppModel> apps, {
-    required bool orionOn,
-    required bool fdOn,
-  }) {
-    return FeedFade(
-      hidden: feedHidden,
-      child: ListView(
-        physics: const BouncingScrollPhysics(
-            parent: AlwaysScrollableScrollPhysics()),
-        children: [
-          _sourceBar(apps, const {}, orionOn: orionOn, fdOn: fdOn),
-          SourceDisabledCard(
-            source: _source,
-            onEnable: () async {
-              await setSourceEnabled(
-                ref,
-                orion: _source == HomeSource.orion ? true : null,
-                fdroid: _source == HomeSource.fdroid ? true : null,
-              );
-            },
-          ),
-          const SizedBox(height: 110),
-        ],
-      ),
-    );
-  }
-
-  /// Shared source switch so the disabled view and the main feed show the same control in the
-  /// same place.
+  /// The "browse by source" switch. Home only draws it when Orion and/or F-Droid is switched on
+  /// in Settings, and it lists only the sources that are on (DarkStore always).
   Widget _sourceBar(
     List<AppModel> apps,
     Map<HomeSource, int> counts, {
-    required bool orionOn,
-    required bool fdOn,
+    required List<HomeSource> sources,
   }) {
     return HomeSourceBar(
+      sources: sources,
       selected: _source,
       counts: {
         HomeSource.darkstore: apps.length,
         ...counts,
-      },
-      enabled: {
-        HomeSource.orion: orionOn,
-        HomeSource.fdroid: fdOn,
       },
       onChanged: _pickSource,
     );
@@ -161,6 +126,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     // category so switching back is instant and the shelves never vanish while it reloads.
     final orionOn = ref.watch(orionEnabledProvider);
     final fdOn = ref.watch(fdroidEnabledProvider);
+    // Only DarkStore on = no source switch at all. A source that was switched off while its tab
+    // was open falls back to DarkStore.
+    final sources = <HomeSource>[
+      HomeSource.darkstore,
+      if (orionOn) HomeSource.orion,
+      if (fdOn) HomeSource.fdroid,
+    ];
+    if (!sources.contains(_source)) _source = HomeSource.darkstore;
     // One feed per (category, source). The worker only ever sends back apps from
     // that source, so each section of Home is genuinely separate.
     final feedKey = (category: _category, source: _source.code);
@@ -171,8 +144,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final cacheKey = '${feedKey.category}|${feedKey.source}';
     if (fresh != null) _feedCache[cacheKey] = fresh;
     final feed = fresh ?? _feedCache[cacheKey];
-    final sourceDisabled = (_source == HomeSource.orion && !orionOn) ||
-        (_source == HomeSource.fdroid && !fdOn);
     // No "loading" box anywhere: the catalogue grows silently. A quiet placeholder appears only
     // when the selected source is on, nothing is cached yet, and the wait is longer than half a second.
     final waitingForSources =
@@ -190,12 +161,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               onRetry: () => ref.invalidate(appsProvider),
             ),
             data: (apps) {
-              // A source that is switched off gets a clear explanation and a
-              // one-tap way to enable it, instead of an empty, confusing feed.
-              if (sourceDisabled) {
-                return _disabledView(context, ref, apps,
-                    orionOn: orionOn, fdOn: fdOn);
-              }
               final cats = feed?.labels ?? const ['All'];
               final categoryCounts = feed?.counts ?? <String, int>{'all': apps.length};
 
@@ -269,7 +234,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     ),
                   ),
                   const SliverToBoxAdapter(child: AnnounceStrip()),
-                  // Main banner: same card style as the Orion hero. A banner that
+                  // Main banner: shown at the top of EVERY section (DarkStore, Orion, F-Droid).
+                  // Same card style as the Orion hero. A banner that
                   // points to an app becomes a featured-app card; picture banners
                   // keep the admin image in the same shape.
                   SliverToBoxAdapter(
@@ -288,18 +254,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                           fallback: const _HeroFallback()),
                     ),
                   ),
-                  // Browse by data source: DarkStore, Orion or F-Droid.
-                  SliverToBoxAdapter(
-                    child: _sourceBar(
-                      apps,
-                      {
-                        HomeSource.orion: feed?.orionCount ?? 0,
-                        HomeSource.fdroid: feed?.fdCount ?? 0,
-                      },
-                      orionOn: orionOn,
-                      fdOn: fdOn,
+                  // Browse by data source (only when Orion or F-Droid is on in Settings).
+                  if (sources.length > 1)
+                    SliverToBoxAdapter(
+                      child: _sourceBar(
+                        apps,
+                        {
+                          HomeSource.orion: feed?.orionCount ?? 0,
+                          HomeSource.fdroid: feed?.fdCount ?? 0,
+                        },
+                        sources: sources,
+                      ),
                     ),
-                  ),
                   // Updates from every source (DarkStore, Orion, F-Droid).
                   const SliverToBoxAdapter(child: UpdatesDeck()),
                   // Use Orion's own animated scalloped category controls.
@@ -394,7 +360,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       layout.show('popular') &&
                       popular.isNotEmpty) ...[
                     SliverToBoxAdapter(child: SectionTitle(layout.title('popular', ref.tr('sec_popular')))),
-                    _hList(popular.take(12).toList(), showRating: true, from: 'popular'),
+                    _hList(popular.take(12).toList(), showRating: true, ranked: true, from: 'popular'),
                   ],
                   if (_source.isStore &&
                       _category == 'All' &&
@@ -622,7 +588,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     }
   }
 
-  Widget _hList(List<AppModel> apps, {bool showRating = false, String from = 'horizontal'}) {
+  Widget _hList(List<AppModel> apps,
+      {bool showRating = false, bool ranked = false, String from = 'horizontal'}) {
     // shelves rise in one after another, again after every category change
     const order = ['recommended', 'popular', 'upcoming', 'recent'];
     final slot = order.indexOf(from).clamp(0, 3);
@@ -649,6 +616,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   subtitle: app.sizeLabel.isNotEmpty ? app.sizeLabel : app.category,
                   rating: showRating ? app.rating : null,
                   tag: AppBoxConfig.tagFor(app),
+                  rank: ranked ? i + 1 : null,
                   heroTag: '$from-${app.id}',
                   onTap: () => context.push('/app/${app.id}', extra: '$from-${app.id}'),
                 ),

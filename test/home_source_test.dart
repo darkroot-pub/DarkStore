@@ -60,6 +60,21 @@ void main() {
       expect(picked, HomeSource.fdroid);
     });
 
+    testWidgets('bar lists only the sources that are given', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: HomeSourceBar(
+            selected: HomeSource.darkstore,
+            sources: const [HomeSource.darkstore, HomeSource.orion],
+            onChanged: (_) {},
+          ),
+        ),
+      ));
+      expect(find.text('DarkStore'), findsOneWidget);
+      expect(find.text('Orion'), findsOneWidget);
+      expect(find.text('F-Droid'), findsNothing);
+    });
+
     testWidgets('section header and disabled card render', (tester) async {
       var enabled = false;
       await tester.pumpWidget(MaterialApp(

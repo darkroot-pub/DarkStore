@@ -7,6 +7,7 @@ import '../../../../core/l10n/l10n.dart';
 import '../../../../core/services/onboarding_gate.dart';
 import '../../../../core/state/perf_settings.dart';
 import '../../../../theme/palette.dart';
+import '../../../../widgets/data_sources_picker.dart';
 import '../../../../widgets/store_scaffold.dart';
 import '../../../../widgets/tappable.dart';
 
@@ -19,7 +20,7 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 }
 
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
-  static const int pageCount = 4;
+  static const int pageCount = 5;
 
   final PageController _controller = PageController();
   int _page = 0;
@@ -103,6 +104,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     children: [
                       _welcomePage(),
                       _languagePage(),
+                      _sourcesPage(),
                       _permissionsPage(),
                       _howToPage(),
                     ],
@@ -257,7 +259,25 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     );
   }
 
-  // ── page 2 ──────────────────────────────────────────────────────────────
+  // ── page 2: data sources ────────────────────────────────────────────────
+  Widget _sourcesPage() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _heading(
+            'Choose your apps',
+            'DarkStore apps are always here. You can also add open-source catalogues. Change this any time in Profile.',
+          ),
+          const SizedBox(height: 18),
+          const DataSourcesPicker(),
+        ],
+      ),
+    );
+  }
+
+  // ── page 3 ──────────────────────────────────────────────────────────────
   Widget _permissionsPage() {
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
