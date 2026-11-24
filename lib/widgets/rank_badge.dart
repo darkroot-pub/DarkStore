@@ -59,10 +59,8 @@ class RankBadge extends StatelessWidget {
               colors: c,
               stops: const [0, .5, 1],
             ),
-            border: Border(
-              bottom: BorderSide(color: Colors.white.withOpacity(medal ? .55 : .18), width: .8),
-              right: BorderSide(color: Colors.white.withOpacity(medal ? .35 : .12), width: .8),
-            ),
+            // must be a uniform border: Flutter refuses a border radius with a per-side border
+            border: Border.all(color: Colors.white.withOpacity(medal ? .45 : .14), width: .8),
             boxShadow: [
               BoxShadow(
                 color: c.last.withOpacity(.35),
