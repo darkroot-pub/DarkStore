@@ -371,8 +371,8 @@ class _DarkStoreAppState extends ConsumerState<DarkStoreApp>
     ref.listen<AsyncValue<MaintenanceConfig>>(
       maintenanceProvider,
       (_, n) => _armMaintenance(n.valueOrNull),
-      fireImmediately: true,
     );
+    _armMaintenance(ref.read(maintenanceProvider).valueOrNull);
     final isPremium = ref.watch(isPremiumProvider);
     final premiumTheme = ref.watch(premiumThemeProvider);
     Pal.accentId = isPremium ? premiumTheme : '';
