@@ -8,6 +8,8 @@ import 'package:firebase_database/firebase_database.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'theme/app_theme.dart';
 import 'navigation/app_router.dart';
+import 'widgets/maintenance_screen.dart';
+import 'data/models/app_config_models.dart';
 import 'core/services/update_service.dart';
 import 'core/services/net_service.dart';
 import 'core/errors/error_handlers.dart';
@@ -237,6 +239,7 @@ class _DarkStoreAppState extends ConsumerState<DarkStoreApp>
 
   @override
   void dispose() {
+    _maintTimer?.cancel();
     _authSub?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -326,7 +329,26 @@ class _DarkStoreAppState extends ConsumerState<DarkStoreApp>
   ThemeData? _lightTheme;
   ThemeData? _darkTheme;
   String _chromeSig = '';
+  // Maintenance: one timer for the next moment it starts, ends or warns (no polling).
+  Timer? _maintTimer;
   DateTime _lastUpdateCheck = DateTime.now();
+
+  /// One timer for the next moment maintenance starts, ends or its warning begins.
+  void _armMaintenance(MaintenanceConfig? c) {
+    _maintTimer?.cancel();
+    _maintTimer = null;
+    final now = DateTime.now();
+    final next = c?.nextChange(now);
+    if (next == null) return;
+    // Timers longer than a day are re-checked, so a clock change or a sleeping phone cannot skip it.
+    var wait = next.difference(now) + const Duration(milliseconds: 400);
+    if (wait > const Duration(hours: 6)) wait = const Duration(hours: 6);
+    _maintTimer = Timer(wait, () {
+      if (!mounted) return;
+      setState(() {});
+      _armMaintenance(ref.read(maintenanceProvider).valueOrNull);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -346,10 +368,11 @@ class _DarkStoreAppState extends ConsumerState<DarkStoreApp>
       if (n.hasValue) SuspensionGate.set(n.value == true);
     });
     final maintenance = ref.watch(maintenanceProvider).valueOrNull;
-    // Only the two facts the root needs: a profile refresh must not rebuild the whole MaterialApp.
-    final meUid = ref.watch(currentUserProvider.select((u) => (u == null || u.isAnonymous) ? '' : u.uid));
-    final meIsAdmin = meUid.isNotEmpty &&
-        ref.watch(userProfileProvider(meUid).select((v) => v.valueOrNull?.isAdmin ?? false));
+    ref.listen<AsyncValue<MaintenanceConfig>>(
+      maintenanceProvider,
+      (_, n) => _armMaintenance(n.valueOrNull),
+      fireImmediately: true,
+    );
     final isPremium = ref.watch(isPremiumProvider);
     final premiumTheme = ref.watch(premiumThemeProvider);
     Pal.accentId = isPremium ? premiumTheme : '';
@@ -397,8 +420,10 @@ class _DarkStoreAppState extends ConsumerState<DarkStoreApp>
                 isDark ? Brightness.light : Brightness.dark,
           ));
         }
-        if (maintenance != null && maintenance.isEnabled && !meIsAdmin) {
-          return _MaintenanceScreen(message: maintenance.message);
+        // Maintenance page for EVERYONE, admins included (the admin app is not affected).
+        // The page leaves by itself at the end time; the router is rebuilt at the same address.
+        if (maintenance != null && maintenance.activeAt(DateTime.now())) {
+          return MaintenanceScreen(cfg: maintenance);
         }
         // Re-key so every widget re-reads the palette when it changes.
         final page = GuardWarningHost(
@@ -409,56 +434,8 @@ class _DarkStoreAppState extends ConsumerState<DarkStoreApp>
             ),
           ),
         );
-        // Admins are never locked out, so they could not tell that maintenance
-        // is ON. A small corner ribbon shows it (only to admins, only while ON).
-        if (maintenance != null && maintenance.isEnabled && meIsAdmin) {
-          return Banner(
-            message: 'MAINTENANCE ON',
-            location: BannerLocation.topEnd,
-            color: const Color(0xFFD63031),
-            child: page,
-          );
-        }
         return page;
       },
-    );
-  }
-}
-
-class _MaintenanceScreen extends StatelessWidget {
-  final String message;
-  const _MaintenanceScreen({required this.message});
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: const Color(0xFFE8F4FC),
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.build_circle_outlined,
-                  size: 72, color: Pal.accent),
-              const SizedBox(height: 16),
-              Text(
-                'Under maintenance',
-                style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    color: Pal.ink),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                message,
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Pal.sub),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
