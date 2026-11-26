@@ -321,6 +321,7 @@ class _DarkStoreAppState extends ConsumerState<DarkStoreApp>
   String _chromeSig = '';
   // Maintenance: one timer for the next moment it starts, ends or warns (no polling).
   Timer? _maintTimer;
+  MaintenanceConfig? _lastMaintenanceConfig;
   DateTime _lastUpdateCheck = DateTime.now();
 
   /// One timer for the next moment maintenance starts, ends or its warning begins.
@@ -361,8 +362,11 @@ class _DarkStoreAppState extends ConsumerState<DarkStoreApp>
     ref.listen<AsyncValue<MaintenanceConfig>>(
       maintenanceProvider,
       (_, n) => _armMaintenance(n.valueOrNull),
-      fireImmediately: true,
     );
+    if (maintenance != _lastMaintenanceConfig) {
+      _lastMaintenanceConfig = maintenance;
+      _armMaintenance(maintenance);
+    }
     final isPremium = ref.watch(isPremiumProvider);
     final premiumTheme = ref.watch(premiumThemeProvider);
     Pal.accentId = isPremium ? premiumTheme : '';
