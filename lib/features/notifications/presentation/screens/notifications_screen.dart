@@ -142,7 +142,7 @@ class NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                                   )
                                 : Text('$unread new',
                                     style: TextStyle(
-                                        color: Pal.accent,
+                                        color: Pal.accentText,
                                         fontWeight: FontWeight.w700));
                           }
                           final n = notices[i - 1];

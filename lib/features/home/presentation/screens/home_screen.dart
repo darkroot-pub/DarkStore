@@ -725,13 +725,13 @@ class _ListAppCard extends StatelessWidget {
                     Wrap(spacing: 7, runSpacing: 3, crossAxisAlignment: WrapCrossAlignment.center, children: [
                       Text(app.isFdroid ? 'F-DROID' : (app.isOrion ? 'ORION' : 'DARKSTORE'),
                         style: TextStyle(color: (app.isFdroid || app.isOrion) ? Pal.sub : Pal.accent,
-                          fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .45)),
+                          fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: .45)),
                       if (app.category.isNotEmpty)
-                        Text(app.category, style: TextStyle(color: Pal.sub, fontSize: 10)),
+                        Text(app.category, style: TextStyle(color: Pal.sub, fontSize: 11)),
                       if (app.version.isNotEmpty)
-                        Text('v${app.version}', style: TextStyle(color: Pal.sub, fontSize: 10)),
+                        Text('v${app.version}', style: TextStyle(color: Pal.sub, fontSize: 11)),
                       if (app.sizeLabel.isNotEmpty)
-                        Text(app.sizeLabel, style: TextStyle(color: Pal.sub, fontSize: 10)),
+                        Text(app.sizeLabel, style: TextStyle(color: Pal.sub, fontSize: 11)),
                     ]),
                     if (app.rating > 0) ...[
                       const SizedBox(height: 2),

@@ -27,6 +27,7 @@ import '../../../../widgets/developer_name_text.dart';
 import '../../../../widgets/error_view.dart';
 import '../../../../widgets/store_scaffold.dart';
 import '../../../../widgets/suggestion_shelf.dart';
+import '../../../../widgets/ui_kit.dart';
 import '../../../fdroid/presentation/widgets/fdroid_feed.dart';
 import '../../../../core/state/source_settings.dart';
 
@@ -334,7 +335,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   errorBorder: InputBorder.none,
                   focusedErrorBorder: InputBorder.none,
                   prefixIcon: Icon(Icons.search_rounded, color: Pal.sub, size: 22),
-                  prefixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 0),
+                  prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 0),
                   hintText: cfg.hint.isNotEmpty ? cfg.hint : ref.tr('search_hint'),
                   hintStyle: TextStyle(color: Pal.mute, fontSize: 15),
                   isDense: true,
@@ -382,7 +383,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             icon: Badge(
               isLabelVisible: _filters.count > 0,
               label: Text('${_filters.count}'),
-              child: Icon(Icons.tune_rounded, color: _filters.isActive ? Pal.accent : Pal.sub),
+              child: Icon(Icons.tune_rounded, color: _filters.isActive ? Pal.accentText : Pal.sub),
             ),
           ),
         ],
@@ -398,7 +399,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final List<Suggestion> forYou = cfg.showSuggestions ? ref.watch(forYouProvider) : const <Suggestion>[];
 
     if (trending.isEmpty && _history.isEmpty && forYou.isEmpty) {
-      return EmptyView(message: tr('search_type'));
+      return EmptyView(message: tr('search_type'), icon: Icons.search_rounded);
     }
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
@@ -493,16 +494,16 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(24, 36, 24, 24),
       children: [
-        Icon(Icons.search_off_rounded, size: 46, color: Pal.mute),
-        const SizedBox(height: 10),
+        const Center(child: DsIconBadge(Icons.search_off_rounded)),
+        const SizedBox(height: Sp.lg),
         Text(
           L10n.format(tr('search_none'), [_query]),
           textAlign: TextAlign.center,
-          style: TextStyle(color: Pal.sub, fontSize: 15, fontWeight: FontWeight.w600),
+          style: Ty.subtitle.copyWith(color: Pal.sub, fontSize: 15),
         ),
         if (dym.isNotEmpty) ...[
           const SizedBox(height: 18),
-          Text(tr('search_dym'), textAlign: TextAlign.center, style: TextStyle(color: Pal.mute, fontSize: 13)),
+          Text(tr('search_dym'), textAlign: TextAlign.center, style: Ty.small.copyWith(fontSize: 13)),
           const SizedBox(height: 8),
           Wrap(
             alignment: WrapAlignment.center,
@@ -512,9 +513,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               for (final d in dym)
                 ActionChip(
                   label: Text(d),
-                  labelStyle: TextStyle(color: Pal.accent, fontWeight: FontWeight.w700),
+                  labelStyle: TextStyle(color: Pal.accentText, fontWeight: FontWeight.w700),
                   backgroundColor: Pal.surface,
-                  side: BorderSide(color: Pal.accent.withOpacity(0.4)),
+                  side: BorderSide(color: Pal.accentText.withOpacity(0.5)),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                   onPressed: () => _useText(d),
                 ),
@@ -629,7 +630,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       if (m.$1 > at) spans.add(TextSpan(text: name.substring(at, m.$1)));
       spans.add(TextSpan(
         text: name.substring(m.$1, m.$2),
-        style: TextStyle(color: Pal.accent, fontWeight: FontWeight.w900),
+        style: TextStyle(color: Pal.accentText, fontWeight: FontWeight.w900),
       ));
       at = m.$2;
     }

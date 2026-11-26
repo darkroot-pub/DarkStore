@@ -100,7 +100,7 @@ class DsAppRow extends StatelessWidget {
                                   child: Text(
                                     tag,
                                     style: const TextStyle(
-                                      fontSize: 9,
+                                      fontSize: 11,
                                       fontWeight: FontWeight.w800,
                                       color: Colors.white,
                                       letterSpacing: .4,
@@ -160,7 +160,7 @@ class DsAppRow extends StatelessWidget {
                                   child: Text(
                                     c,
                                     maxLines: 1,
-                                    style: TextStyle(fontSize: 10.5, color: Pal.sub),
+                                    style: TextStyle(fontSize: 11, color: Pal.sub),
                                   ),
                                 ),
                               ),
@@ -187,7 +187,7 @@ class DsAppRow extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w800,
-                              color: Pal.accent,
+                              color: Pal.accentText,
                             ),
                           ),
                         ),

@@ -12,7 +12,7 @@ class AppPrefs {
   static const _kAutoInstall = 'pref_auto_install';
   static const _kNotifySub = 'pref_notify_submissions';
   static const _kNotifyChat = 'pref_notify_chat';
-  static const _kTheme = 'pref_theme_mode'; // light (default) | system | dark | amoled
+  static const _kTheme = 'pref_theme_mode'; // dark (new installs) | light | system | amoled
 
   Future<bool> notifyNewApps() async =>
       (await SharedPreferences.getInstance()).getBool(_kNotifyNew) ?? true;
@@ -34,8 +34,25 @@ class AppPrefs {
       (await SharedPreferences.getInstance()).setBool(_kNotifySub, v);
   Future<void> setNotifyChat(bool v) async =>
       (await SharedPreferences.getInstance()).setBool(_kNotifyChat, v);
-  Future<String> themeMode() async =>
-      (await SharedPreferences.getInstance()).getString(_kTheme) ?? 'light';
+  /// Saved theme key. Nothing saved yet: a NEW install starts dark (v27, dark-first), while an
+  /// install that already finished onboarding keeps the light theme it was using, so the update
+  /// never flips anyone's app silently.
+  Future<String> themeMode() async {
+    final p = await SharedPreferences.getInstance();
+    final saved = p.getString(_kTheme);
+    if (saved != null) return saved;
+    final key = defaultThemeKey(existingInstall: p.getBool('pref_onboarding_done') ?? false);
+    // Save the choice now: once onboarding finishes the "existing install" test would flip a new
+    // user's theme from dark to light on the next launch.
+    try {
+      await p.setString(_kTheme, key);
+    } catch (_) {}
+    return key;
+  }
+
+  /// The theme used when nothing is saved (pure, so it can be tested).
+  static String defaultThemeKey({required bool existingInstall}) =>
+      existingInstall ? 'light' : 'dark';
 
   Future<void> setNotifyNewApps(bool v) async =>
       (await SharedPreferences.getInstance()).setBool(_kNotifyNew, v);

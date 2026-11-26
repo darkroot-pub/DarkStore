@@ -234,7 +234,7 @@ class _SecurityPipelineState extends State<SecurityPipeline>
                 duration: const Duration(milliseconds: 250),
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                    fontSize: 10.5,
+                    fontSize: 11,
                     height: 1.15,
                     fontWeight: (isActive || isFailed) ? FontWeight.w800 : FontWeight.w500,
                     color: isFailed
@@ -702,7 +702,7 @@ class _SecuritySheetState extends ConsumerState<_SecuritySheet> {
   Widget _section(String t) => Padding(
         padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
         child: Text(t,
-            style: TextStyle(color: Pal.accent, fontSize: 13, fontWeight: FontWeight.w800)),
+            style: TextStyle(color: Pal.accentText, fontSize: 13, fontWeight: FontWeight.w800)),
       );
 
   @override
@@ -875,7 +875,7 @@ class _SecuritySheetState extends ConsumerState<_SecuritySheet> {
                   : const Icon(Icons.replay_rounded),
               label: Text(_rescanning ? 'Starting…' : 'Scan again'),
               style: FilledButton.styleFrom(
-                  backgroundColor: Pal.accent, minimumSize: const Size.fromHeight(50)),
+                  backgroundColor: Pal.accentFill, minimumSize: const Size.fromHeight(50)),
             ),
             Padding(
               padding: const EdgeInsets.only(top: 8),

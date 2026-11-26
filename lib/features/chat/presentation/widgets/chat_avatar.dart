@@ -30,7 +30,7 @@ class ChatAvatar extends StatelessWidget {
         style: TextStyle(
           fontWeight: FontWeight.w700,
           fontSize: radius * 0.8,
-          color: Pal.accent,
+          color: Pal.accentText,
         ),
       ),
     );

@@ -103,7 +103,7 @@ class _HtmlTextState extends State<HtmlText> {
       out.add(TextSpan(
         text: text.substring(h.start, h.end),
         style: style.merge(TextStyle(
-            color: Pal.accent, decoration: TextDecoration.underline)),
+            color: Pal.accentText, decoration: TextDecoration.underline)),
         recognizer: rec,
       ));
       pos = h.end;
@@ -143,7 +143,7 @@ class _HtmlTextState extends State<HtmlText> {
       if (code > 0) s = s.merge(const TextStyle(fontFamily: 'monospace'));
       if (heading > 0) s = s.merge(TextStyle(fontSize: (base.fontSize ?? 14) * 1.15, color: Pal.ink));
       if (links.isNotEmpty) {
-        s = s.merge(TextStyle(color: Pal.accent, decoration: TextDecoration.underline));
+        s = s.merge(TextStyle(color: Pal.accentText, decoration: TextDecoration.underline));
       }
       return s;
     }

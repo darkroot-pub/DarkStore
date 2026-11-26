@@ -79,7 +79,7 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
               FilledButton(
                 onPressed: _sending ? null : _resend,
                 style: FilledButton.styleFrom(
-                    backgroundColor: Pal.accent),
+                    backgroundColor: Pal.accentFill),
                 child: Text(_sending ? 'Sending…' : 'Resend email'),
               ),
               const SizedBox(height: 12),

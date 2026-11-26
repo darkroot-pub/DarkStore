@@ -593,7 +593,7 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
                   Icon(
                     editing != null ? Icons.edit : Icons.reply_rounded,
                     size: 16,
-                    color: Pal.accent,
+                    color: Pal.accentText,
                   ),
                   const SizedBox(width: 6),
                   Expanded(
@@ -604,7 +604,7 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: Pal.accent,
+                        color: Pal.accentText,
                       ),
                     ),
                   ),
@@ -668,7 +668,7 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
                         editing != null
                             ? Icons.check_rounded
                             : Icons.send_rounded,
-                        color: Pal.accent,
+                        color: Pal.accentText,
                       ),
                     ),
             ],
@@ -802,7 +802,7 @@ class _MessageBubble extends StatelessWidget {
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 12,
-                        color: Pal.accent,
+                        color: Pal.accentText,
                       ),
                     ),
                   ),
@@ -827,11 +827,11 @@ class _MessageBubble extends StatelessWidget {
               Text(
                 L10n.get('chat_edited', lang),
                 style: TextStyle(
-                    fontSize: 10, fontStyle: FontStyle.italic, color: sub),
+                    fontSize: 11, fontStyle: FontStyle.italic, color: sub),
               ),
               const SizedBox(width: 6),
             ],
-            Text(time, style: TextStyle(fontSize: 10, color: sub)),
+            Text(time, style: TextStyle(fontSize: 11, color: sub)),
           ],
         ),
       ],
@@ -945,7 +945,7 @@ class _MessageBubble extends StatelessWidget {
                       child: Text(
                         seenLabel,
                         style: TextStyle(
-                            fontSize: 10, color: Pal.mute),
+                            fontSize: 11, color: Pal.mute),
                       ),
                     ),
                 ],

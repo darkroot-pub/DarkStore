@@ -130,7 +130,7 @@ class PremiumCard extends ConsumerWidget {
                 ),
                 child: Text(
                   premium ? cfg.badgeActive : cfg.badgeInactive,
-                  style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: premium ? onAccent : sub),
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: premium ? onAccent : sub),
                 ),
               ),
           ],

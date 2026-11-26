@@ -5,12 +5,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/l10n/l10n.dart';
 import '../../../../core/utils/providers.dart';
 import '../../../../data/orion/orion_catalog.dart';
 import '../../../../data/orion/orion_logic.dart';
 import '../../../../data/orion/orion_models.dart';
 import '../../../../theme/palette.dart';
 import '../../../../widgets/store_scaffold.dart';
+import '../../../../widgets/ui_kit.dart';
 import '../../state/orion_state.dart';
 import '../widgets/orion_motion.dart';
 import '../widgets/orion_sections.dart';
@@ -418,15 +420,17 @@ class _OrionStoreScreenState extends ConsumerState<OrionStoreScreen> {
 
   Widget _results(List<OrionApp> list, {String? title}) {
     if (list.isEmpty) {
+      // a ListView (not a bare Center) so pull-to-refresh still works on an empty result
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
-          const SizedBox(height: 80),
-          Icon(Icons.search_off_rounded, size: 56, color: Pal.mute),
-          const SizedBox(height: 12),
-          Center(
-            child: Text('No apps found',
-                style: TextStyle(color: Pal.ink, fontWeight: FontWeight.w700)),
+          SizedBox(
+            height: 360,
+            child: DsEmptyState(
+              icon: Icons.search_off_rounded,
+              title: tr('ui_nomatch_title'),
+              message: tr('ui_nomatch_hint'),
+            ),
           ),
         ],
       );

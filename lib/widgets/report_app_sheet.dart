@@ -307,7 +307,7 @@ class _ReportSheetState extends State<_ReportSheet> {
                     child: FilledButton.icon(
                       onPressed: _busy ? null : _send,
                       style: FilledButton.styleFrom(
-                        backgroundColor: Colors.redAccent,
+                        backgroundColor: const Color(0xFFD32F2F), // white text 4.9:1
                         minimumSize: const Size.fromHeight(48),
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14)),

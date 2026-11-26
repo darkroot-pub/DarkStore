@@ -2,3 +2,6 @@
 *.keystore
 *.jks
 key.properties
+
+# Local GitHub PAT (never commit)
+GitHub.txt

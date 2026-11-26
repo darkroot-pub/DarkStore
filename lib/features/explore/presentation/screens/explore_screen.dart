@@ -183,7 +183,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
                   if (games.isEmpty && fdGames.isEmpty && !fdLoading)
                     SliverFillRemaining(
                       hasScrollBody: false,
-                      child: EmptyView(message: tr('g_none')),
+                      child: EmptyView(message: tr('g_none'), icon: Icons.sports_esports_outlined),
                     )
                   else ...[
                     if (heroList.isNotEmpty)
@@ -295,10 +295,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
   Widget _genreChips(List<String> genres) {
     final all = ['All', ...genres];
     return SizedBox(
-      height: 46,
+      height: 56,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(16, 0, 8, 6),
+        padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
         itemCount: all.length,
         itemBuilder: (_, i) {
           final c = all[i];
@@ -329,10 +329,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen>
         );
 
     return SizedBox(
-      height: 58,
+      height: 68,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(16, 8, 8, 10),
+        padding: const EdgeInsets.fromLTRB(16, 8, 8, 12),
         children: [
           chip(tr('g_all'), Icons.sports_esports_rounded, _GameSort.all),
           chip(tr('g_popular'), Icons.local_fire_department_rounded,
@@ -366,25 +366,26 @@ class _Pill extends StatelessWidget {
   Widget build(BuildContext context) {
     final strong = !compact;
     final bg = selected
-        ? (strong ? Pal.accent : Pal.accent.withOpacity(.14))
+        ? (strong ? Pal.accentFill : Pal.accent.withOpacity(.14))
         : Pal.surface;
-    final fg = selected ? (strong ? Colors.white : Pal.accent) : (strong ? Pal.ink : Pal.sub);
+    // white on the contrast-safe fill (4.5:1); the soft tint row uses the readable accent text
+    final fg = selected ? (strong ? Colors.white : Pal.accentText) : (strong ? Pal.ink : Pal.sub);
     return Semantics(
       button: true,
       selected: selected,
       label: label,
       excludeSemantics: true,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOutCubic,
+        duration: Mo.base,
+        curve: Mo.out,
         decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: selected ? Pal.accent : Pal.line),
+          border: Border.all(color: selected ? (strong ? Pal.accentFill : Pal.accentText) : Pal.line),
           boxShadow: selected && strong
               ? [
                   BoxShadow(
-                    color: Pal.accent.withOpacity(.32),
+                    color: Pal.accentFill.withOpacity(.32),
                     blurRadius: 10,
                     offset: const Offset(0, 4),
                   ),
@@ -397,7 +398,7 @@ class _Pill extends StatelessWidget {
             borderRadius: BorderRadius.circular(22),
             onTap: onTap,
             child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: compact ? 34 : 40),
+              constraints: const BoxConstraints(minHeight: Hit.min), // 48dp touch target
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: compact ? 13 : 15),
                 child: Row(
@@ -411,7 +412,7 @@ class _Pill extends StatelessWidget {
                         style: TextStyle(
                             color: fg,
                             fontWeight: compact ? FontWeight.w600 : FontWeight.w700,
-                            fontSize: compact ? 12.5 : 13)),
+                            fontSize: compact ? 13 : 13.5)),
                   ],
                 ),
               ),
@@ -605,7 +606,7 @@ class _HeroCard extends StatelessWidget {
                       padding:
                           const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
                       decoration: BoxDecoration(
-                        color: Pal.accent,
+                        color: Pal.accentFill,
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(game.isUpcoming ? tr('g_soon') : tr('g_get'),

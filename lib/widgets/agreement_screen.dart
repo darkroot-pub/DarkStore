@@ -315,7 +315,7 @@ class _AgreementScreenState extends State<AgreementScreen> {
                     child: Text(
                       numbered ? '$n.${i + 1}' : '${i + 1}.',
                       style: TextStyle(
-                          color: Pal.accent,
+                          color: Pal.accentText,
                           fontWeight: FontWeight.w700,
                           fontSize: 13.5,
                           height: 1.5),
@@ -397,7 +397,7 @@ class _AgreementScreenState extends State<AgreementScreen> {
                 onPressed:
                     canAccept ? () => Navigator.of(context).pop(true) : null,
                 style: FilledButton.styleFrom(
-                  backgroundColor: Pal.accent,
+                  backgroundColor: Pal.accentFill,
                   minimumSize: const Size.fromHeight(48),
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14)),
@@ -433,7 +433,7 @@ class _AgreementScreenState extends State<AgreementScreen> {
         FilledButton(
           onPressed: () => Navigator.of(context).pop(false),
           style: FilledButton.styleFrom(
-            backgroundColor: Pal.accent,
+            backgroundColor: Pal.accentFill,
             minimumSize: const Size.fromHeight(48),
             shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14)),

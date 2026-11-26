@@ -173,7 +173,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: Pal.accent,
+                  color: Pal.accentText,
                 ),
               ),
             ),
@@ -570,7 +570,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       _goTo(_page + 1);
                     },
                     style: FilledButton.styleFrom(
-                      backgroundColor: Pal.accent,
+                      backgroundColor: Pal.accentFill,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 22),
                       shape: const StadiumBorder(),
@@ -592,7 +592,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                         _finish();
                       },
                       style: FilledButton.styleFrom(
-                        backgroundColor: Pal.accent,
+                        backgroundColor: Pal.accentFill,
                         foregroundColor: Colors.white,
                         shape: const StadiumBorder(),
                       ),

@@ -581,7 +581,7 @@ class OrionSpotlight extends StatelessWidget {
                                 width: 30,
                                 child: Text('${i + 1}',
                                     style: TextStyle(
-                                        color: Pal.accent,
+                                        color: Pal.accentText,
                                         fontSize: 24,
                                         fontWeight: FontWeight.w800)),
                               ),
@@ -906,7 +906,7 @@ class OrionBundles extends StatelessWidget {
                               child: Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                 decoration: BoxDecoration(
-                                    color: Pal.accent,
+                                    color: Pal.accentFill,
                                     borderRadius: BorderRadius.circular(10)),
                                 child: Text(b.badge!,
                                     style: const TextStyle(

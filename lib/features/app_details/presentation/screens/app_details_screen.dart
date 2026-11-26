@@ -469,7 +469,7 @@ class _AppDetailsScreenState extends ConsumerState<AppDetailsScreen>
                               'Buy for ${app.price.isEmpty ? '\$1.99' : app.price}'),
                           style: ElevatedButton.styleFrom(
                             minimumSize: const Size.fromHeight(48),
-                            backgroundColor: const Color(0xFFFF9800),
+                            backgroundColor: const Color(0xFFB45309), // white text 5:1 (orange FF9800 was 2.2:1)
                             foregroundColor: Colors.white,
                           ),
                         ),
@@ -486,6 +486,7 @@ class _AppDetailsScreenState extends ConsumerState<AppDetailsScreen>
                             style: ElevatedButton.styleFrom(
                               minimumSize: const Size.fromHeight(48),
                               backgroundColor: Pal.ink,
+                              foregroundColor: Pal.surface, // inverse of the ink, readable in both modes
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -847,7 +848,7 @@ class _DeveloperNameLink extends ConsumerWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: Pal.accent,
+                      color: Pal.accentText,
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
                       decoration: dev == null

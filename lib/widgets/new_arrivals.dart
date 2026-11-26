@@ -242,7 +242,7 @@ class _NewTagState extends State<_NewTag> with SingleTickerProviderStateMixin {
         child: const Text('NEW',
             style: TextStyle(
                 color: Colors.white,
-                fontSize: 10.5,
+                fontSize: 11,
                 fontWeight: FontWeight.w900,
                 letterSpacing: .8)),
       ),

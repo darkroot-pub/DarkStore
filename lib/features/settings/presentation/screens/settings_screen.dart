@@ -244,11 +244,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 0, 10),
-          child: Text(title,
-              style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w800,
-                  color: Pal.accent)),
+          child: Semantics(
+            header: true,
+            child: Text(title,
+                style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: Pal.accentText)),
+          ),
         ),
         ClipRRect(
           borderRadius: BorderRadius.circular(28),
@@ -343,7 +346,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
             Switch(
               value: value,
               onChanged: (_) => flip(),
-              activeColor: Pal.accent,
+              activeColor: Pal.accentFill,
               thumbIcon: WidgetStateProperty.resolveWith((_) => Icon(value ? Icons.check_rounded : Icons.close_rounded, size: 16)),
             ),
           ]),
@@ -370,7 +373,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         trailing: Switch(
           value: value,
           onChanged: enabled ? (_) => flip() : null,
-          activeColor: Pal.accent,
+          activeColor: Pal.accentFill,
           thumbIcon: WidgetStateProperty.resolveWith((_) =>
               Icon(value ? Icons.check_rounded : Icons.close_rounded, size: 16)),
         ));
@@ -401,7 +404,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                   style: TextStyle(
                       color: Pal.ink, fontSize: 16, fontWeight: FontWeight.w800)),
               if (meta != null)
-                Text(meta, style: TextStyle(color: Pal.accent, fontSize: 12.5)),
+                Text(meta, style: TextStyle(color: Pal.accentText, fontSize: 12.5)),
             ]),
           ),
           Icon(selected ? Icons.check_circle_rounded : Icons.chevron_right_rounded,
@@ -701,7 +704,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         padding: const EdgeInsets.fromLTRB(24, 18, 16, 8),
         child: Text(t,
             style: TextStyle(
-                fontSize: 13.5, fontWeight: FontWeight.w800, color: Pal.accent)),
+                fontSize: 13.5, fontWeight: FontWeight.w800, color: Pal.accentText)),
       );
 
   List<Widget> _hub(bool premium) {
@@ -861,7 +864,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
             padding: const EdgeInsets.fromLTRB(32, 16, 32, 2),
             child: Text('Performance',
                 style: TextStyle(
-                    fontSize: 13.5, fontWeight: FontWeight.w800, color: Pal.accent)),
+                    fontSize: 13.5, fontWeight: FontWeight.w800, color: Pal.accentText)),
           ),
           ValueListenableBuilder<PerfMode>(
             valueListenable: PerfSettings.mode,

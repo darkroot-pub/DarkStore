@@ -96,7 +96,7 @@ class ConversationScreen extends ConsumerWidget {
                               L10n.get('chat_typing', lang),
                               style: TextStyle(
                                 fontSize: 12,
-                                color: Pal.accent,
+                                color: Pal.accentText,
                               ),
                             ),
                         ],

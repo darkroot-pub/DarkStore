@@ -376,10 +376,10 @@ class ReviewCard extends ConsumerWidget {
                         Icon(Icons.reply_rounded, size: 14, color: Pal.accent),
                         const SizedBox(width: 4),
                         Text(tr('rv_dev_reply'),
-                            style: TextStyle(color: Pal.accent, fontSize: 11.5, fontWeight: FontWeight.w800)),
+                            style: TextStyle(color: Pal.accentText, fontSize: 11.5, fontWeight: FontWeight.w800)),
                         if (_date(r.devReplyAt).isNotEmpty) ...[
                           const SizedBox(width: 8),
-                          Text(_date(r.devReplyAt), style: TextStyle(color: Pal.mute, fontSize: 10.5)),
+                          Text(_date(r.devReplyAt), style: TextStyle(color: Pal.mute, fontSize: 11)),
                         ],
                       ],
                     ),

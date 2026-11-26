@@ -371,7 +371,7 @@ class _ShelfTile extends StatelessWidget {
                             const SizedBox(width: 1),
                             Text(app.rating.toStringAsFixed(1),
                                 style: TextStyle(
-                                    fontSize: 10.5,
+                                    fontSize: 11,
                                     height: 1.1,
                                     fontWeight: FontWeight.w800,
                                     color: Pal.ink)),
@@ -432,7 +432,7 @@ class _SeeAllTile extends StatelessWidget {
             const SizedBox(height: 8),
             Text('+$count more',
                 style: TextStyle(
-                    color: Pal.accent, fontSize: 13, fontWeight: FontWeight.w800)),
+                    color: Pal.accentText, fontSize: 13, fontWeight: FontWeight.w800)),
           ]),
         ),
       ),
@@ -771,7 +771,7 @@ class _SheetRow extends StatelessWidget {
                 Text(src.toUpperCase(),
                     style: TextStyle(
                         color: app.isFdroid || app.isOrion ? Pal.mute : Pal.accent,
-                        fontSize: 9.5,
+                        fontSize: 11,
                         fontWeight: FontWeight.w900,
                         letterSpacing: .4)),
               ]),

@@ -42,19 +42,9 @@ import 'core/services/event_service.dart';
 import 'widgets/event_popup.dart';
 import 'core/services/agreement_gate.dart';
 import 'core/services/onboarding_gate.dart';
-import 'widgets/app_dialog.dart';
 import 'widgets/update_dialog.dart';
 import 'theme/palette.dart';
 import 'boot/boot_gate.dart';
-
-/// Standard smooth page transitions (the system predictive-back animation is
-/// switched off in AndroidManifest; back is handled by the app itself).
-const PageTransitionsTheme _pageTransitions = PageTransitionsTheme(
-  builders: {
-    TargetPlatform.android: ZoomPageTransitionsBuilder(),
-    TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-  },
-);
 
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -371,8 +361,8 @@ class _DarkStoreAppState extends ConsumerState<DarkStoreApp>
     ref.listen<AsyncValue<MaintenanceConfig>>(
       maintenanceProvider,
       (_, n) => _armMaintenance(n.valueOrNull),
+      fireImmediately: true,
     );
-    _armMaintenance(ref.read(maintenanceProvider).valueOrNull);
     final isPremium = ref.watch(isPremiumProvider);
     final premiumTheme = ref.watch(premiumThemeProvider);
     Pal.accentId = isPremium ? premiumTheme : '';
@@ -380,18 +370,14 @@ class _DarkStoreAppState extends ConsumerState<DarkStoreApp>
     final sig = '$themeKey|${Pal.accentId}';
     if (sig != _themeSig) {
       _themeSig = sig;
-      _lightTheme = withProDialogs(AppTheme.light.copyWith(
-        colorScheme: AppTheme.light.colorScheme.copyWith(primary: Pal.accent),
-        pageTransitionsTheme: _pageTransitions,
-      ));
-      final darkBase = themeKey == 'amoled' ? AppTheme.amoled : AppTheme.dark;
-      _darkTheme = withProDialogs(darkBase.copyWith(
-        // A Premium accent colours dark mode too.
-        colorScheme: Pal.accentId.isEmpty
-            ? darkBase.colorScheme
-            : darkBase.colorScheme.copyWith(primary: Pal.accent),
-        pageTransitionsTheme: _pageTransitions,
-      ));
+      // One builder for every mode (see AppTheme): both themes are made from the same palette
+      // sets the screens read through Pal, so nothing depends on a flag that is still stale here.
+      _lightTheme = AppTheme.build(brightness: Brightness.light, accentId: Pal.accentId);
+      _darkTheme = AppTheme.build(
+        brightness: Brightness.dark,
+        amoled: themeKey == 'amoled',
+        accentId: Pal.accentId,
+      );
     }
     final lightTheme = _lightTheme!;
     final darkTheme = _darkTheme!;

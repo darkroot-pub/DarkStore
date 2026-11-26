@@ -364,7 +364,7 @@ class DeveloperCard extends ConsumerWidget {
                   )
                 : FilledButton(
                     style: FilledButton.styleFrom(
-                        backgroundColor: Pal.accent),
+                        backgroundColor: Pal.accentFill),
                     onPressed: () => ref
                         .read(extraDatasourceProvider)
                         .setFollowing(me.uid, dev.uid, true),
@@ -653,7 +653,7 @@ class InfoTile extends StatelessWidget {
             Text(label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 10, color: Pal.sub)),
+                style: TextStyle(fontSize: 11, color: Pal.sub)),
           ],
         ),
       ),

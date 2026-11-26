@@ -373,7 +373,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 padding: const EdgeInsets.only(top: 2),
                 child: Text(cfg.tagline,
                     textAlign: cfg.centered ? TextAlign.center : TextAlign.start,
-                    style: TextStyle(color: Pal.accent, fontSize: 13, fontWeight: FontWeight.w600)),
+                    style: TextStyle(color: Pal.accentText, fontSize: 13, fontWeight: FontWeight.w600)),
               ),
             if (cfg.showEmail && user?.email != null && user!.email!.isNotEmpty)
               Padding(

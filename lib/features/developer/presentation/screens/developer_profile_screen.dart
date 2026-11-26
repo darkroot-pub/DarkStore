@@ -76,7 +76,7 @@ class DeveloperProfileScreen extends ConsumerWidget {
                                     style: TextStyle(
                                         fontSize: 32,
                                         fontWeight: FontWeight.w800,
-                                        color: Pal.accent),
+                                        color: Pal.accentText),
                                   ),
                           ),
                         ),
@@ -93,7 +93,7 @@ class DeveloperProfileScreen extends ConsumerWidget {
                         Text('$count followers',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                                color: Pal.accent,
+                                color: Pal.accentText,
                                 fontWeight: FontWeight.w600)),
                         const SizedBox(height: 2),
                         Center(child: DeveloperIdChip(uid: uid)),
@@ -109,9 +109,8 @@ class DeveloperProfileScreen extends ConsumerWidget {
                               }
                             },
                             style: FilledButton.styleFrom(
-                              backgroundColor: following
-                                  ? Pal.ink
-                                  : Pal.accent,
+                              backgroundColor: following ? Pal.ink : Pal.accentFill,
+                              foregroundColor: following ? Pal.surface : Colors.white,
                             ),
                             child: Text(following ? 'Following' : 'Follow'),
                           ),
@@ -232,7 +231,7 @@ class _PublishedApps extends ConsumerWidget {
                 ),
                 child: Text('${mine.length}',
                     style: TextStyle(
-                        color: Pal.accent,
+                        color: Pal.accentText,
                         fontWeight: FontWeight.w800,
                         fontSize: 12)),
               ),

@@ -75,7 +75,7 @@ class PublishGuideScreen extends ConsumerWidget {
                             height: 52,
                             child: FilledButton.icon(
                               style: FilledButton.styleFrom(
-                                backgroundColor: Pal.accent,
+                                backgroundColor: Pal.accentFill,
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
                               ),
                               onPressed: () => context.push('/submit'),

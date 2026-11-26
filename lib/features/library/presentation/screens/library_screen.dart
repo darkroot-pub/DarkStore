@@ -297,7 +297,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
         trailing: e.hasUpdate
             ? FilledButton(
                 style: FilledButton.styleFrom(
-                    backgroundColor: Pal.accent),
+                    backgroundColor: Pal.accentFill),
                 onPressed: () => context.push('/app/${e.app.id}'),
                 child: Text(tr('update_btn')),
               )

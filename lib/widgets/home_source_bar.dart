@@ -129,7 +129,7 @@ class HomeSourceBar extends StatelessWidget {
                   Text(
                     _compactCount(counts[source]),
                     style: TextStyle(
-                      fontSize: 9,
+                      fontSize: 11,
                       fontWeight: FontWeight.w700,
                       color: active ? color : Pal.mute,
                     ),

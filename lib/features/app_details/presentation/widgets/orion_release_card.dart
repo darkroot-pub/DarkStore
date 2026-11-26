@@ -82,7 +82,7 @@ class _OrionReleaseCardState extends State<OrionReleaseCard> {
               style: TextStyle(
                   color: Pal.ink, fontSize: 12.5, fontWeight: FontWeight.w700)),
           if (sub != null && sub.isNotEmpty)
-            Text(sub, style: TextStyle(color: Pal.sub, fontSize: 10.5)),
+            Text(sub, style: TextStyle(color: Pal.sub, fontSize: 11)),
         ]),
       ),
     );

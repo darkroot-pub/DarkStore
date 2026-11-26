@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/state/announce_provider.dart';
+import '../core/l10n/l10n.dart';
 import '../theme/palette.dart';
+import 'tappable.dart';
 
 /// Small card on Home: "Made an app? Publish it on DarkStore. [How to publish]  x".
 /// The button opens the guide page (`/publish-guide`); the x hides the card for good on this
@@ -56,12 +58,12 @@ class _PublishGuideNoticeState extends ConsumerState<PublishGuideNotice> {
         label: cfg.noticeText,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: Rd.card,
             color: accent.withOpacity(Pal.dark ? .16 : .10),
             border: Border.all(color: accent.withOpacity(.35), width: .9),
           ),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 2, 8),
+            padding: const EdgeInsets.fromLTRB(Sp.md, Sp.xs, 0, Sp.xs),
             child: Row(
               children: [
                 if (cfg.noticeEmoji.isNotEmpty) ...[
@@ -77,7 +79,7 @@ class _PublishGuideNoticeState extends ConsumerState<PublishGuideNotice> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: Pal.ink,
-                      fontSize: 13,
+                      fontSize: 13.5,
                       height: 1.25,
                       fontWeight: FontWeight.w600,
                     ),
@@ -85,30 +87,31 @@ class _PublishGuideNoticeState extends ConsumerState<PublishGuideNotice> {
                 ),
                 const SizedBox(width: 8),
                 if (cfg.noticeButton.isNotEmpty)
-                  Material(
-                    color: accent,
-                    borderRadius: BorderRadius.circular(16),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(16),
-                      onTap: () => context.push('/publish-guide'),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                        child: Text(
-                          cfg.noticeButton,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                          ),
+                  // 32dp pill inside a 48dp touch target
+                  Tappable(
+                    radius: BorderRadius.circular(Rd.pill),
+                    label: cfg.noticeButton,
+                    minSize: Hit.min,
+                    onTap: () => context.push('/publish-guide'),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: Sp.md + 2, vertical: Sp.sm),
+                      decoration: BoxDecoration(
+                        color: Pal.accentFill, // white text: 4.5:1 or better
+                        borderRadius: BorderRadius.circular(Rd.pill),
+                      ),
+                      child: Text(
+                        cfg.noticeButton,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                     ),
                   ),
                 IconButton(
-                  tooltip: 'Dismiss',
-                  visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-                  icon: Icon(Icons.close_rounded, size: 18, color: Pal.sub),
+                  tooltip: tr('ui_dismiss'),
+                  icon: Icon(Icons.close_rounded, size: 20, color: Pal.sub),
                   onPressed: () => _dismiss(cfg.dismissKey),
                 ),
               ],

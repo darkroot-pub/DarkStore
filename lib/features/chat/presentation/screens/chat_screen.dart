@@ -196,7 +196,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       badge > 99 ? '99+' : '$badge',
                       style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 10,
+                          fontSize: 11,
                           fontWeight: FontWeight.w700),
                     ),
                   ),
@@ -495,7 +495,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                 child: Text(
                                   ref.tr('chat_message_btn'),
                                   style: TextStyle(
-                                    color: Pal.accent,
+                                    color: Pal.accentText,
                                     fontWeight: FontWeight.w700,
                                     fontSize: 12,
                                   ),

@@ -597,7 +597,7 @@ class _Heading extends StatelessWidget {
         padding: EdgeInsets.fromLTRB(4, first ? 0 : 20, 4, 8),
         child: Semantics(
           header: true,
-          child: Text(text, style: TextStyle(color: Pal.accent, fontSize: 13, fontWeight: FontWeight.w800)),
+          child: Text(text, style: TextStyle(color: Pal.accentText, fontSize: 13, fontWeight: FontWeight.w800)),
         ),
       );
 }

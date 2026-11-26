@@ -197,7 +197,7 @@ class _EditProfileBodyState extends State<_EditProfileBody> {
                     ),
                     CircleAvatar(
                       radius: 14,
-                      backgroundColor: Pal.accent,
+                      backgroundColor: Pal.accentFill,
                       child:
                           Icon(Icons.camera_alt, size: 14, color: Colors.white),
                     ),
@@ -235,7 +235,7 @@ class _EditProfileBodyState extends State<_EditProfileBody> {
             FilledButton(
               onPressed: _saving || _uploading ? null : _save,
               style: FilledButton.styleFrom(
-                backgroundColor: Pal.accent,
+                backgroundColor: Pal.accentFill,
                 minimumSize: const Size.fromHeight(48),
               ),
               child: Text(_saving ? 'Saving…' : 'Save'),

@@ -163,7 +163,7 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
                                               fontSize: 22,
                                               fontWeight: FontWeight.w800,
                                               letterSpacing: 2,
-                                              color: Pal.accent,
+                                              color: Pal.accentText,
                                             ),
                                           ),
                                         ),
@@ -196,8 +196,7 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
                                   FilledButton(
                                     onPressed: _claim,
                                     style: FilledButton.styleFrom(
-                                      backgroundColor:
-                                          Pal.accent,
+                                      backgroundColor: Pal.accentFill,
                                     ),
                                     child: const Text('Claim Premium reward'),
                                   ),
@@ -240,8 +239,8 @@ class _ReferralScreenState extends ConsumerState<ReferralScreen> {
                                 FilledButton(
                                   onPressed: _redeem,
                                   style: FilledButton.styleFrom(
-                                    backgroundColor:
-                                        Pal.ink,
+                                    backgroundColor: Pal.ink,
+                                    foregroundColor: Pal.surface,
                                   ),
                                   child: const Text('Apply code'),
                                 ),

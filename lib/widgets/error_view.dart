@@ -8,6 +8,7 @@ import '../core/errors/app_error.dart';
 import '../core/l10n/l10n.dart';
 import '../core/services/net_service.dart';
 import '../theme/palette.dart';
+import 'ui_kit.dart';
 
 /// A full-area "something went wrong" view that speaks plainly.
 ///
@@ -108,61 +109,64 @@ class _ErrorViewState extends ConsumerState<ErrorView> {
     if (info.isCancel) return const SizedBox.shrink();
     final hasTitle = widget.error != null && info.title.isNotEmpty;
     final retry = widget.onRetry;
+    // Network-type problems are neutral (accent); things the person did or cannot do are amber/red.
+    final tone = switch (info.kind) {
+      ErrorKind.offline || ErrorKind.unreachable || ErrorKind.timeout => Pal.accent,
+      ErrorKind.denied || ErrorKind.auth || ErrorKind.invalid => Pal.warning,
+      _ => Pal.danger,
+    };
+    final canRetry = retry != null; // whoever passes onRetry decides; nothing is hidden
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(Sp.xxl),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(_icon(info.kind), size: 56, color: Pal.mute),
-              const SizedBox(height: 16),
-              if (hasTitle) ...[
-                Text(
-                  info.title,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Pal.ink,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 6),
-              ],
-              Text(
-                info.message,
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Pal.sub, fontSize: 15, height: 1.35),
-              ),
-              if (retry != null && info.kind != ErrorKind.denied && info.kind != ErrorKind.notFound) ...[
-                const SizedBox(height: 20),
-                ElevatedButton.icon(
-                  onPressed: retry,
-                  icon: const Icon(Icons.refresh),
-                  label: Text(tr('err_retry')),
-                ),
-              ],
-              if (info.detail.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                TextButton(
-                  onPressed: () => setState(() => _showDetail = !_showDetail),
-                  child: Text(tr('err_details'), style: TextStyle(color: Pal.mute, fontSize: 12.5)),
-                ),
-                if (_showDetail) ...[
-                  SelectableText(
-                    info.detail,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Pal.mute, fontSize: 11.5),
-                  ),
-                  TextButton.icon(
-                    onPressed: () => _copy(info.detail),
-                    icon: Icon(_copied ? Icons.check_rounded : Icons.copy_rounded, size: 16),
-                    label: Text(tr(_copied ? 'err_copied' : 'err_copy')),
-                  ),
+          constraints: const BoxConstraints(maxWidth: 400),
+          child: DsFadeIn(
+            // read out as soon as it appears, so a screen-reader user hears that loading failed
+            child: Semantics(
+              container: true,
+              liveRegion: true,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  DsIconBadge(_icon(info.kind), tone: tone),
+                  const SizedBox(height: Sp.lg),
+                  if (hasTitle) ...[
+                    Text(info.title, textAlign: TextAlign.center, style: Ty.title),
+                    const SizedBox(height: Sp.sm - 2),
+                  ],
+                  Text(info.message, textAlign: TextAlign.center, style: Ty.body),
+                  if (canRetry) ...[
+                    const SizedBox(height: Sp.xl),
+                    FilledButton.icon(
+                      onPressed: retry,
+                      icon: const Icon(Icons.refresh_rounded, size: 20),
+                      label: Text(tr('err_retry')),
+                    ),
+                  ],
+                  if (info.detail.isNotEmpty) ...[
+                    const SizedBox(height: Sp.sm),
+                    TextButton(
+                      onPressed: () => setState(() => _showDetail = !_showDetail),
+                      style: TextButton.styleFrom(foregroundColor: Pal.sub),
+                      child: Text(tr('err_details'), style: Ty.small),
+                    ),
+                    if (_showDetail) ...[
+                      SelectableText(
+                        info.detail,
+                        textAlign: TextAlign.center,
+                        style: Ty.caption,
+                      ),
+                      TextButton.icon(
+                        onPressed: () => _copy(info.detail),
+                        icon: Icon(_copied ? Icons.check_rounded : Icons.copy_rounded, size: 16),
+                        label: Text(tr(_copied ? 'err_copied' : 'err_copy')),
+                      ),
+                    ],
+                  ],
                 ],
-              ],
-            ],
+              ),
+            ),
           ),
         ),
       ),
@@ -170,27 +174,34 @@ class _ErrorViewState extends ConsumerState<ErrorView> {
   }
 }
 
+/// "Nothing here" for a list or screen. Kept as the app-wide name; since v27 it draws the shared
+/// [DsEmptyState] (tonal icon, optional title and action). The old `EmptyView(message:, icon:)`
+/// calls keep working unchanged.
 class EmptyView extends StatelessWidget {
   final String message;
   final IconData icon;
-  const EmptyView({super.key, required this.message, this.icon = Icons.inbox_outlined});
+  final String? title;
+  final String? actionLabel;
+  final IconData? actionIcon;
+  final VoidCallback? onAction;
+
+  const EmptyView({
+    super.key,
+    required this.message,
+    this.icon = Icons.inbox_outlined,
+    this.title,
+    this.actionLabel,
+    this.actionIcon,
+    this.onAction,
+  });
 
   @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 56, color: Pal.mute),
-            const SizedBox(height: 16),
-            Text(message,
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Pal.sub, fontSize: 15)),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => DsEmptyState(
+        message: message,
+        icon: icon,
+        title: title,
+        actionLabel: actionLabel,
+        actionIcon: actionIcon,
+        onAction: onAction,
+      );
 }

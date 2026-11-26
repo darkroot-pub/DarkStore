@@ -109,7 +109,7 @@ class CollectionScreen extends ConsumerWidget {
                                 : a.developer),
                             trailing: Text(L10n.get('col_view', lang),
                                 style: TextStyle(
-                                    color: Pal.accent,
+                                    color: Pal.accentText,
                                     fontWeight: FontWeight.w700)),
                             onTap: () => context.push('/app/${a.id}'),
                           ),

@@ -21,7 +21,9 @@ import '../../../../data/models/app_model.dart';
 import '../../../../data/models/submission_model.dart';
 import '../../../../widgets/store_scaffold.dart';
 import '../../../../widgets/adaptive_shot.dart';
+import '../../../../core/l10n/l10n.dart';
 import '../../../../theme/palette.dart';
+import '../../../../widgets/ui_kit.dart';
 import '../../../../core/errors/app_error.dart';
 import '../../../../widgets/feature_off_view.dart';
 import '../../../../core/state/announce_provider.dart';
@@ -954,7 +956,7 @@ class _SubmitAppScreenState extends ConsumerState<SubmitAppScreen> {
                 child: FilledButton(
                   onPressed: blocked ? null : (_edit ? _saveEdit : _submit),
                   style: FilledButton.styleFrom(
-                    backgroundColor: Pal.accent,
+                    backgroundColor: Pal.accentFill,
                     minimumSize: const Size.fromHeight(50),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                   ),
@@ -1359,9 +1361,9 @@ class _SubmitAppScreenState extends ConsumerState<SubmitAppScreen> {
         padding: const EdgeInsets.symmetric(vertical: 20),
         child: Center(
           child: Column(children: [
-            Icon(Icons.inbox_outlined, size: 38, color: Pal.mute),
-            const SizedBox(height: 8),
-            Text('No submissions yet.', style: TextStyle(color: Pal.mute)),
+            const DsIconBadge(Icons.inbox_outlined, size: 56),
+            const SizedBox(height: Sp.md),
+            Text(ref.tr('ui_sub_none'), style: Ty.body),
           ]),
         ),
       );

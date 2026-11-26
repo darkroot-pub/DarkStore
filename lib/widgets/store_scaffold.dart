@@ -68,7 +68,8 @@ class StoreHeader extends ConsumerWidget {
     final unread = notices.where((n) => !read.contains(n.id)).length;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 12, 4),
+      // 2dp top/bottom: the header is 54dp tall and its buttons are now 48dp touch targets
+      padding: const EdgeInsets.fromLTRB(16, 2, 8, 2),
       child: Row(
         children: [
           ClipRRect(
@@ -103,7 +104,7 @@ class StoreHeader extends ConsumerWidget {
                           fontWeight: FontWeight.w900,
                           fontSize: 19,
                           letterSpacing: 0.8,
-                          color: Pal.accent,
+                          color: Pal.accentText,
                         ),
                       ),
                     ],
@@ -115,7 +116,7 @@ class StoreHeader extends ConsumerWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 12,
                     color: Pal.sub,
                     fontWeight: FontWeight.w500,
                   ),
@@ -126,13 +127,16 @@ class StoreHeader extends ConsumerWidget {
           Badge(
             isLabelVisible: unread > 0,
             smallSize: 9,
-            child: _circleBtn(Icons.notifications_none_rounded, onNotifications),
+            child: _circleBtn(Icons.notifications_none_rounded, onNotifications,
+                ref.tr('notif_title')),
           ),
-          const SizedBox(width: 8),
-          _circleBtn(Icons.settings_outlined, onSettings),
-          const SizedBox(width: 8),
+          const SizedBox(width: 4),
+          _circleBtn(Icons.settings_outlined, onSettings, ref.tr('ui_settings')),
+          const SizedBox(width: 4),
           Tappable(
-            radius: BorderRadius.circular(20), label: 'Profile',
+            radius: BorderRadius.circular(24),
+            label: ref.tr('nav_Profile'),
+            minSize: Hit.min,
             onTap: onProfile,
             child: Container(
               width: 40,
@@ -167,9 +171,12 @@ class StoreHeader extends ConsumerWidget {
     );
   }
 
-  Widget _circleBtn(IconData icon, VoidCallback? onTap) {
+  /// 40dp look inside a 48dp touch target, with a spoken name (the icon alone says nothing).
+  Widget _circleBtn(IconData icon, VoidCallback? onTap, String label) {
     return Tappable(
-      radius: BorderRadius.circular(20),
+      radius: BorderRadius.circular(24),
+      label: label,
+      minSize: Hit.min,
       onTap: onTap,
       child: Container(
         width: 40,
@@ -302,7 +309,7 @@ class StoreSearchBar extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
       child: Tappable(
-      radius: BorderRadius.circular(28), label: 'Search apps',
+      radius: BorderRadius.circular(28), label: ref.tr('ui_search_apps'),
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.only(left: 16, right: 4),
@@ -321,7 +328,7 @@ class StoreSearchBar extends ConsumerWidget {
         ),
         child: Row(
           children: [
-            Icon(Icons.search, color: Pal.mute, size: 22),
+            Icon(Icons.search, color: Pal.sub, size: 22),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
@@ -355,40 +362,42 @@ class SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 18, 16, 10),
+      padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.xl, Sp.lg, Sp.sm),
       child: Row(
         children: [
           // small accent bar: gives every shelf a clear start
-          Container(
-            width: 4,
-            height: 20,
-            margin: const EdgeInsets.only(right: 10),
-            decoration: BoxDecoration(
-              color: Pal.accent,
-              borderRadius: BorderRadius.circular(3),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              title,
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.3,
-                color: Pal.ink,
+          ExcludeSemantics(
+            child: Container(
+              width: 4,
+              height: 20,
+              margin: const EdgeInsets.only(right: 10),
+              decoration: BoxDecoration(
+                color: Pal.accent,
+                borderRadius: BorderRadius.circular(3),
               ),
             ),
           ),
+          Expanded(
+            // announced as a heading, so a screen reader can jump from shelf to shelf
+            child: Semantics(header: true, child: Text(title, style: Ty.title)),
+          ),
           if (onMore != null)
             Tappable(
-              radius: BorderRadius.circular(8), minSize: 48,
+              radius: BorderRadius.circular(Rd.sm),
+              minSize: Hit.min,
+              label: L10n.format(tr('ui_see_all_x'), [title]),
               onTap: onMore,
-              child: Text(
-                tr('more_arrow'),
-                style: TextStyle(
-                  color: Pal.accent,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Sp.sm),
+                child: ExcludeSemantics(
+                  child: Text(
+                    tr('more_arrow'),
+                    style: TextStyle(
+                      color: Pal.accentText,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -449,7 +458,7 @@ class AppTileCard extends ConsumerWidget {
             ? LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [Pal.tint.withOpacity(Pal.dark ? .55 : .42), Pal.surface],
+                colors: [Pal.tint.withOpacity(Pal.dark ? .42 : .30), Pal.surface],
                 stops: const [0, .62],
               )
             : null);
@@ -511,7 +520,7 @@ class AppTileCard extends ConsumerWidget {
             subtitle,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 11, color: Pal.sub, height: 1.15),
+            style: TextStyle(fontSize: 11.5, color: Pal.sub, height: 1.15),
           ),
         ),
       );
@@ -636,7 +645,8 @@ class AppTileCard extends ConsumerWidget {
                       left: 8,
                       child: DecoratedBox(
                         decoration: BoxDecoration(
-                          color: cfg.tagColor ?? Pal.accent,
+                          // white text on the tag: use the contrast-safe fill unless the admin picked a colour
+                          color: cfg.tagColor ?? Pal.accentFill,
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Padding(
@@ -644,7 +654,7 @@ class AppTileCard extends ConsumerWidget {
                           child: Text(
                             tag!,
                             style: const TextStyle(
-                              fontSize: 10,
+                              fontSize: 11,
                               fontWeight: FontWeight.w800,
                               color: Colors.white,
                               letterSpacing: .4,

@@ -182,7 +182,7 @@ class _ApkReaderCardState extends State<ApkReaderCard> {
             r.permissions.isEmpty
                 ? 'This app asks for no permissions.'
                 : 'Permissions (${r.permissions.length})',
-            style: TextStyle(color: Pal.accent, fontWeight: FontWeight.w800, fontSize: 13)),
+            style: TextStyle(color: Pal.accentText, fontWeight: FontWeight.w800, fontSize: 13)),
       ),
       if (r.permissionSummary.isNotEmpty)
         Padding(

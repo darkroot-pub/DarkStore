@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/l10n/l10n.dart';
 import '../core/utils/providers.dart';
 import '../data/models/app_config_models.dart';
 import '../theme/palette.dart';
+import 'ui_kit.dart';
 
 const _days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -66,74 +68,87 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
     final c = widget.cfg;
     final end = c.end;
     final left = end?.difference(DateTime.now());
-    final dark = Theme.of(context).brightness == Brightness.dark;
     return Material(
-      color: dark ? const Color(0xFF0E141B) : const Color(0xFFE8F4FC),
-      child: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(32),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 104,
-                  height: 104,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Pal.accent.withOpacity(.14),
-                  ),
-                  child: Icon(Icons.construction_rounded, size: 54, color: Pal.accent),
-                ),
-                const SizedBox(height: 22),
-                Text(
-                  c.title,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: Pal.ink),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  c.message,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Pal.sub, fontSize: 15, height: 1.45),
-                ),
-                if (end != null) ...[
-                  const SizedBox(height: 26),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                    decoration: BoxDecoration(
-                      color: Pal.surface,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: Pal.line),
+      color: Pal.bgTop,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Pal.bgTop, Pal.bgMid2, Pal.bgBottom],
+          ),
+        ),
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(Sp.xxxl),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const DsIconBadge(Icons.construction_rounded, size: 104),
+                    const SizedBox(height: Sp.xxl),
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        c.title,
+                        textAlign: TextAlign.center,
+                        style: Ty.display.copyWith(fontSize: 26),
+                      ),
                     ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text('Expected back',
-                            style: TextStyle(color: Pal.sub, fontSize: 12, fontWeight: FontWeight.w600)),
-                        const SizedBox(height: 4),
-                        Text(maintenanceWhen(end),
-                            style: TextStyle(color: Pal.ink, fontSize: 16, fontWeight: FontWeight.w800)),
-                        if (c.showCountdown && left != null) ...[
-                          const SizedBox(height: 6),
-                          Text('in ${maintenanceLeft(left)}',
-                              style: TextStyle(
-                                  color: Pal.accent,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w800,
-                                  fontFeatures: const [FontFeature.tabularFigures()])),
-                        ],
-                      ],
+                    const SizedBox(height: Sp.md),
+                    Text(
+                      c.message,
+                      textAlign: TextAlign.center,
+                      style: Ty.body.copyWith(fontSize: 15),
                     ),
-                  ),
-                ],
-                const SizedBox(height: 22),
-                Text(
-                  'This page opens the store again by itself.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Pal.mute, fontSize: 12),
+                    if (end != null) ...[
+                      const SizedBox(height: Sp.xxl + 2),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(horizontal: Sp.xl, vertical: Sp.lg),
+                        decoration: BoxDecoration(
+                          color: Pal.surface,
+                          borderRadius: Rd.card,
+                          border: El.border,
+                          boxShadow: El.card,
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(tr('maint_back'), style: Ty.small),
+                            const SizedBox(height: Sp.xs),
+                            Text(maintenanceWhen(end), style: Ty.title.copyWith(fontSize: 16)),
+                            if (c.showCountdown && left != null) ...[
+                              const SizedBox(height: Sp.sm - 2),
+                              // ticks every second: kept out of the screen reader so it does not
+                              // read the time aloud over and over
+                              ExcludeSemantics(
+                                child: Text(
+                                  L10n.format(tr('maint_in'), [maintenanceLeft(left)]),
+                                  style: TextStyle(
+                                    color: Pal.accentText,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w800,
+                                    fontFeatures: const [FontFeature.tabularFigures()],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: Sp.xl),
+                    Text(
+                      tr('maint_auto'),
+                      textAlign: TextAlign.center,
+                      style: Ty.small.copyWith(color: Pal.mute),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -195,8 +210,8 @@ class _MaintenanceHeadsUpState extends ConsumerState<MaintenanceHeadsUp> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Maintenance starts in $mins min (${maintenanceWhen(start)}). The store will be closed for a while, so finish what you are doing.',
-                    style: TextStyle(color: Pal.ink, fontSize: 12.5, height: 1.35, fontWeight: FontWeight.w600),
+                    L10n.format(tr('maint_soon'), [mins, maintenanceWhen(start)]),
+                    style: TextStyle(color: Pal.ink, fontSize: 13, height: 1.35, fontWeight: FontWeight.w600),
                   ),
                 ),
               ],

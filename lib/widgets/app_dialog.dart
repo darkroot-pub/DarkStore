@@ -41,14 +41,16 @@ class AppDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tone = destructive ? danger : (iconColor ?? Pal.accent);
+    final tone = destructive ? danger : (iconColor ?? Pal.accentText);
+    // white button text needs a darker fill than the raw accent / red (4.5:1, see Pal.fillFor)
+    final fill = destructive ? Pal.darkenFor(danger) : Pal.accentFill;
     return Dialog(
-      backgroundColor: Pal.surface,
+      backgroundColor: Pal.surfaceHi,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: Rd.of(Rd.sheet),
         side: BorderSide(color: Pal.line.withOpacity(Pal.dark ? 0.8 : 0.5)),
       ),
       child: ConstrainedBox(
@@ -101,7 +103,7 @@ class AppDialog extends StatelessWidget {
                 child: FilledButton(
                   onPressed: onPrimary ?? () => Navigator.of(context).pop(true),
                   style: FilledButton.styleFrom(
-                    backgroundColor: destructive ? danger : Pal.accent,
+                    backgroundColor: fill,
                     foregroundColor: Colors.white,
                     shape: const StadiumBorder(),
                     textStyle: const TextStyle(
@@ -113,7 +115,7 @@ class AppDialog extends StatelessWidget {
               if (secondaryText != null) ...[
                 const SizedBox(height: 8),
                 SizedBox(
-                  height: 46,
+                  height: Hit.min,
                   child: TextButton(
                     onPressed:
                         onSecondary ?? () => Navigator.of(context).pop(false),
@@ -215,8 +217,9 @@ Future<void> showInfoDialog(
   );
 }
 
-/// Theme-level polish so any remaining plain AlertDialog / bottom sheet /
-/// snackbar also looks consistent with [AppDialog].
+/// Theme-level polish so any remaining plain AlertDialog / bottom sheet / snackbar looks like
+/// [AppDialog]. Since v27 `AppTheme.build` already sets all of this, so the app no longer needs to
+/// call it; it stays for code (and tests) that wrap their own `ThemeData`.
 ThemeData withProDialogs(ThemeData t) {
   final cs = t.colorScheme;
   return t.copyWith(
@@ -224,13 +227,9 @@ ThemeData withProDialogs(ThemeData t) {
       backgroundColor: cs.surface,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-      titleTextStyle: TextStyle(
-          fontSize: 19, fontWeight: FontWeight.w800, color: cs.onSurface),
-      contentTextStyle: TextStyle(
-          fontSize: 14,
-          height: 1.45,
-          color: cs.onSurface.withOpacity(0.75)),
+      shape: RoundedRectangleBorder(borderRadius: Rd.of(Rd.sheet)),
+      titleTextStyle: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: cs.onSurface),
+      contentTextStyle: TextStyle(fontSize: 14, height: 1.45, color: cs.onSurfaceVariant),
       actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
     ),
     bottomSheetTheme: BottomSheetThemeData(
@@ -238,13 +237,13 @@ ThemeData withProDialogs(ThemeData t) {
       surfaceTintColor: Colors.transparent,
       showDragHandle: true,
       shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(Rd.sheet))),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: const Color(0xFF1E293B),
-      contentTextStyle: const TextStyle(color: Colors.white, fontSize: 13.5),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      backgroundColor: cs.inverseSurface,
+      contentTextStyle: TextStyle(color: cs.onInverseSurface, fontSize: 14),
+      shape: RoundedRectangleBorder(borderRadius: Rd.of(Rd.md)),
     ),
   );
 }
@@ -263,6 +262,6 @@ InputDecoration appFieldDecoration(String label, {String? hint}) {
         borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
     focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: Pal.accent, width: 1.5)),
+        borderSide: BorderSide(color: Pal.accentText, width: 2)),
   );
 }
