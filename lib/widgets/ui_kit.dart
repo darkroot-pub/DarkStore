@@ -105,15 +105,21 @@ class DsEmptyState extends StatelessWidget {
                   Text(message, textAlign: TextAlign.center, style: Ty.body),
                   if (hasAction) ...[
                     const SizedBox(height: Sp.xl),
-                    FilledButton.tonalIcon(
+                    FilledButton(
                       onPressed: onAction,
-                      icon: Icon(actionIcon ?? Icons.refresh_rounded, size: 20),
-                      label: Text(actionLabel!),
                       style: FilledButton.styleFrom(
                         minimumSize: const Size(Hit.min * 2, Hit.min),
                         backgroundColor: Pal.tint,
                         foregroundColor: Pal.accentText,
                         shape: RoundedRectangleBorder(borderRadius: Rd.field),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(actionIcon ?? Icons.refresh_rounded, size: 20),
+                          const SizedBox(width: Sp.sm),
+                          Text(actionLabel!),
+                        ],
                       ),
                     ),
                   ],
