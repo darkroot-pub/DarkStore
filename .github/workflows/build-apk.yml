@@ -7,6 +7,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -75,9 +78,26 @@ jobs:
           echo "Signing certificate matches the Firebase SHA-1."
 
       - name: Upload APK artifact
+        id: artifact
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: darkstore-release-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 30
+
+      # Actions artifact storage can be temporarily full (usage resets every 6-12 h).
+      # A draft release keeps a private copy of the signed APK available for download.
+      - name: Publish APK to draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          TAG="darkstore-v27-ui"
+          ASSET="darkstore-v27-release.apk"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK#$ASSET" --clobber
+          else
+            gh release create "$TAG" "$APK#$ASSET" --draft --title "DarkStore v27 UI (draft)" --notes "Automated signed build from ${GITHUB_SHA::7}"
+          fi
