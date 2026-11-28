@@ -93,6 +93,8 @@ class _SubmitAppScreenState extends ConsumerState<SubmitAppScreen> {
   ApkInspection? _insp;
   bool _reading = false;
   String? _inspError;
+  bool _inspOffline = false; // the scanner could not be reached (not the developer's fault)
+  DateTime? _scannerDownAt; // when it last failed: auto-read pauses briefly, "Try again" never does
   String _inspUrl = ''; // the link the current result belongs to
   Timer? _inspTimer;
   final List<String> _filled = [];
@@ -110,6 +112,8 @@ class _SubmitAppScreenState extends ConsumerState<SubmitAppScreen> {
     _inspTimer?.cancel();
     if (raw.isEmpty || raw == _inspUrl || ApkLink.validate(raw) != null) return;
     if (_original != null && raw == _original!.apkUrl) return; // the old build's link: nothing to read
+    final down = _scannerDownAt;
+    if (down != null && DateTime.now().difference(down) < const Duration(seconds: 45)) return;
     _inspTimer = Timer(const Duration(milliseconds: 900), () => unawaited(_readApk()));
   }
 
@@ -122,6 +126,7 @@ class _SubmitAppScreenState extends ConsumerState<SubmitAppScreen> {
     if (bad != null) {
       setState(() {
         _inspError = bad;
+        _inspOffline = false;
         _insp = null;
       });
       return;
@@ -130,25 +135,35 @@ class _SubmitAppScreenState extends ConsumerState<SubmitAppScreen> {
     setState(() {
       _reading = true;
       _inspError = null;
+      _inspOffline = false;
     });
     try {
       final r = await SecurityApi.inspectApk(url);
       if (!mounted) return;
       _inspUrl = raw;
+      _scannerDownAt = null;
       _applyInspection(r, overwrite: overwrite);
     } on SecurityApiException catch (e) {
       if (!mounted) return;
+      // No answer (offline, timeout) or a server fault: the scanner is down, not the link.
+      final down = e.status == 0 || e.status >= 500;
+      if (down) _scannerDownAt = DateTime.now();
       setState(() {
         _insp = null;
-        _inspError = e.status == 404 || e.status == 405
-            ? 'Automatic reading is not available yet. Fill the fields by hand.'
-            : e.message;
+        _inspOffline = down;
+        _inspError = down
+            ? 'Auto-fill is paused: the DarkStore scanner is not reachable right now.'
+            : (e.status == 404 || e.status == 405
+                ? 'Automatic reading is not available yet. Fill the fields by hand.'
+                : e.message);
       });
     } catch (_) {
       if (!mounted) return;
+      _scannerDownAt = DateTime.now();
       setState(() {
         _insp = null;
-        _inspError = 'The APK could not be read. Fill the fields by hand.';
+        _inspOffline = true;
+        _inspError = 'Auto-fill is paused: the DarkStore scanner is not reachable right now.';
       });
     } finally {
       if (mounted) setState(() => _reading = false);
@@ -630,12 +645,12 @@ class _SubmitAppScreenState extends ConsumerState<SubmitAppScreen> {
           ? 'Submitted as an upcoming app — waiting for review.'
           : (checking
               ? 'Submitted — the security check has started. Follow it below.'
-              : 'Submitted — waiting for review.'));
+              : 'Submitted. The scanner is busy or offline, so the security check will start by itself as soon as it is back.'));
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
             content: Text(checking
                 ? 'Submitted — security check started'
-                : 'Submitted for review')),
+                : 'Submitted — the security check will run later')),
       );
       if (_isUpdate) context.pop();
     } catch (e) {
@@ -779,7 +794,7 @@ class _SubmitAppScreenState extends ConsumerState<SubmitAppScreen> {
         }
         note = checking
             ? 'Saved. Your changes are live. The new APK link is being checked: follow it under "Your submissions".'
-            : 'Saved. Your changes are live. The new APK link is waiting for review.';
+            : 'Saved. Your changes are live. The scanner is busy or offline, so the new APK link will be checked by itself as soon as it is back.';
       }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(note)));
@@ -1073,6 +1088,7 @@ class _SubmitAppScreenState extends ConsumerState<SubmitAppScreen> {
                             hasLink: _apk.text.trim().isNotEmpty && ApkLink.validate(_apk.text.trim()) == null,
                             reading: _reading,
                             error: _inspError,
+                            offline: _inspOffline,
                             result: _insp,
                             warnings: _inspWarnings,
                             filled: _filled,

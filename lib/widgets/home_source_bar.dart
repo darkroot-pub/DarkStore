@@ -38,8 +38,8 @@ String _compactCount(int? n) {
   return '$n';
 }
 
-/// A single, segmented "browse by source" control for the top of Home.
-/// Three fixed options, each with its own brand colour, icon and app count.
+/// A single, compact segmented "browse by source" control for the top of Home: one 44 dp row, DarkStore's own
+/// accent on the selected segment, a small app count next to each label.
 class HomeSourceBar extends StatelessWidget {
   final HomeSource selected;
   final Map<HomeSource, int> counts;
@@ -58,83 +58,98 @@ class HomeSourceBar extends StatelessWidget {
     required this.onChanged,
   });
 
+  static const double _segmentHeight = 38;
+
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 2),
-      child: Container(
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: Pal.soft,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: Pal.line),
-        ),
-        child: Row(
-          children: [
-            for (final source in sources) Expanded(child: _tab(source)),
-          ],
+      padding: const EdgeInsets.fromLTRB(Sp.lg, Sp.sm, Sp.lg, 0),
+      child: Semantics(
+        container: true,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: Pal.surface,
+            borderRadius: BorderRadius.circular(Rd.pill),
+            border: Border.all(color: Pal.line),
+            boxShadow: El.card,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(3),
+            child: Row(
+              children: [
+                for (final source in sources) Expanded(child: _segment(source)),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 
-  Widget _tab(HomeSource source) {
+  Widget _segment(HomeSource source) {
     final active = source == selected;
     final on = enabled[source] ?? true;
-    final color = source.color;
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.easeOutCubic,
-      margin: const EdgeInsets.symmetric(horizontal: 2),
-      decoration: BoxDecoration(
-        color: active ? Pal.surface : Colors.transparent,
-        borderRadius: BorderRadius.circular(14),
-        border: active ? Border.all(color: color.withOpacity(.45)) : null,
-        boxShadow: active
-            ? [
-                BoxShadow(
-                  color: Colors.black.withOpacity(.09),
-                  blurRadius: 9,
-                  offset: const Offset(0, 2),
-                )
-              ]
-            : null,
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: () => onChanged(source),
-          child: Opacity(
-            opacity: on ? 1 : .5,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 3),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(source.icon, size: 17, color: active ? color : Pal.mute),
-                  const SizedBox(height: 4),
-                  Text(
-                    source.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight:
-                          active ? FontWeight.w800 : FontWeight.w600,
-                      color: active ? Pal.ink : Pal.sub,
+    final count = counts[source];
+    final hasCount = count != null && count > 0;
+    final fg = active ? Colors.white : Pal.sub;
+    final countFg = active ? Colors.white.withOpacity(.85) : Pal.mute;
+    return Semantics(
+      button: true,
+      selected: active,
+      label: hasCount ? '${source.label}, ${_compactCount(count)}' : source.label,
+      excludeSemantics: true,
+      onTap: () => onChanged(source),
+      child: AnimatedContainer(
+        duration: Mo.base,
+        curve: Mo.out,
+        height: _segmentHeight,
+        decoration: BoxDecoration(
+          color: active ? Pal.accentFill : Colors.transparent,
+          borderRadius: BorderRadius.circular(Rd.pill),
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(Rd.pill),
+            onTap: () => onChanged(source),
+            child: Opacity(
+              opacity: on ? 1 : .5,
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final showIcon = box.maxWidth >= 104; // narrow phones: text only
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (showIcon) ...[
+                          Icon(source.icon, size: 15, color: fg),
+                          const SizedBox(width: 5),
+                        ],
+                        Flexible(
+                          child: Text(
+                            source.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                              color: fg,
+                            ),
+                          ),
+                        ),
+                        if (hasCount) ...[
+                          const SizedBox(width: 4),
+                          Text(
+                            _compactCount(count),
+                            maxLines: 1,
+                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: countFg),
+                          ),
+                        ],
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    _compactCount(counts[source]),
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: active ? color : Pal.mute,
-                    ),
-                  ),
-                ],
+                  );
+                },
               ),
             ),
           ),

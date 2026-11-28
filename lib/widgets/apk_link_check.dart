@@ -152,13 +152,13 @@ class ApkLink {
       }
       return ApkProbe.good(total, Uri.parse(url).host);
     } on TimeoutException {
-      return ApkProbe.bad('The server did not answer in time.');
+      return ApkProbe.bad('The server behind this link did not answer in time.', soft: true);
     } on SocketException {
-      return ApkProbe.bad('Could not reach the server. Check the link and your connection.');
+      return ApkProbe.bad('Could not reach this link. Check the address and your connection.', soft: true);
     } on http.ClientException {
-      return ApkProbe.bad('Could not open the link.');
+      return ApkProbe.bad('Could not open this link. Check the address and your connection.', soft: true);
     } catch (_) {
-      return ApkProbe.bad('Could not check the link.');
+      return ApkProbe.bad('Could not check this link right now.', soft: true);
     } finally {
       client.close();
     }
@@ -170,151 +170,249 @@ class ApkProbe {
   final String message;
   final int? bytes;
   final String host;
-  const ApkProbe._(this.ok, this.message, this.bytes, this.host);
-  factory ApkProbe.good(int? bytes, String host) => ApkProbe._(true, '', bytes, host);
-  factory ApkProbe.bad(String message) => ApkProbe._(false, message, null, '');
+
+  /// The link could not be reached at all (no internet, timeout, DNS). That says nothing about the
+  /// link itself, so the UI shows a calm "try again" note instead of a red "this link is wrong".
+  final bool soft;
+  const ApkProbe._(this.ok, this.message, this.bytes, this.host, this.soft);
+  factory ApkProbe.good(int? bytes, String host) => ApkProbe._(true, '', bytes, host, false);
+  factory ApkProbe.bad(String message, {bool soft = false}) => ApkProbe._(false, message, null, '', soft);
   double? get mb => bytes == null ? null : bytes! / 1048576;
 }
 
-enum _Check { idle, checking, ok, bad }
+/// What the panel is doing with the pasted link.
+enum LinkCheckState { idle, checking, ok, bad, unreachable }
 
-/// Live link feedback under the APK field: rule check while typing (quiet, instant),
-/// "direct link" conversion preview, and a "Check link" button that really opens it.
+/// Opens a link and reports what it found. Replaceable so the panel can be tested without a network.
+typedef ApkProber = Future<ApkProbe> Function(String raw);
+
+/// Live link feedback under the APK field. There is no button: as soon as a link is pasted (or the
+/// typing pauses) the panel opens it, reads only the first bytes and says whether it works, how big
+/// the file is and which host serves it. It never talks to the DarkStore security server, so it keeps
+/// working when that server is offline, and it never blocks submitting.
 class ApkLinkPanel extends StatefulWidget {
   final TextEditingController controller;
 
   /// Called with the real size (MB) after a successful check.
   final void Function(double mb)? onSizeMb;
-  const ApkLinkPanel({super.key, required this.controller, this.onSizeMb});
+
+  /// Tells the owner how the check ended (for example to enable or disable a button).
+  final ValueChanged<LinkCheckState>? onState;
+
+  /// Test seam; defaults to the real [ApkLink.probe].
+  final ApkProber? prober;
+  const ApkLinkPanel({super.key, required this.controller, this.onSizeMb, this.onState, this.prober});
 
   @override
   State<ApkLinkPanel> createState() => _ApkLinkPanelState();
 }
 
 class _ApkLinkPanelState extends State<ApkLinkPanel> {
+  static const _typingPause = Duration(milliseconds: 650);
+  static const _pastePause = Duration(milliseconds: 120);
+
   Timer? _debounce;
   String _text = '';
-  _Check _st = _Check.idle;
+  LinkCheckState _st = LinkCheckState.idle;
   ApkProbe? _probe;
+  int _run = 0; // only the newest check may write its result
+
+  ApkProber get _prober => widget.prober ?? ApkLink.probe;
 
   @override
   void initState() {
     super.initState();
     _text = widget.controller.text;
     widget.controller.addListener(_changed);
+    if (_checkable(_text)) _schedule(_pastePause);
+  }
+
+  @override
+  void didUpdateWidget(covariant ApkLinkPanel old) {
+    super.didUpdateWidget(old);
+    if (old.controller != widget.controller) {
+      old.controller.removeListener(_changed);
+      widget.controller.addListener(_changed);
+    }
   }
 
   @override
   void dispose() {
     _debounce?.cancel();
+    _run++;
     widget.controller.removeListener(_changed);
     super.dispose();
   }
 
+  static bool _checkable(String raw) => raw.trim().isNotEmpty && ApkLink.validate(raw) == null;
+
+  void _set(LinkCheckState s, [ApkProbe? p]) {
+    _st = s;
+    _probe = p;
+    widget.onState?.call(s);
+  }
+
   void _changed() {
+    final next = widget.controller.text;
+    if (next.trim() == _text.trim()) return;
+    final pasted = (next.length - _text.length).abs() > 8; // a paste lands in one go: no need to wait
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 350), () {
-      if (!mounted) return;
-      if (widget.controller.text != _text) {
-        setState(() {
-          _text = widget.controller.text;
-          _st = _Check.idle;
-          _probe = null;
-        });
-      }
+    _run++;
+    setState(() {
+      _text = next;
+      _set(_checkable(next) ? LinkCheckState.checking : LinkCheckState.idle);
     });
+    if (_checkable(next)) _schedule(pasted ? _pastePause : _typingPause);
+  }
+
+  void _schedule(Duration wait) {
+    _debounce?.cancel();
+    _debounce = Timer(wait, () => unawaited(_check()));
   }
 
   Future<void> _check() async {
-    setState(() => _st = _Check.checking);
-    final p = await ApkLink.probe(_text);
-    if (!mounted) return;
-    setState(() {
-      _probe = p;
-      _st = p.ok ? _Check.ok : _Check.bad;
-    });
+    final raw = _text;
+    if (!_checkable(raw)) return;
+    final run = ++_run;
+    if (_st != LinkCheckState.checking) setState(() => _set(LinkCheckState.checking));
+    ApkProbe p;
+    try {
+      p = await _prober(raw);
+    } catch (_) {
+      p = ApkProbe.bad('Could not check this link right now.', soft: true);
+    }
+    if (!mounted || run != _run) return; // the text changed while we were away
+    setState(() => _set(p.ok ? LinkCheckState.ok : (p.soft ? LinkCheckState.unreachable : LinkCheckState.bad), p));
     if (p.ok && p.mb != null) widget.onSizeMb?.call(p.mb!);
   }
 
-  Widget _box(Color c, IconData i, Widget child, {Key? key}) => Container(
+  Widget _box({
+    required Key key,
+    required Color tone,
+    required Widget leading,
+    required String title,
+    String? detail,
+    Widget? action,
+  }) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final ink = Pal.accentTextFor(tone, dark: dark, amoled: Pal.amoled);
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      label: detail == null ? title : '$title. $detail',
+      child: Container(
         key: key,
         width: double.infinity,
         margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(12, 11, 8, 11),
         decoration: BoxDecoration(
-            color: c.withOpacity(.10), borderRadius: BorderRadius.circular(14)),
+          color: tone.withOpacity(.10),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: tone.withOpacity(.28)),
+        ),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(i, size: 20, color: c),
+          Padding(padding: const EdgeInsets.only(top: 1), child: leading),
           const SizedBox(width: 10),
-          Expanded(child: child),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: TextStyle(color: ink, fontWeight: FontWeight.w800, fontSize: 13.5, height: 1.3)),
+                if (detail != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(detail, style: TextStyle(color: Pal.sub, fontSize: 12.5, height: 1.35)),
+                  ),
+              ]),
+            ),
+          ),
+          if (action != null) action,
         ]),
+      ),
+    );
+  }
+
+  Widget _retry() => TextButton(
+        onPressed: () => unawaited(_check()),
+        style: TextButton.styleFrom(
+          visualDensity: VisualDensity.compact,
+          minimumSize: const Size(48, 40),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+        ),
+        child: const Text('Try again'),
       );
+
+  Widget _body() {
+    final raw = _text.trim();
+    if (raw.isEmpty) return const SizedBox(key: ValueKey('empty'), width: double.infinity);
+
+    final issue = ApkLink.validate(raw);
+    if (issue != null) {
+      return _box(
+        key: const ValueKey('issue'),
+        tone: Pal.danger,
+        leading: Icon(Icons.link_off_rounded, size: 20, color: Pal.danger),
+        title: 'This link will not work',
+        detail: issue,
+      );
+    }
+
+    final converted = ApkLink.normalize(raw) != raw;
+    final note = converted ? 'Share link converted to a direct download for you.' : null;
+    switch (_st) {
+      case LinkCheckState.ok:
+        final p = _probe!;
+        return _box(
+          key: const ValueKey('ok'),
+          tone: Pal.success,
+          leading: Icon(Icons.check_circle_rounded, size: 20, color: Pal.success),
+          title: 'Link works${p.mb != null ? ' · ${p.mb!.toStringAsFixed(1)} MB' : ''} · ${p.host}',
+          detail: note ?? 'It opens the APK file directly.',
+        );
+      case LinkCheckState.bad:
+        return _box(
+          key: const ValueKey('bad'),
+          tone: Pal.danger,
+          leading: Icon(Icons.error_rounded, size: 20, color: Pal.danger),
+          title: 'This link is not working',
+          detail: _probe?.message,
+          action: _retry(),
+        );
+      case LinkCheckState.unreachable:
+        return _box(
+          key: const ValueKey('unreachable'),
+          tone: Pal.warning,
+          leading: Icon(Icons.wifi_off_rounded, size: 20, color: Pal.warning),
+          title: 'Could not check this link right now',
+          detail: '${_probe?.message ?? ''} You can still submit; the scan will open it again.'.trim(),
+          action: _retry(),
+        );
+      case LinkCheckState.idle:
+      case LinkCheckState.checking:
+        return _box(
+          key: const ValueKey('checking'),
+          tone: Pal.accent,
+          leading: SizedBox(
+            width: 20,
+            height: 20,
+            child: Padding(
+              padding: const EdgeInsets.all(2),
+              child: CircularProgressIndicator(strokeWidth: 2.4, color: Pal.accent),
+            ),
+          ),
+          title: 'Checking your link…',
+          detail: note ?? 'Opening it the way the scanner will. Only the first bytes are read.',
+        );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final raw = _text.trim();
-    Widget body;
-    if (raw.isEmpty) {
-      body = const SizedBox(key: ValueKey('empty'), width: double.infinity);
-    } else {
-      final issue = ApkLink.validate(raw);
-      if (issue != null) {
-        body = _box(const Color(0xFFEF4444), Icons.link_off_rounded,
-            Text(issue, style: TextStyle(color: Pal.ink, fontSize: 13, height: 1.35)),
-            key: const ValueKey('issue'));
-      } else {
-        final direct = ApkLink.normalize(raw);
-        final converted = direct != raw;
-        body = Column(
-          key: ValueKey('ok-${_st.name}'),
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (_st == _Check.ok && _probe != null)
-              _box(
-                const Color(0xFF22C55E),
-                Icons.verified_rounded,
-                Text(
-                    'Direct APK link${_probe!.mb != null ? ' · ${_probe!.mb!.toStringAsFixed(1)} MB' : ''} · ${_probe!.host}',
-                    style: TextStyle(color: Pal.ink, fontWeight: FontWeight.w700, fontSize: 13)),
-              )
-            else if (_st == _Check.bad && _probe != null)
-              _box(const Color(0xFFEF4444), Icons.error_outline_rounded,
-                  Text(_probe!.message, style: TextStyle(color: Pal.ink, fontSize: 13, height: 1.35)))
-            else
-              _box(
-                Pal.accent,
-                Icons.link_rounded,
-                Text(
-                    converted
-                        ? 'This share link will be turned into a direct download link automatically.'
-                        : 'The link looks fine. Check it to be sure it opens the APK itself.',
-                    style: TextStyle(color: Pal.ink, fontSize: 13, height: 1.35)),
-              ),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: OutlinedButton.icon(
-                  onPressed: _st == _Check.checking ? null : _check,
-                  icon: _st == _Check.checking
-                      ? const SizedBox(
-                          width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                      : Icon(_st == _Check.ok ? Icons.refresh_rounded : Icons.travel_explore_rounded, size: 18),
-                  label: Text(_st == _Check.checking
-                      ? 'Opening the link…'
-                      : (_st == _Check.idle ? 'Check link' : 'Check again')),
-                ),
-              ),
-            ),
-          ],
-        );
-      }
-    }
     return AnimatedSize(
       duration: const Duration(milliseconds: 250),
       curve: Curves.easeOutCubic,
       alignment: Alignment.topCenter,
-      child: AnimatedSwitcher(duration: const Duration(milliseconds: 220), child: body),
+      child: AnimatedSwitcher(duration: const Duration(milliseconds: 220), child: _body()),
     );
   }
 }

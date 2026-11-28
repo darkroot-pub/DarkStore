@@ -11,6 +11,10 @@ class ApkReaderCard extends StatefulWidget {
   final bool hasLink;
   final bool reading;
   final String? error;
+
+  /// The error is "the scanner cannot be reached", not "this link is wrong": calmer wording, and
+  /// it says the developer can still submit.
+  final bool offline;
   final ApkInspection? result;
   final List<String> warnings;
   final List<String> filled;
@@ -22,6 +26,7 @@ class ApkReaderCard extends StatefulWidget {
     required this.hasLink,
     required this.reading,
     required this.error,
+    this.offline = false,
     required this.result,
     required this.warnings,
     required this.filled,
@@ -86,16 +91,21 @@ class _ApkReaderCardState extends State<ApkReaderCard> {
       ]);
     }
     if (widget.error != null) {
+      final off = widget.offline;
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(Icons.info_outline_rounded, size: 18, color: secAmber),
+          Icon(off ? Icons.cloud_off_rounded : Icons.info_outline_rounded, size: 18, color: secAmber),
           const SizedBox(width: 8),
           Expanded(
             child: Text(widget.error!, style: TextStyle(color: Pal.ink, fontSize: 13, height: 1.35)),
           ),
         ]),
         const SizedBox(height: 4),
-        Text('You can still fill the fields by hand.', style: TextStyle(color: Pal.sub, fontSize: 12.5)),
+        Text(
+            off
+                ? 'You can still fill the fields by hand and submit. The security check starts by itself when the scanner is back.'
+                : 'You can still fill the fields by hand.',
+            style: TextStyle(color: Pal.sub, fontSize: 12.5, height: 1.35)),
         const SizedBox(height: 6),
         TextButton.icon(
             onPressed: widget.onRead, icon: const Icon(Icons.refresh_rounded, size: 18), label: const Text('Try again')),

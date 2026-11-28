@@ -11,9 +11,9 @@ import '../../../../core/utils/providers.dart';
 import '../../../../data/models/app_model.dart';
 import '../../../../data/models/review_config.dart';
 import '../../../../data/models/review_model.dart';
-import '../../../../theme/app_theme.dart';
 import '../../../../theme/palette.dart';
 import '../../../../widgets/app_dialog.dart';
+import '../../../../widgets/ui_kit.dart';
 import 'app_extras.dart' show RatingHistogram;
 
 /// Everything under "Reviews" on an app page: summary, filters, sorting, review cards with
@@ -290,105 +290,126 @@ class ReviewCard extends ConsumerWidget {
     final canReport = cfg.allowReports && signedIn && !isMine;
     final showReply = cfg.allowReplies && r.devReply.trim().isNotEmpty;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: premium ? Pal.gold.withOpacity(0.10) : Pal.surface,
-          border: premium
-              ? Border.all(color: Pal.gold.withOpacity(0.35))
-              : (isMine ? Border.all(color: Pal.accent.withOpacity(0.45)) : null),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Flexible(
-                  child: Text(
-                    isMine ? '${r.userName} · ${tr('rv_your_review')}' : r.userName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: Pal.ink, fontWeight: FontWeight.w600, fontSize: 13),
-                  ),
-                ),
-                if (premium) ...[
-                  const SizedBox(width: 4),
-                  Icon(Icons.star_rounded, size: 14, color: Pal.gold),
-                ],
-                const Spacer(),
-                ...List.generate(
-                  5,
-                  (s) => Icon(
-                    s < r.stars ? Icons.star_rounded : Icons.star_outline_rounded,
-                    size: 14,
-                    color: AppColors.star,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 3),
-            Wrap(
-              spacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if (_date(r.timestamp).isNotEmpty)
-                  Text(_date(r.timestamp), style: TextStyle(color: Pal.mute, fontSize: 11)),
-                if (cfg.showVerified && r.installed)
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.verified_rounded, size: 13, color: Colors.green.shade600),
-                      const SizedBox(width: 3),
-                      Text(tr('rv_verified'),
-                          style: TextStyle(color: Colors.green.shade600, fontSize: 11, fontWeight: FontWeight.w600)),
-                    ],
-                  ),
-              ],
-            ),
-            if (r.hidden && isMine)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(tr('rv_hidden_note'),
-                    style: const TextStyle(color: Colors.orange, fontSize: 12, fontWeight: FontWeight.w600)),
-              ),
-            if (r.msg.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text(r.msg, style: TextStyle(color: Pal.sub, fontSize: 13)),
-            ],
-            if (showReply)
-              Container(
-                width: double.infinity,
-                margin: const EdgeInsets.only(top: 10),
-                padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-                decoration: BoxDecoration(
-                  color: Pal.soft.withOpacity(0.6),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border(left: BorderSide(color: Pal.accent, width: 3)),
-                ),
+    final accentLine = isMine ? Pal.accent.withOpacity(0.55) : Pal.line;
+    final goldEdge = Pal.gold.withOpacity(Pal.dark ? 0.55 : 0.50);
+    final name = r.userName.trim().isEmpty ? '?' : r.userName.trim();
+    final initial = String.fromCharCode(name.runes.first).toUpperCase();
+
+    final body = Padding(
+      padding: const EdgeInsets.fromLTRB(Sp.md, Sp.md, Sp.md, Sp.xs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _ReviewAvatar(initial: initial, premium: premium),
+              const SizedBox(width: Sp.md - 2),
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.reply_rounded, size: 14, color: Pal.accent),
-                        const SizedBox(width: 4),
-                        Text(tr('rv_dev_reply'),
-                            style: TextStyle(color: Pal.accentText, fontSize: 11.5, fontWeight: FontWeight.w800)),
-                        if (_date(r.devReplyAt).isNotEmpty) ...[
-                          const SizedBox(width: 8),
-                          Text(_date(r.devReplyAt), style: TextStyle(color: Pal.mute, fontSize: 11)),
+                        Flexible(
+                          child: Text(
+                            isMine ? '${r.userName} · ${tr('rv_your_review')}' : r.userName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: Pal.ink, fontWeight: FontWeight.w700, fontSize: 14.5),
+                          ),
+                        ),
+                        if (premium) ...[
+                          const SizedBox(width: Sp.sm),
+                          DsPill(tr('rv_premium'), tone: Pal.gold, icon: Icons.workspace_premium_rounded),
                         ],
                       ],
                     ),
                     const SizedBox(height: 3),
-                    Text(r.devReply, style: TextStyle(color: Pal.ink, fontSize: 12.5)),
+                    Wrap(
+                      spacing: Sp.sm,
+                      runSpacing: 2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Semantics(
+                          label: '${r.stars} / 5',
+                          excludeSemantics: true,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: List.generate(
+                              5,
+                              (s) => Icon(
+                                s < r.stars ? Icons.star_rounded : Icons.star_outline_rounded,
+                                size: 15,
+                                color: Pal.star,
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (_date(r.timestamp).isNotEmpty)
+                          Text(_date(r.timestamp), style: TextStyle(color: Pal.mute, fontSize: 11.5)),
+                        if (cfg.showVerified && r.installed)
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.verified_rounded, size: 13, color: Pal.success),
+                              const SizedBox(width: 3),
+                              Text(tr('rv_verified'),
+                                  style: TextStyle(color: Pal.success, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                            ],
+                          ),
+                      ],
+                    ),
                   ],
                 ),
               ),
-            Wrap(
+            ],
+          ),
+          if (r.hidden && isMine)
+            Padding(
+              padding: const EdgeInsets.only(top: Sp.sm),
+              child: Text(tr('rv_hidden_note'),
+                  style: TextStyle(color: Pal.warning, fontSize: 12, fontWeight: FontWeight.w600)),
+            ),
+          if (r.msg.isNotEmpty) ...[
+            const SizedBox(height: Sp.md - 2),
+            Text(r.msg, style: TextStyle(color: Pal.ink, fontSize: 14, height: 1.4)),
+          ],
+          if (showReply)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(top: Sp.md),
+              padding: const EdgeInsets.fromLTRB(Sp.md - 2, Sp.sm, Sp.md - 2, Sp.sm),
+              decoration: BoxDecoration(
+                color: Pal.soft.withOpacity(Pal.dark ? 0.55 : 0.7),
+                borderRadius: BorderRadius.circular(Rd.sm),
+                border: Border(left: BorderSide(color: Pal.accent, width: 3)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.reply_rounded, size: 14, color: Pal.accentText),
+                      const SizedBox(width: 4),
+                      Text(tr('rv_dev_reply'),
+                          style: TextStyle(color: Pal.accentText, fontSize: 11.5, fontWeight: FontWeight.w800)),
+                      if (_date(r.devReplyAt).isNotEmpty) ...[
+                        const SizedBox(width: 8),
+                        Text(_date(r.devReplyAt), style: TextStyle(color: Pal.mute, fontSize: 11)),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  Text(r.devReply, style: TextStyle(color: Pal.ink, fontSize: 13, height: 1.35)),
+                ],
+              ),
+            ),
+          const SizedBox(height: Sp.xs),
+          Divider(height: 1, thickness: 1, color: Pal.line),
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Wrap(
               spacing: 4,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
@@ -450,12 +471,49 @@ class ReviewCard extends ConsumerWidget {
                   ),
               ],
             ),
-          ],
+          ),
+        ],
+      ),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Sp.lg, vertical: 6),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Pal.surface,
+          borderRadius: BorderRadius.circular(Rd.lg),
+          border: Border.all(color: premium ? goldEdge : accentLine, width: premium ? 1.2 : 1),
+          boxShadow: premium
+              ? [
+                  BoxShadow(
+                    color: Pal.gold.withOpacity(Pal.dark ? 0.10 : 0.16),
+                    blurRadius: 18,
+                    offset: const Offset(0, 6),
+                  ),
+                ]
+              : El.card,
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(Rd.lg - 1),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (premium)
+                // thin gold edge along the top: the only "premium" decoration besides the pill and the avatar ring
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(colors: [Color(0xFFF7D774), Color(0xFFE8A317), Color(0xFFF7D774)]),
+                  ),
+                  child: SizedBox(height: 3),
+                ),
+              body,
+            ],
+          ),
         ),
       ),
     );
   }
-
   // ───────────────────────── actions ─────────────────────────
 
   Future<void> _vote(BuildContext context, WidgetRef ref) async {
@@ -563,5 +621,51 @@ class ReviewCard extends ConsumerWidget {
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(friendly(e))));
     }
+  }
+}
+
+
+/// Round initial badge for a reviewer. Premium reviewers get a gold ring; everyone else a quiet tinted circle.
+class _ReviewAvatar extends StatelessWidget {
+  final String initial;
+  final bool premium;
+  const _ReviewAvatar({required this.initial, required this.premium});
+
+  @override
+  Widget build(BuildContext context) {
+    final inner = Container(
+      width: premium ? 34 : 38,
+      height: premium ? 34 : 38,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: premium ? Pal.surface : Pal.accent.withOpacity(Pal.dark ? 0.22 : 0.14),
+      ),
+      child: Text(
+        initial,
+        style: TextStyle(
+          color: premium ? Pal.accentTextFor(Pal.gold, dark: Pal.dark, amoled: Pal.amoled) : Pal.accentText,
+          fontWeight: FontWeight.w800,
+          fontSize: 15,
+        ),
+      ),
+    );
+    if (!premium) return ExcludeSemantics(child: inner);
+    return ExcludeSemantics(
+      child: Container(
+        width: 38,
+        height: 38,
+        padding: const EdgeInsets.all(2),
+        decoration: const BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFF7D774), Color(0xFFD97706)],
+          ),
+        ),
+        child: inner,
+      ),
+    );
   }
 }

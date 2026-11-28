@@ -348,6 +348,7 @@ const Map<String, List<String>> kTranslations = {
   'ui_nomatch_hint': ['Try different words or remove a filter.', 'अरू शब्द प्रयोग गर्नुहोस् वा फिल्टर हटाउनुहोस्।', 'दूसरे शब्द आज़माएं या फ़िल्टर हटाएं।', 'Versuche andere Wörter oder entferne einen Filter.', 'অন্য শব্দ চেষ্টা করুন বা ফিল্টার সরান।', '別の言葉を試すか、フィルターを外してください。', 'Попробуйте другие слова или уберите фильтр.'],
   'ui_dismiss': ['Dismiss', 'बन्द गर्नुहोस्', 'बंद करें', 'Schließen', 'বন্ধ করুন', '閉じる', 'Закрыть'],
   'ui_sub_none': ['No submissions yet.', 'अहिलेसम्म कुनै पेश गरिएको छैन।', 'अभी तक कोई सबमिशन नहीं।', 'Noch keine Einreichungen.', 'এখনও কোনো জমা নেই।', 'まだ申請はありません。', 'Заявок пока нет.'],
+  'rv_premium': ['Premium', 'प्रिमियम', 'प्रीमियम', 'Premium', 'প্রিমিয়াম', 'プレミアム', 'Премиум'],
   'maint_back': ['Expected back', 'फर्कने अनुमानित समय', 'वापसी का अनुमानित समय', 'Voraussichtlich zurück', 'ফেরার আনুমানিক সময়', '再開予定', 'Ожидаемое возвращение'],
   'maint_in': ['in %s', '%s भित्र', '%s में', 'in %s', '%s পরে', 'あと %s', 'через %s'],
   'maint_auto': ['This page opens the store again by itself.', 'यो पेजले स्टोर आफैं फेरि खोल्छ।', 'यह पेज स्टोर को अपने-आप फिर खोल देगा।', 'Diese Seite öffnet den Store automatisch wieder.', 'এই পেজ নিজে থেকেই স্টোর আবার খুলবে।', 'このページは自動的にストアを再び開きます。', 'Эта страница сама откроет магазин снова.'],
