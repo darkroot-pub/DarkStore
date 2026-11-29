@@ -6,17 +6,27 @@ class AppAdsConfig {
   final bool availableForInstall;
   final bool unlockableByRewardedAd;
   final int appsPerReward;
+
+  /// New version of the app -> people who unlocked an older version watch an ad again.
+  final bool relockOnUpdate;
+
+  /// "Reset for everyone": unlocks made before this moment no longer count (null = never reset).
+  final DateTime? resetAt;
   const AppAdsConfig({
     this.adsEnabled = false,
     this.availableForInstall = true,
     this.unlockableByRewardedAd = true,
     this.appsPerReward = 3,
+    this.relockOnUpdate = false,
+    this.resetAt,
   });
   factory AppAdsConfig.fromMap(Map<dynamic, dynamic> m) => AppAdsConfig(
         adsEnabled: _b(m['adsEnabled'], false),
         availableForInstall: _b(m['availableForInstall'], true),
         unlockableByRewardedAd: _b(m['unlockableByRewardedAd'], true),
         appsPerReward: (m['appsPerReward'] is num ? (m['appsPerReward'] as num).toInt() : 3).clamp(1, 10),
+        relockOnUpdate: _b(m['relockOnUpdate'], false),
+        resetAt: m['resetAt'] is DateTime ? m['resetAt'] as DateTime : DateTime.tryParse('${m['resetAt'] ?? ''}'),
       );
 }
 

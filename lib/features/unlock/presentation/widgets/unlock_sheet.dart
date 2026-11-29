@@ -18,7 +18,9 @@ const _kPendingTx = 'pending_reward_tx';
 Future<bool> ensureUnlocked(BuildContext context, WidgetRef ref, AppModel app) async {
   try {
     final cfg = await ref.read(appAdsProvider.future).timeout(const Duration(seconds: 6));
-    final unlocked = isRealUser ? await ref.read(userUnlocksProvider.future).timeout(const Duration(seconds: 6)) : <String>{};
+    // The unlock counts only while it is still valid for the version we are about to install (reset / new version).
+    final rows = isRealUser ? await ref.read(userUnlockRowsProvider.future).timeout(const Duration(seconds: 6)) : const <String, UnlockRow>{};
+    final unlocked = <String>{if (unlockStillValid(rows[app.id], cfg[app.id], app.versionCode)) app.id};
     final g = gateFor(app.id, cfg, unlocked);
     if (g == Gate.open) return true;
     if (!context.mounted) return false;
@@ -67,6 +69,7 @@ class _UnlockSheetState extends ConsumerState<UnlockSheet> {
   late final String uid = FirebaseAuth.instance.currentUser?.uid ?? '';
   List<Map<String, dynamic>> unlocked = [];
   bool intendedUnlocked = false;
+  int _per = 1; // apps one ad unlocks for this app; set in build(), read by _label()
 
   @override
   void initState() {
@@ -199,6 +202,10 @@ class _UnlockSheetState extends ConsumerState<UnlockSheet> {
     }
     final left = lockedEligible(ref.watch(appsProvider).valueOrNull ?? const [], cfg, un).length;
     final per = (cfg[widget.app.id]?.appsPerReward ?? 3);
+    _per = per;
+    final rows = ref.watch(userUnlockRowsProvider).valueOrNull ?? const <String, UnlockRow>{};
+    final why = unlockWhy(rows[widget.app.id], cfg[widget.app.id], widget.app.versionCode);
+    final relock = cfg[widget.app.id]?.relockOnUpdate ?? false;
     final busy = p == _P.starting || p == _P.loadingAd || p == _P.showing || p == _P.verifying;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
@@ -212,9 +219,21 @@ class _UnlockSheetState extends ConsumerState<UnlockSheet> {
           ]),
           const SizedBox(height: 14),
           if (p == _P.success) ..._success() else ...[
-            Row(children: const [Icon(Icons.lock_rounded, color: Color(0xFFF59E0B)), SizedBox(width: 8), Text('This app is locked', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16))]),
+            Row(children: [
+              const Icon(Icons.lock_rounded, color: Color(0xFFF59E0B)),
+              const SizedBox(width: 8),
+              Text(why == UnlockWhy.none ? 'This app is locked' : 'Unlock again', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            ]),
             const SizedBox(height: 8),
-            Text('Watch one rewarded ad to unlock up to $per apps. They stay unlocked on your account for good.'),
+            if (why != UnlockWhy.none) ...[
+              Text(why == UnlockWhy.newVersion
+                  ? 'A new version of ${widget.app.name} is out. Watch one ad to unlock it again.'
+                  : 'Please watch one ad again to unlock ${widget.app.name}.'),
+              const SizedBox(height: 6),
+            ],
+            Text(per > 1
+                ? 'Watch one rewarded ad to unlock up to $per apps.${relock ? ' Each one stays unlocked until it gets a new version.' : ' They stay unlocked on your account.'}'
+                : 'Watch one rewarded ad to unlock this app.${relock ? ' It stays unlocked until its next new version.' : ' It stays unlocked on your account.'}'),
             const SizedBox(height: 6),
             Text('$left locked app${left == 1 ? '' : 's'} can still be unlocked.', style: const TextStyle(color: Colors.grey)),
             const SizedBox(height: 16),
@@ -243,7 +262,7 @@ class _UnlockSheetState extends ConsumerState<UnlockSheet> {
         _P.showing => 'Playing ad…',
         _P.verifying => 'Confirming reward…',
         _P.error => 'Retry',
-        _ => 'Watch Ad & Unlock 3 Apps',
+        _ => _per > 1 ? 'Watch Ad & Unlock $_per Apps' : 'Watch Ad & Unlock',
       };
 
   List<Widget> _success() => [
