@@ -14,3 +14,6 @@ android/app/debug/
 android/app/profile/
 android/app/release/
 pubspec.lock.bak
+
+# Local GitHub PAT (never commit)
+GitHub.txt
