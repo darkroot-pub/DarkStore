@@ -129,7 +129,11 @@ void main() {
       ));
       await t.pumpAndSettle();
       expect(find.text('No matches'), findsOneWidget);
-      expect(t.getSize(find.byType(FilledButton)).height, greaterThanOrEqualTo(48));
+      // FilledButton.tonalIcon builds a private subclass of FilledButton, and byType() matches the
+      // exact runtime type only, so match by "is a FilledButton" instead.
+      final button = find.byWidgetPredicate((w) => w is FilledButton);
+      expect(button, findsOneWidget);
+      expect(t.getSize(button).height, greaterThanOrEqualTo(48));
       await t.tap(find.text('Clear'));
       expect(taps, 1);
     });
