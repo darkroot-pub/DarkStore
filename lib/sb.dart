@@ -143,6 +143,8 @@ const _collections = _T('collections', 'id', {
 const _appAds = _T('app_ads', 'app_id', {
   'adsEnabled': _C('ads_enabled', 'b'), 'appsPerReward': _C('apps_per_reward', 'i'), 'availableForInstall': _C('available_for_install', 'b'),
   'unlockableByRewardedAd': _C('unlockable_by_rewarded_ad', 'b'), 'updatedAt': _C('updated_at', 'ts'), 'updatedBy': _C('updated_by'),
+  // sql/03_ads_unlock_rules.sql: ask again after an update / "reset for everyone" moment (the server sets resetAt)
+  'relockOnUpdate': _C('relock_on_update', 'b'), 'resetAt': _C('reset_at', 'ts'),
 });
 
 const _tables = <String, _T>{
