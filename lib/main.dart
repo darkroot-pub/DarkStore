@@ -16,6 +16,9 @@ import 'core/errors/error_handlers.dart';
 import 'widgets/offline_banner.dart';
 import 'widgets/guard_warning_host.dart';
 import 'core/services/push_service.dart';
+import 'core/services/update_topics.dart';
+import 'core/state/installed_snapshot.dart';
+import 'data/models/app_model.dart';
 import 'core/services/chat_push_state.dart';
 import 'core/services/auth_service.dart';
 import 'core/services/predictive_back_service.dart';
@@ -218,6 +221,7 @@ class _DarkStoreAppState extends ConsumerState<DarkStoreApp>
       // A chat that is open already shows its messages: clear its notification.
       unawaited(PushService.cancelChat(ChatPushState.activeChatId));
       unawaited(PushService.syncToken());
+      unawaited(_syncUpdateTopics());
       // Admin pushed a new version while the app was in the background: ask again (max every 5 min).
       final ctx = rootNavigatorKey.currentContext;
       if (ctx != null && DateTime.now().difference(_lastUpdateCheck) > const Duration(minutes: 5)) {
@@ -230,6 +234,7 @@ class _DarkStoreAppState extends ConsumerState<DarkStoreApp>
   @override
   void dispose() {
     _maintTimer?.cancel();
+    _topicTimer?.cancel();
     _authSub?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -250,6 +255,25 @@ class _DarkStoreAppState extends ConsumerState<DarkStoreApp>
       DeepLinkService.instance.attach(appRouter);
       _bootstrapDialogs();
     });
+    // Update pushes go to one topic per app: subscribe to the apps installed on this phone. Delayed so the
+    // phone-wide package scan never competes with start-up.
+    _topicTimer = Timer(const Duration(seconds: 25), () => unawaited(_syncUpdateTopics()));
+  }
+
+  /// Subscribes this phone to the update topic of every DarkStore app it has installed (see [UpdateTopics]).
+  Future<void> _syncUpdateTopics() async {
+    try {
+      final installed = await ref.read(installedSnapshotProvider.future);
+      final apps = await ref.read(appsProvider.future);
+      final mine = <String>[
+        for (final AppModel a in apps)
+          if (!a.isFdroid && !a.isOrion && a.packageName.isNotEmpty && installed.containsKey(a.packageName))
+            a.packageName,
+      ];
+      await UpdateTopics.sync(mine, enabled: await AppPrefs.instance.notifyUpdates());
+    } catch (e) {
+      debugPrint('update topics: $e');
+    }
   }
 
   Future<void> _bootstrapDialogs() async {
@@ -321,7 +345,7 @@ class _DarkStoreAppState extends ConsumerState<DarkStoreApp>
   String _chromeSig = '';
   // Maintenance: one timer for the next moment it starts, ends or warns (no polling).
   Timer? _maintTimer;
-  MaintenanceConfig? _lastMaintenanceConfig;
+  Timer? _topicTimer;
   DateTime _lastUpdateCheck = DateTime.now();
 
   /// One timer for the next moment maintenance starts, ends or its warning begins.
@@ -362,11 +386,8 @@ class _DarkStoreAppState extends ConsumerState<DarkStoreApp>
     ref.listen<AsyncValue<MaintenanceConfig>>(
       maintenanceProvider,
       (_, n) => _armMaintenance(n.valueOrNull),
+      fireImmediately: true,
     );
-    if (maintenance != _lastMaintenanceConfig) {
-      _lastMaintenanceConfig = maintenance;
-      _armMaintenance(maintenance);
-    }
     final isPremium = ref.watch(isPremiumProvider);
     final premiumTheme = ref.watch(premiumThemeProvider);
     Pal.accentId = isPremium ? premiumTheme : '';

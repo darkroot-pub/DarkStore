@@ -34,9 +34,11 @@ class SupabaseExtraDatasource {
         'isActive': m['is_active'] == true,
         'order': m['sort_order'] ?? 0,
         'createdAt': Sb.ms(m['created_at']),
+        'endsAt': Sb.ms(m['ends_at']),
       });
+      final expired = b.endsAt > 0 && b.endsAt <= DateTime.now().millisecondsSinceEpoch;
       final ok = b.imageUrl.startsWith('http://') || b.imageUrl.startsWith('https://');
-      if (b.isActive && ok) list.add(b);
+      if (b.isActive && ok && !expired) list.add(b);
     }
     list.sort((a, b) => a.order.compareTo(b.order));
     return list;

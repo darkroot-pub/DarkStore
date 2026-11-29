@@ -26,11 +26,15 @@ class HeroItem {
   final String title;
   final String subtitle;
   final VoidCallback? onTap;
+
+  /// A paid-for (auction) banner: always the picture the winner made, with a small "Sponsored" tag.
+  final bool sponsored;
   const HeroItem(
       {this.app,
       this.imageUrl = '',
       this.title = '',
       this.subtitle = '',
+      this.sponsored = false,
       this.onTap});
 }
 
@@ -311,11 +315,26 @@ class _ImageHeroCard extends StatelessWidget {
         child: Stack(fit: StackFit.expand, children: [
           SmartImage(item.imageUrl,
               width: double.infinity, height: 176, radius: 28, px: 900),
+          if (item.sponsored)
+            Positioned(
+              left: 14,
+              top: 12,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                    color: Colors.black54, borderRadius: BorderRadius.circular(20)),
+                child: const Text('Sponsored',
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700)),
+              ),
+            ),
           if (item.title.isNotEmpty)
             Positioned(
               left: 18,
               right: 18,
-              bottom: 12,
+              bottom: item.sponsored && item.subtitle.isNotEmpty ? 28 : 12,
               child: Text(item.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -323,6 +342,20 @@ class _ImageHeroCard extends StatelessWidget {
                     color: Colors.white,
                     fontWeight: FontWeight.w800,
                     fontSize: 16,
+                    shadows: [Shadow(blurRadius: 8, color: Colors.black54)],
+                  )),
+            ),
+          if (item.sponsored && item.subtitle.isNotEmpty)
+            Positioned(
+              left: 18,
+              right: 18,
+              bottom: 10,
+              child: Text(item.subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 12,
                     shadows: [Shadow(blurRadius: 8, color: Colors.black54)],
                   )),
             ),
@@ -366,7 +399,14 @@ class HomeHeroBanner extends ConsumerWidget {
         }
       }
 
-      if (target != null) {
+      if (b.id.startsWith('auction_') && b.imageUrl.isNotEmpty) {
+        items.add(HeroItem(
+            imageUrl: b.imageUrl,
+            title: b.title,
+            subtitle: b.subtitle,
+            sponsored: true,
+            onTap: open));
+      } else if (target != null) {
         items.add(HeroItem(
             app: target, title: b.title, subtitle: b.subtitle, onTap: open));
       } else if (b.imageUrl.isNotEmpty) {

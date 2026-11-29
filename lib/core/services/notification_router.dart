@@ -104,6 +104,11 @@ class NotificationRouter {
         return;
       }
 
+      if (type == 'auction') {
+        appRouter.push('/auction');
+        return;
+      }
+
       final appId = await _resolveApp(ctx, d);
       if (type == 'new_app' || type == 'app_update' || type == 'app') {
         appRouter.push(appId != null ? '/app/$appId' : '/notifications');

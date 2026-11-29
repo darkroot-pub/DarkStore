@@ -11,6 +11,7 @@ import '../../../../core/errors/app_exception.dart';
 import '../../../../core/l10n/l10n.dart';
 import '../../../../data/datasources/fdroid_datasource.dart';
 import '../../../../core/services/app_prefs.dart';
+import '../../../../core/services/push_service.dart';
 import '../../../../core/state/perf_settings.dart';
 import '../../../../core/state/source_settings.dart';
 import '../../../../core/catalog/catalog_providers.dart';
@@ -89,6 +90,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         _imgFiles = u.$2;
       });
     }
+  }
+
+  Future<void> _sendTestNotification() async {
+    final ok = await PushService.showTestNotification();
+    var allowed = _notifAllowed;
+    try {
+      allowed = await Permission.notification.isGranted;
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() => _notifAllowed = allowed);
+    _toast(ok ? ref.tr('n_test_ok') : ref.tr('blocked_s'));
   }
 
   Future<void> _load() async {
@@ -1010,6 +1022,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       case 'notifications':
         return [
           _section(ref.tr('g_notifications'), [
+            _row(Icons.notifications_active_rounded, ref.tr('n_test'),
+                desc: ref.tr('n_test_s'),
+                trailing: TextButton(
+                  onPressed: _sendTestNotification,
+                  child: Text(ref.tr('n_test_btn')),
+                )),
             if (!_notifAllowed)
               _row(Icons.notifications_off_rounded, ref.tr('blocked_t'),
                   desc: ref.tr('blocked_s'),

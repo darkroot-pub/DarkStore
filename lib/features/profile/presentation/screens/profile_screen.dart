@@ -778,6 +778,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           else
             _row(Icons.add_circle_rounded, 'Add new app', () => context.push('/submit'),
                 sub: 'Scanned automatically before it goes live'),
+          if (isDev)
+            _row(Icons.campaign_rounded, 'Banner auction', () => context.push('/auction'),
+                sub: 'Watch ads, bid points, win the Home banner'),
           _row(Icons.card_giftcard_rounded, 'Referral & premium',
               () => context.push('/referral'), sub: 'Invite friends, earn Premium'),
         ]),

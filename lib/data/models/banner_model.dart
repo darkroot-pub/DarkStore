@@ -10,6 +10,9 @@ class BannerModel {
   final int order;
   final int createdAt;
 
+  /// When the banner stops showing (ms since epoch). 0 = never. Auction banners always have one.
+  final int endsAt;
+
   const BannerModel({
     required this.id,
     this.imageUrl = '',
@@ -21,6 +24,7 @@ class BannerModel {
     this.isActive = true,
     this.order = 0,
     this.createdAt = 0,
+    this.endsAt = 0,
   });
 
   static bool _toBool(dynamic v, {bool fallback = false}) {
@@ -50,6 +54,9 @@ class BannerModel {
       createdAt: (map['createdAt'] is int)
           ? map['createdAt'] as int
           : int.tryParse('${map['createdAt']}') ?? 0,
+      endsAt: (map['endsAt'] is int)
+          ? map['endsAt'] as int
+          : int.tryParse('${map['endsAt']}') ?? 0,
     );
   }
 }

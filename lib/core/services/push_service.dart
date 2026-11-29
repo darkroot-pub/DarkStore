@@ -12,6 +12,7 @@ import 'app_prefs.dart';
 import 'device_guard_service.dart';
 import 'onboarding_gate.dart';
 import 'chat_push_state.dart';
+import 'update_topics.dart';
 import '../../data/datasources/supabase_extra_datasource.dart';
 import '../../data/supabase/sb.dart';
 
@@ -48,6 +49,10 @@ class PushService {
     if (chatId.isEmpty) return;
     try {
       await _fln.cancel(chatNotifId(chatId));
+    } catch (_) {}
+    // Chat pushes the system drew itself (server v3.3) carry the chat id as their tag and id 0.
+    try {
+      await _fln.cancel(0, tag: chatId);
     } catch (_) {}
   }
 
@@ -223,7 +228,10 @@ class PushService {
     // Every app open: make sure the database holds this device's token.
     await syncToken(force: true);
 
-    messaging.onTokenRefresh.listen(saveTokenForCurrentUser);
+    messaging.onTokenRefresh.listen((t) {
+      unawaited(saveTokenForCurrentUser(t));
+      unawaited(UpdateTopics.onTokenRefreshed()); // a new token has no topic subscriptions yet
+    });
   }
 
   static Map<String, dynamic> _openData(RemoteMessage m) =>
@@ -294,6 +302,7 @@ class PushService {
   static Future<bool> _allowed(Map<String, dynamic> data) async {
     final t = '${data['type'] ?? ''}'.toLowerCase();
     final p = AppPrefs.instance;
+    if (t == 'auction') return true; // "you won" / "banner is live" are personal, not an announcement
     if (t.contains('chat') || t.contains('message')) return p.notifyChat();
     if (t.contains('update')) return p.notifyUpdates();
     if (t.contains('submission') || t.contains('review') ||
@@ -346,6 +355,38 @@ class PushService {
       ),
       payload: jsonEncode(data),
     );
+  }
+
+  /// Settings › Notifications › "Send a test notification". Draws one on THIS phone through the same channel the
+  /// real pushes use, ignoring the per-type switches. It answers one question: can this phone show a Dark Store
+  /// notification at all? (No = system permission is off or the channel is muted.)
+  static Future<bool> showTestNotification() async {
+    try {
+      await _initLocal();
+      final enabled = await _fln
+          .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>()
+          ?.areNotificationsEnabled();
+      if (enabled == false) return false;
+      await _fln.show(
+        0x7e57,
+        'Dark Store',
+        'Notifications work on this phone.',
+        NotificationDetails(
+          android: AndroidNotificationDetails(
+            _channel.id,
+            _channel.name,
+            channelDescription: _channel.description,
+            importance: Importance.high,
+            priority: Priority.high,
+          ),
+        ),
+      );
+      return true;
+    } catch (e) {
+      debugPrint('test notification failed: $e');
+      return false;
+    }
   }
 
   static Future<void> _onForeground(RemoteMessage message) async {
