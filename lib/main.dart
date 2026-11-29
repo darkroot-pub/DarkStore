@@ -244,7 +244,10 @@ class _DarkStoreAppState extends ConsumerState<DarkStoreApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _authSub = FirebaseAuth.instance.authStateChanges().listen((u) {
+    // ref.listen in build() has no fireImmediately (Riverpod 2.x): arm once from the value we already have;
+    // the listener in build() re-arms when the config changes or finishes loading.
+    _armMaintenance(ref.read(maintenanceProvider).valueOrNull);
+    _authSub =FirebaseAuth.instance.authStateChanges().listen((u) {
       if (u == null || u.isAnonymous) {
         AgreementGate.reset();
       } else {
@@ -386,7 +389,6 @@ class _DarkStoreAppState extends ConsumerState<DarkStoreApp>
     ref.listen<AsyncValue<MaintenanceConfig>>(
       maintenanceProvider,
       (_, n) => _armMaintenance(n.valueOrNull),
-      fireImmediately: true,
     );
     final isPremium = ref.watch(isPremiumProvider);
     final premiumTheme = ref.watch(premiumThemeProvider);
