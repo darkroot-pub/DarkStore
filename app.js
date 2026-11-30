@@ -1,120 +1,108 @@
-(function () {
-  var $ = function (i) { return document.getElementById(i); };
-  var id = (new URLSearchParams(location.search).get("id") || "").trim();
-  DS.bind(); DS.stores();
-  // Direct APK links come from the published catalog API, keyed by the same app id.
-  ["apkdl", "fbDl"].forEach(function (i) { var e = $(i); if (e) e.dataset.id = id; });
-  DS.bindApiDownloads().then(function () { var h = $("dlhint"); if (h) h.hidden = false; });
-  var android = /Android/i.test(navigator.userAgent);
-  // The id is only passed on to the app when it looks like a normal id (any source: DarkRoot, F-Droid package, Orion ...)
-  var valid = /^[A-Za-z0-9_.\-]{1,120}$/.test(id);
-  var path = valid ? "app/" + encodeURIComponent(id) : "";
-  var shareUrl = location.origin + location.pathname + (valid ? "?id=" + encodeURIComponent(id) : "");
-  // browser_fallback_url keeps real Chrome on a real page if the app is missing.
-  var intent = "intent://" + path + "#Intent;scheme=" + DS.C.SCHEME + ";package=" + DS.C.PACKAGE
-    + ";S.browser_fallback_url=" + encodeURIComponent(shareUrl) + ";end";
-  var missing = android
-    ? "DarkRoot Store isn't installed here. Use Download APK above — this app works without the store."
-    : "DarkRoot Store is an Android app. Use Download APK above, or open this page on your phone.";
-  // "Open in app" is now a deliberate tap, never an automatic redirect.
-  ["open", "fbOpen"].forEach(function (i) {
-    var e = $(i); if (!e) return;
-    e.href = shareUrl;
-    e.addEventListener("click", function (ev) {
-      ev.preventDefault();
-      if (!android) { $("status").textContent = missing; $("fbStatus").textContent = missing; return; }
-      DS.openInApp(intent, $("app").hidden ? $("fbStatus") : $("status"), missing);
-    });
-  });
-  var fell = false;
-  // Details could not be loaded (not in the database, offline, any source): never a dead end.
-  function fallback() {
-    if (fell) return; fell = true;
-    $("loading").hidden = true; $("app").hidden = true; $("fallback").hidden = false;
-    document.title = "Open in DarkRoot Store";
-    $("fbStatus").textContent = android
-      ? "Browse the details here, or install this app directly with Download APK. Tap Open in app only if you already have DarkRoot Store."
-      : "DarkRoot Store is an Android app. Use Download APK to install this app directly, or open this page on your phone.";
+/**
+ * DarkRoot Store - share-link page with a per-app preview.
+ *
+ * Why: Telegram / WhatsApp / Facebook read the Open Graph tags of the link's HTML and do NOT run JavaScript, so a
+ * static page can only ever show one fixed title and picture. This function runs on Vercel for every
+ * https://<site>/app.html?id=<appId>, looks the app up in Supabase and returns the same page with that app's
+ * name, developer and icon in the tags (og:title / og:description / og:image). People opening the link in a browser get
+ * the same page as before; the page also receives the app data, so it no longer depends on the old Firebase database.
+ *
+ * Settings (Vercel > Project > Settings > Environment Variables). Both are optional, the defaults are this project's PUBLIC values:
+ *   SUPABASE_URL, SUPABASE_ANON_KEY  (the publishable key is the one inside the Android app, it is meant to be public)
+ */
+const SUPABASE_URL = process.env.SUPABASE_URL || "https://mjhuwxmpbxmqgtfkqvsc.supabase.co";
+const SUPABASE_KEY = process.env.SUPABASE_ANON_KEY || "sb_publishable_1cVwbCsAjrY3cHStxiULpw_Z2d-sWqc";
+const COLS = "id,name,developer,developer_name,category,rating,version,size,logo,description,screenshots,is_approved,is_suspended,is_on_hold";
+const ID_RE = /^[A-Za-z0-9_.\-]{1,120}$/;
+
+const esc = (s) => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const clip = (s, n) => { s = String(s || "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s; };
+const https = (u) => (/^https:\/\//i.test(String(u || "")) ? String(u) : "");
+
+async function getJson(url, headers, ms) {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), ms);
+  try {
+    const r = await fetch(url, { headers, signal: ctl.signal });
+    return r.ok ? r : null;
+  } catch (_) {
+    return null;
+  } finally {
+    clearTimeout(t);
   }
-  $("fbCopy").addEventListener("click", function () { DS.copy(shareUrl).then(function () { DS.toast("Link copied"); }); });
-  if (!valid) { fallback(); return; }
+}
 
-  function fact(k, v) { if (!v) return; var d = DS.el("div"); d.appendChild(DS.el("dt", "", k)); d.appendChild(DS.el("dd", "", v)); $("facts").appendChild(d); }
+/** The app as the page needs it, or null (unknown id, not approved, suspended, on hold, or Supabase unreachable). */
+async function loadApp(id) {
+  const url = `${SUPABASE_URL}/rest/v1/apps_public?id=eq.${encodeURIComponent(id)}&select=${COLS}&limit=1`;
+  const r = await getJson(url, { apikey: SUPABASE_KEY, Accept: "application/json" }, 3500);
+  if (!r) return null;
+  let rows;
+  try { rows = await r.json(); } catch (_) { return null; }
+  const a = Array.isArray(rows) ? rows[0] : null;
+  if (!a || !a.name || a.is_approved !== true || a.is_suspended === true || a.is_on_hold === true) return null;
+  return {
+    id: a.id, name: a.name, developer: a.developer_name || a.developer || "", category: a.category || "",
+    rating: a.rating, version: a.version || "", size: a.size || "", logo: https(a.logo),
+    description: a.description || "", screenshots: (Array.isArray(a.screenshots) ? a.screenshots : []).filter((x) => https(x)).slice(0, 6),
+    isApproved: true, isSuspended: false,
+  };
+}
 
-  // Keep the page's SEO metadata in sync with the app that actually loaded.
-  function seo(a) {
-    var page = location.origin + "/app?id=" + encodeURIComponent(id);
-    var c = $("canon"); if (c) c.href = page;
-    var ou = $("ogurl"); if (ou) ou.content = page;
-    var ot = $("ogtitle"); if (ot) ot.content = a.name + " on DarkRoot Store";
-    var od = $("ogdesc"); if (od) od.content = (a.description || ("Download " + a.name + " on DarkRoot Store")).slice(0, 160);
-    var shots = DS.shots(a).filter(function (u) { return /^https:\/\//i.test(u); });
-    var image = (/^https:\/\//i.test(a.logo || "") ? a.logo : null) || shots[0] || location.origin + "/icon.png";
-    var oi = $("ogimage"); if (oi) oi.content = image;
-    var ld = $("app-ld");
-    if (ld) ld.textContent = JSON.stringify({
-      "@context": "https://schema.org", "@type": "SoftwareApplication",
-      "name": a.name, "description": (a.description || "").slice(0, 300),
-      "applicationCategory": a.category || "ApplicationStoreApplication",
-      "operatingSystem": "Android", "url": page, "image": image,
-      "softwareVersion": a.version,
-      "author": a.developer ? { "@type": "Organization", "name": a.developer } : undefined,
-      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
-    });
+function setMeta(html, attr, key, value) {
+  // replaces <meta property|name="key" content="..."> (the page ships a generic one for some keys) or adds it
+  const re = new RegExp(`<meta\\s+${attr}="${key}"\\s+content="[^"]*">`, "i");
+  const tag = `<meta ${attr}="${key}" content="${esc(value)}">`;
+  return re.test(html) ? html.replace(re, () => tag) : html.replace("</head>", () => tag + "</head>");
+}
+
+function personalise(html, a, origin, id) {
+  const rating = parseFloat(a.rating) > 0 ? `★ ${parseFloat(a.rating).toFixed(1)}` : "";
+  const line = [a.developer ? `by ${a.developer}` : "", a.category, rating].filter(Boolean).join(" · ");
+  const desc = clip([line, a.description].filter(Boolean).join(" — "), 200) || "Open this app in DarkRoot Store";
+  const title = `${clip(a.name, 80)} on DarkRoot Store`;
+  const image = a.logo || `${origin}/icon.png`;
+  const pageUrl = `${origin}/app.html?id=${encodeURIComponent(id)}`;
+  let h = html.replace(/<title>[^<]*<\/title>/i, () => `<title>${esc(title)}</title>`);
+  h = setMeta(h, "property", "og:title", title);
+  h = setMeta(h, "property", "og:description", desc);
+  h = setMeta(h, "property", "og:image", image);
+  h = setMeta(h, "property", "og:image:alt", `${a.name} icon`);
+  h = setMeta(h, "property", "og:url", pageUrl);
+  h = setMeta(h, "name", "twitter:title", title);
+  h = setMeta(h, "name", "twitter:description", desc);
+  h = setMeta(h, "name", "twitter:image", image);
+  h = setMeta(h, "name", "description", desc);
+  // hand the same data to the page (so it does not need the old Firebase database); "<" escaped so it can never close the tag
+  const data = JSON.stringify(a).replace(/</g, "\\u003c").replace(new RegExp("[\\u2028\\u2029]", "g"), " ");
+  return h.replace('<script src="site.js"></script>', () => `<script>window.__APP__=${data};</script><script src="site.js"></script>`);
+}
+
+module.exports = async function handler(req, res) {
+  const id = String((req.query && req.query.id) || "").trim();
+  const host = req.headers["x-forwarded-host"] || req.headers.host || "";
+  const origin = `https://${host}`;
+  const tplRes = await getJson(`${origin}/app-page.html`, {}, 4000);
+  if (!tplRes) {
+    // cannot read the page template: send the browser to the plain page, which still works
+    res.statusCode = 302;
+    res.setHeader("Location", `/app-page.html?id=${encodeURIComponent(id)}`);
+    return res.end();
   }
-
-  DS.app(id).then(function (a) {
-    if (!a || a.isApproved === false || a.isSuspended === true || !a.name) { fallback(); return; }
-    $("loading").hidden = true; $("app").hidden = false;
-    document.title = a.name + " on DarkRoot Store";
-    var d = document.querySelector('meta[name="description"]'); if (d) d.content = (a.description || "").slice(0, 150) || d.content;
-    seo(a);
-    $("icon").appendChild(DS.icon(a, "xl"));
-    $("name").textContent = a.name;
-    if (a.developer) $("by").textContent = "by " + a.developer; else $("by").hidden = true;
-    [a.category, DS.stars(a) ? "★ " + DS.stars(a) : "", a.version ? "v" + a.version : "", a.size].forEach(function (t) { if (t) $("chips").appendChild(DS.el("span", "chip", t)); });
-    fact("Version", a.version); fact("Size", a.size); fact("Category", a.category); fact("Rating", DS.stars(a) ? DS.stars(a) + " / 5" : ""); fact("Developer", a.developer); fact("Package", a.packageName);
-
-    var s = DS.shots(a), box = $("shots");
-    s.forEach(function (u, i) {
-      var b = DS.el("button"); b.type = "button"; b.setAttribute("aria-label", "View screenshot " + (i + 1));
-      b.appendChild(DS.img(u, a.name + " screenshot " + (i + 1))); b.onclick = function () { $("lbi").src = u; $("lb").showModal && $("lb").showModal(); };
-      box.appendChild(b);
-    });
-    if (s.length) box.hidden = false;
-
-    if (a.description) {
-      $("desc").textContent = a.description; $("about").hidden = false;
-      if (a.description.length > 260 || a.description.split("\n").length > 5) {
-        var r = $("readmore"); r.hidden = false;
-        r.onclick = function () { var c = $("desc").classList.toggle("clamp"); r.textContent = c ? "Read more" : "Show less"; };
-      } else $("desc").classList.remove("clamp");
+  let html = await tplRes.text();
+  let ttl = 120;
+  if (ID_RE.test(id)) {
+    const a = await loadApp(id);
+    if (a) {
+      html = personalise(html, a, origin, id);
+      ttl = 600;
     }
-    $("status").textContent = android
-      ? "Every detail is here, or install instantly with Download APK. Already have DarkRoot Store? Tap Open in app."
-      : "Use Download APK to install this app directly, or open this page on your phone for the in-app experience.";
-
-    // more apps
-    DS.apps().then(function (r) {
-      var l = r.list.filter(function (x) { return x.id !== id; });
-      var same = l.filter(function (x) { return a.category && x.category === a.category; });
-      l = same.concat(l.filter(function (x) { return same.indexOf(x) < 0; })).slice(0, 6);
-      if (!l.length) return;
-      l.forEach(function (x) {
-        var t = DS.el("a", "tile"); t.href = "/app?id=" + encodeURIComponent(x.id); t.appendChild(DS.icon(x, "m"));
-        var dd = DS.el("div"); dd.appendChild(DS.el("b", "", x.name)); dd.appendChild(DS.el("small", "", x.developer || x.category || "")); t.appendChild(dd);
-        if (DS.stars(x)) t.appendChild(DS.el("span", "rt", "★ " + DS.stars(x)));
-        $("relGrid").appendChild(t);
-      });
-      $("related").hidden = false;
-    });
-  }).catch(fallback);
-
-  $("share").addEventListener("click", function () {
-    var t = $("name").textContent;
-    if (navigator.share) navigator.share({ title: t + " on DarkRoot Store", url: shareUrl }).catch(function () {});
-    else DS.copy(shareUrl).then(function () { DS.toast("Link copied"); });
-  });
-  var lb = $("lb"); $("lbx").onclick = function () { lb.close(); };
-  lb.addEventListener("click", function (e) { if (e.target === lb) lb.close(); });
-})();
+  }
+  res.statusCode = 200;
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  // crawlers and people share one cached copy at Vercel's edge; a changed icon/name shows within ~10 minutes
+  res.setHeader("Cache-Control", `public, max-age=0, s-maxage=${ttl}, stale-while-revalidate=86400`);
+  if (req.method === "HEAD") return res.end();
+  return res.end(html);
+};
+module.exports._test = { personalise, loadApp, setMeta, clip };

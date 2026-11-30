@@ -1,9 +1,3 @@
 {
-  "cleanUrls": true,
-  "trailingSlash": false,
-  "rewrites": [
-    { "source": "/api", "destination": "/api.html" },
-    { "source": "/app", "destination": "/app.html" },
-    { "source": "/invite", "destination": "/invite.html" }
-  ]
+  "rewrites": [{ "source": "/app.html", "destination": "/api/app" }]
 }
