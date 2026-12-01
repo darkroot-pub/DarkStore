@@ -2,12 +2,35 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/services/image_upload_service.dart';
 import '../../../../core/services/notifier_api.dart';
+import '../../../../core/state/perf_settings.dart';
 import '../../../../theme/palette.dart';
 import '../../../../widgets/smart_image.dart';
+import '../../../../widgets/ui_kit.dart';
+import '../../data/auction_logic.dart';
 import '../../data/auction_models.dart';
 import 'auction_parts.dart';
 
-/// The winner's card: upload the banner picture, see the live preview, follow the admin's review.
+class _StatusMeta {
+  final Color tone;
+  final IconData icon;
+  final String head, pill;
+  const _StatusMeta(this.tone, this.icon, this.head, this.pill);
+}
+
+_StatusMeta _meta(String status) {
+  switch (status) {
+    case 'approved':
+      return _StatusMeta(Pal.success, Icons.check_circle_rounded, 'Your banner is live', 'Live');
+    case 'pending':
+      return _StatusMeta(Pal.warning, Icons.hourglass_top_rounded, 'Waiting for approval', 'In review');
+    case 'rejected':
+      return _StatusMeta(Pal.danger, Icons.edit_note_rounded, 'Your banner needs changes', 'Changes needed');
+    default:
+      return _StatusMeta(Pal.gold, Icons.emoji_events_rounded, 'You won the Home banner!', 'Picture needed');
+  }
+}
+
+/// The winner's card: add the banner picture, see a live preview of how it looks on Home, follow the review.
 class AuctionBannerCard extends StatefulWidget {
   final MyBanner banner;
   final AuctionConfig config;
@@ -27,6 +50,7 @@ class _AuctionBannerCardState extends State<AuctionBannerCard> {
   bool _uploading = false;
   bool _sending = false;
   bool _editing = false;
+  bool _showLink = false;
   String _error = '';
 
   @override
@@ -38,7 +62,7 @@ class _AuctionBannerCardState extends State<AuctionBannerCard> {
     _btn = TextEditingController(text: b.buttonText);
     _link = TextEditingController();
     _image = b.imageUrl;
-    for (final c in [_title, _sub, _btn]) {
+    for (final c in [_title, _sub, _btn, _link]) {
       c.addListener(() => setState(() {}));
     }
   }
@@ -52,6 +76,12 @@ class _AuctionBannerCardState extends State<AuctionBannerCard> {
     super.dispose();
   }
 
+  /// The picture that will be sent: a pasted https link wins over an uploaded picture.
+  String get _picture {
+    final l = _link.text.trim();
+    return l.startsWith('https://') ? l : _image;
+  }
+
   Future<void> _pick() async {
     setState(() {
       _uploading = true;
@@ -61,16 +91,16 @@ class _AuctionBannerCardState extends State<AuctionBannerCard> {
       final url = await ImageUploadService.instance.pickAndUpload(folder: 'submissions');
       if (!mounted) return;
       if (url != null && url.isNotEmpty) _image = url;
-    } catch (e) {
-      if (mounted) _error = 'Upload failed. Check your connection or paste an image link instead.';
+    } catch (_) {
+      if (mounted) _error = 'Upload failed. Check your connection, or use a picture link instead.';
     }
     if (mounted) setState(() => _uploading = false);
   }
 
   Future<void> _send() async {
-    final url = _link.text.trim().isNotEmpty ? _link.text.trim() : _image;
+    final url = _picture;
     if (!url.startsWith('https://')) {
-      setState(() => _error = 'Add a banner picture first (upload one or paste a https link).');
+      setState(() => _error = 'Add a banner picture first (upload one or use an https link).');
       return;
     }
     setState(() {
@@ -86,123 +116,189 @@ class _AuctionBannerCardState extends State<AuctionBannerCard> {
     if (!mounted) return;
     setState(() => _sending = false);
     if (r['ok'] == true) {
-      _editing = false;
+      PerfSettings.tick();
+      setState(() => _editing = false);
       widget.onChanged();
     } else {
       setState(() => _error = '${r['message'] ?? 'Could not send the banner.'}');
     }
   }
 
-  String _deadline(String iso) {
-    final d = DateTime.tryParse(iso)?.toLocal();
-    if (d == null) return '';
-    final left = d.difference(DateTime.now()).inHours;
-    if (left <= 0) return 'soon';
-    return left >= 48 ? 'in ${left ~/ 24} days' : 'in $left h';
+  Widget _pictureBox(bool canEdit) {
+    final url = _picture;
+    final preview = _Preview(image: url, title: _title.text, subtitle: _sub.text, button: _btn.text);
+    if (!canEdit) return url.isEmpty ? const SizedBox.shrink() : preview;
+    final busy = _uploading || _sending;
+    return Semantics(
+      button: true,
+      label: url.isEmpty ? 'Add banner picture' : 'Change banner picture',
+      child: ClipRRect(
+        borderRadius: Rd.of(Rd.xl),
+        child: Stack(children: [
+          InkWell(
+            onTap: busy ? null : _pick,
+            child: url.isEmpty ? _EmptyPicture(hint: widget.config.bannerSize) : preview,
+          ),
+          if (url.isNotEmpty && !busy)
+            Positioned(
+              right: Sp.sm + 2,
+              top: Sp.sm + 2,
+              child: IgnorePointer(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: Sp.md - 2, vertical: Sp.xs + 1),
+                  decoration: BoxDecoration(color: Colors.black54, borderRadius: Rd.chip),
+                  child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.edit_rounded, size: 14, color: Colors.white),
+                    SizedBox(width: Sp.xs),
+                    Text('Change', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+                  ]),
+                ),
+              ),
+            ),
+          if (_uploading)
+            const Positioned.fill(
+              child: ColoredBox(color: Colors.black45, child: Center(child: CircularProgressIndicator(color: Colors.white))),
+            ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _fields() {
+    return Column(children: [
+      TextField(
+        controller: _title,
+        maxLength: 40,
+        textInputAction: TextInputAction.next,
+        decoration: InputDecoration(labelText: 'Headline (optional)', isDense: true, border: OutlineInputBorder(borderRadius: Rd.field)),
+      ),
+      const SizedBox(height: Sp.xs),
+      TextField(
+        controller: _sub,
+        maxLength: 80,
+        textInputAction: TextInputAction.next,
+        decoration: InputDecoration(labelText: 'Small text (optional)', isDense: true, border: OutlineInputBorder(borderRadius: Rd.field)),
+      ),
+      const SizedBox(height: Sp.xs),
+      TextField(
+        controller: _btn,
+        maxLength: 20,
+        textInputAction: TextInputAction.done,
+        decoration: InputDecoration(labelText: 'Button text (optional)', isDense: true, border: OutlineInputBorder(borderRadius: Rd.field)),
+      ),
+    ]);
   }
 
   @override
   Widget build(BuildContext context) {
     final b = widget.banner;
+    final m = _meta(b.status);
     final canEdit = b.status == 'awaiting' || b.status == 'rejected' || (b.status == 'pending' && _editing);
-    final String head;
-    final Color tone;
+    final now = DateTime.now();
+    final due = b.status == 'awaiting' ? AuctionRules.deadlineOf(b.submitBy, now) : null;
+    final live = b.status == 'approved' ? AuctionRules.deadlineOf(b.liveUntil, now) : null;
+    final app = b.appName.isEmpty ? 'Your app' : b.appName;
+    final String sub;
     switch (b.status) {
       case 'approved':
-        head = 'Your banner is live';
-        tone = const Color(0xFF22C55E);
+        sub = '$app is on the Home banner${live != null && !live.passed ? ' and stays ${live.text}' : ''}.';
         break;
       case 'pending':
-        head = 'Waiting for approval';
-        tone = const Color(0xFFF59E0B);
+        sub = 'An admin is checking your picture. You will get a notification.';
         break;
       case 'rejected':
-        head = 'Banner needs changes';
-        tone = const Color(0xFFEF4444);
+        sub = 'Please send a different picture or text.';
         break;
       default:
-        head = 'You won! Upload your banner';
-        tone = const Color(0xFFF5B301);
+        sub = '$app won with ${b.amount} points.';
     }
+    final hasPicture = _picture.startsWith('https://');
     return AuctionCard(
-      border: tone.withOpacity(.6),
+      tone: m.tone,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        CardTitle(Icons.emoji_events_rounded, head),
-        const SizedBox(height: 6),
-        Text(
-          b.status == 'approved'
-              ? '${b.appName.isEmpty ? 'Your app' : b.appName} is on the Home banner.'
-              : b.status == 'pending'
-                  ? 'An admin is checking your picture. You will get a notification.'
-                  : b.status == 'rejected'
-                      ? (b.adminNote.isEmpty ? 'Please upload a different picture.' : b.adminNote)
-                      : '${b.appName.isEmpty ? 'Your app' : b.appName} won with ${b.amount} points. '
-                          'Upload the picture ${_deadline(b.submitBy)}, or the win is forfeited and your points come back.',
-          style: TextStyle(color: Pal.sub, height: 1.4),
-        ),
-        if (_image.isNotEmpty || canEdit) ...[
-          const SizedBox(height: 12),
-          _Preview(image: _link.text.trim().startsWith('https://') ? _link.text.trim() : _image, title: _title.text, subtitle: _sub.text, button: _btn.text),
+        Row(children: [
+          DsIconBadge(m.icon, size: 44, tone: m.tone),
+          const SizedBox(width: Sp.md),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Semantics(header: true, child: Text(m.head, style: Ty.title)),
+              const SizedBox(height: 2),
+              Text(sub, style: Ty.small),
+            ]),
+          ),
+          const SizedBox(width: Sp.sm),
+          DsPill(m.pill, tone: m.tone),
+        ]),
+        if (due != null) ...[
+          const SizedBox(height: Sp.md),
+          InfoNote(
+            icon: Icons.timer_outlined,
+            tone: due.urgent ? Pal.warning : Pal.info,
+            text: 'Add your picture ${due.text}. If you do not, the win is forfeited and your points come back.',
+          ),
+        ],
+        if (b.status == 'rejected' && b.adminNote.isNotEmpty) ...[
+          const SizedBox(height: Sp.md),
+          InfoNote(icon: Icons.chat_bubble_outline_rounded, tone: Pal.danger, text: 'Admin note: ${b.adminNote}'),
+        ],
+        if (b.status == 'awaiting' && widget.config.winnerNote.isNotEmpty) ...[
+          const SizedBox(height: Sp.sm),
+          Text(widget.config.winnerNote, style: Ty.small),
+        ],
+        if (canEdit || _picture.isNotEmpty) ...[
+          const SizedBox(height: Sp.md),
+          _pictureBox(canEdit),
         ],
         if (canEdit) ...[
-          const SizedBox(height: 12),
-          Row(children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: _uploading || _sending ? null : _pick,
-                icon: _uploading
-                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.image_rounded),
-                label: Text(_image.isEmpty ? 'Upload picture' : 'Change picture'),
-              ),
+          const SizedBox(height: Sp.xs),
+          Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: const EdgeInsets.only(top: Sp.xs),
+              shape: const Border(),
+              collapsedShape: const Border(),
+              title: Text('Headline and button (optional)', style: Ty.label),
+              subtitle: Text('Shown on top of your picture', style: Ty.caption),
+              children: [_fields()],
             ),
-          ]),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _link,
-            keyboardType: TextInputType.url,
-            decoration: const InputDecoration(
-                labelText: 'or paste a picture link (https)', isDense: true, border: OutlineInputBorder()),
-            onChanged: (_) => setState(() {}),
           ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _title,
-            maxLength: 40,
-            decoration: const InputDecoration(labelText: 'Headline (optional)', isDense: true, border: OutlineInputBorder()),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              onPressed: () => setState(() => _showLink = !_showLink),
+              icon: const Icon(Icons.link_rounded, size: 18),
+              label: Text(_showLink ? 'Hide picture link' : 'Use a picture link instead'),
+            ),
           ),
-          TextField(
-            controller: _sub,
-            maxLength: 80,
-            decoration: const InputDecoration(labelText: 'Small text (optional)', isDense: true, border: OutlineInputBorder()),
+          if (_showLink) ...[
+            TextField(
+              controller: _link,
+              keyboardType: TextInputType.url,
+              decoration: InputDecoration(
+                  labelText: 'Picture link (https)', isDense: true, border: OutlineInputBorder(borderRadius: Rd.field)),
+            ),
+            const SizedBox(height: Sp.sm),
+          ],
+          if (_error.isNotEmpty) ...[
+            InfoNote(live: true, icon: Icons.error_outline_rounded, tone: Pal.danger, text: _error),
+            const SizedBox(height: Sp.sm),
+          ],
+          FilledButton.icon(
+            onPressed: (_sending || _uploading || !hasPicture) ? null : _send,
+            icon: _sending
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white))
+                : const Icon(Icons.send_rounded),
+            label: Text(_sending ? 'Sending...' : 'Send for approval'),
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(Hit.min)),
           ),
-          TextField(
-            controller: _btn,
-            maxLength: 20,
-            decoration: const InputDecoration(labelText: 'Button text (optional)', isDense: true, border: OutlineInputBorder()),
-          ),
-          if (widget.config.bannerSize.isNotEmpty)
+          if (!hasPicture)
             Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text('Picture size: ${widget.config.bannerSize}', style: TextStyle(color: Pal.sub, fontSize: 12)),
+              padding: const EdgeInsets.only(top: Sp.xs + 2),
+              child: Text('Add a picture to continue.', style: Ty.caption),
             ),
-          if (_error.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text(_error, style: const TextStyle(color: Color(0xFFEF4444), fontSize: 12.5)),
-            ),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: _sending || _uploading ? null : _send,
-              icon: _sending
-                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white))
-                  : const Icon(Icons.send_rounded),
-              label: const Text('Send for approval'),
-            ),
-          ),
         ] else if (b.status == 'pending') ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: Sp.xs),
           TextButton.icon(
             onPressed: () => setState(() => _editing = true),
             icon: const Icon(Icons.edit_rounded, size: 18),
@@ -210,6 +306,36 @@ class _AuctionBannerCardState extends State<AuctionBannerCard> {
           ),
         ],
       ]),
+    );
+  }
+}
+
+/// The empty picture slot: a clear target to tap, with the size tip the admin wrote.
+class _EmptyPicture extends StatelessWidget {
+  final String hint;
+  const _EmptyPicture({required this.hint});
+
+  @override
+  Widget build(BuildContext context) {
+    return AspectRatio(
+      aspectRatio: 1.9,
+      child: Container(
+        padding: const EdgeInsets.all(Sp.lg),
+        decoration: BoxDecoration(
+          color: Pal.field,
+          borderRadius: Rd.of(Rd.xl),
+          border: Border.all(color: Pal.accent.withOpacity(.5), width: 1.4),
+        ),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(Icons.add_photo_alternate_rounded, size: 38, color: Pal.accentText),
+          const SizedBox(height: Sp.sm),
+          Text('Tap to add your banner picture', textAlign: TextAlign.center, style: Ty.subtitle),
+          if (hint.isNotEmpty) ...[
+            const SizedBox(height: Sp.xs),
+            Text(hint, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: Ty.caption),
+          ],
+        ]),
+      ),
     );
   }
 }
@@ -224,7 +350,7 @@ class _Preview extends StatelessWidget {
     return AspectRatio(
       aspectRatio: 1.9,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: Rd.of(Rd.xl),
         child: Stack(fit: StackFit.expand, children: [
           if (image.isNotEmpty)
             SmartImage(image, width: double.infinity, height: double.infinity, radius: 0, px: 900)
@@ -232,7 +358,7 @@ class _Preview extends StatelessWidget {
             Container(
               color: Pal.line,
               alignment: Alignment.center,
-              child: Text('Your picture shows here', style: TextStyle(color: Pal.sub)),
+              child: Text('Your picture shows here', style: Ty.body),
             ),
           Container(
             decoration: const BoxDecoration(

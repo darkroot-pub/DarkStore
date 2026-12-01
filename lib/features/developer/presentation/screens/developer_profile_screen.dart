@@ -12,6 +12,7 @@ import '../../../../widgets/store_scaffold.dart';
 import '../../../../widgets/error_view.dart';
 import '../../../../widgets/link_chip.dart';
 import '../../../../theme/palette.dart';
+import '../../../auction/presentation/widgets/auction_promo_card.dart';
 
 class DeveloperProfileScreen extends ConsumerWidget {
   final String uid;
@@ -131,6 +132,11 @@ class DeveloperProfileScreen extends ConsumerWidget {
                           ),
                         ],
                         const SizedBox(height: 20),
+                        // a developer looking at their OWN public page: the easy door to promoting their app
+                        if (me != null && me.uid == uid) ...[
+                          const AuctionPromoCard(),
+                          const SizedBox(height: 12),
+                        ],
                         if (u.devBio.isNotEmpty) _card('About', u.devBio),
                         if (u.devWebsite.isNotEmpty || u.devGithub.isNotEmpty)
                           Padding(

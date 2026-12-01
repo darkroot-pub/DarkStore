@@ -22,6 +22,7 @@ import '../../../../widgets/app_dialog.dart';
 import '../../../../widgets/smart_image.dart';
 import '../../../../widgets/security_status.dart';
 import '../../../../widgets/link_chip.dart';
+import '../../../auction/presentation/widgets/auction_promo_card.dart';
 import '../../../../core/state/perf_settings.dart';
 import '../../../orion/presentation/widgets/orion_motion.dart' show Reveal, SpringTap, orionBlob, orionTonal;
 import '../../../../core/utils/dispose_later.dart';
@@ -756,6 +757,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             ]),
           ),
         ),
+      if (isDev) stage('promo', const AuctionPromoCard()),
       if (isDev) stage('dash', _devDashboard()),
       if (isDev) stage('apps', _myApps()),
       stage(
@@ -778,9 +780,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           else
             _row(Icons.add_circle_rounded, 'Add new app', () => context.push('/submit'),
                 sub: 'Scanned automatically before it goes live'),
-          if (isDev)
-            _row(Icons.campaign_rounded, 'Banner auction', () => context.push('/auction'),
-                sub: 'Watch ads, bid points, win the Home banner'),
           _row(Icons.card_giftcard_rounded, 'Referral & premium',
               () => context.push('/referral'), sub: 'Invite friends, earn Premium'),
         ]),
