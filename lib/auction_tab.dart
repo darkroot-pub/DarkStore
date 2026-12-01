@@ -135,6 +135,74 @@ Widget _fauxBanner() => AspectRatio(
       ),
     );
 
+/// "2026-03-05T10:00:00+00:00" or "...Z" or without a zone (the server speaks UTC) -> a UTC DateTime.
+DateTime? _utc(String iso) {
+  var t = iso.trim();
+  if (t.isEmpty) return null;
+  if (t.contains('T') && !RegExp(r'(Z|[+-]\d\d(:?\d\d)?)$').hasMatch(t)) t = '${t}Z';
+  return DateTime.tryParse(t)?.toUtc();
+}
+
+/// "ended", "3d 04h", "5h 20m", "40 min".
+String _left(DateTime? end) {
+  if (end == null) return '-';
+  final d = end.difference(DateTime.now().toUtc());
+  if (d.inMinutes <= 0) return 'ended';
+  if (d.inHours >= 48) return '${d.inDays}d ${d.inHours % 24}h';
+  if (d.inHours >= 1) return '${d.inHours}h ${d.inMinutes % 60}m';
+  return '${d.inMinutes} min';
+}
+
+/// "5 Mar 10:00 UTC".
+String _utcText(DateTime? d) {
+  if (d == null) return '-';
+  const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${d.day} ${mon[d.month - 1]} ${two(d.hour)}:${two(d.minute)} UTC';
+}
+
+Widget _label(String text, {int? count}) => Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Text(count == null ? text : '$text ($count)', style: const TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.bold, letterSpacing: .4)),
+    );
+
+Widget _hint(String text) => Padding(
+      padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
+      child: Text(text, style: const TextStyle(color: Colors.grey, fontSize: 12, height: 1.4)),
+    );
+
+/// One number with a caption: the four boxes at the top of the tab.
+Widget _stat(IconData icon, String value, String caption, Color color) => Expanded(
+      child: Card(
+        margin: const EdgeInsets.symmetric(horizontal: 3),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 18, color: color),
+            const SizedBox(height: 4),
+            Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            Text(caption, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10.5, color: Colors.grey)),
+          ]),
+        ),
+      ),
+    );
+
+/// A folded section: the rarely used editing tools stay out of the way of the daily work.
+Widget _fold(BuildContext c, String title, String subtitle, IconData icon, List<Widget> children) => Card(
+      clipBehavior: Clip.antiAlias,
+      child: Theme(
+        data: Theme.of(c).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          leading: Icon(icon),
+          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: Text(subtitle, style: const TextStyle(fontSize: 12)),
+          childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          expandedCrossAxisAlignment: CrossAxisAlignment.start,
+          children: children,
+        ),
+      ),
+    );
+
 Future<Widget> auctionTab(BuildContext c, VoidCallback rl) async {
   final m = await Db.map('auctionConfig');
   final shown = {..._acDefaults, ...m};
@@ -278,12 +346,98 @@ Future<Widget> auctionTab(BuildContext c, VoidCallback rl) async {
     );
   }
 
+  final end = _utc(round == null ? '' : s(round['ends_at']));
+  final slots = round == null ? 1 : (int.tryParse(s(round['slots'])) ?? 1).clamp(1, 99);
+  num top = 0;
+  for (final b in bids) {
+    final n = num.tryParse(s(b['amount'])) ?? 0;
+    if (n > top) top = n;
+  }
+
+  Widget roundCard() => Card(
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Icon(round == null ? Icons.pause_circle_outline_rounded : Icons.timer_outlined, color: round == null ? Colors.grey : Colors.green),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(round == null ? 'No round is running' : 'Round ${s(round['id'])} is running',
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+              ),
+            ]),
+            if (round != null) ...[
+              const SizedBox(height: 6),
+              Text('Ends in ${_left(end)}  ·  ${_utcText(end)}', style: const TextStyle(fontSize: 12.5)),
+              Text('${s(round['slots'])} winner(s)  ·  ${s(round['min_ads'])} ads to unlock bidding', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+            ] else
+              _hint(shown['autoRounds'] != false
+                  ? 'The server starts the next round by itself within a minute while the auction is ON.'
+                  : 'Automatic rounds are OFF. Start a round yourself.'),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              if (round == null)
+                FilledButton.icon(
+                  icon: const Icon(Icons.play_arrow_rounded),
+                  label: const Text('Start a round now'),
+                  onPressed: () => act(c, () => _call('/admin/auction/round', {'action': 'start'}), rl, 'Round started'),
+                )
+              else ...[
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.flag_rounded),
+                  label: const Text('End round now'),
+                  onPressed: () async {
+                    if (!await confirm(c, 'End this round now?', 'The highest bid wins and pays its points. Others keep their points.') || !c.mounted) return;
+                    await act(c, () => _call('/admin/auction/round', {'action': 'close'}), rl, 'Round closed');
+                  },
+                ),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.cancel_outlined),
+                  label: const Text('Cancel round'),
+                  onPressed: () async {
+                    if (!await confirm(c, 'Cancel this round?', 'Nobody wins and nobody pays. All bids are discarded.') || !c.mounted) return;
+                    await act(c, () => _call('/admin/auction/round', {'action': 'cancel'}), rl, 'Round cancelled');
+                  },
+                ),
+              ],
+              OutlinedButton.icon(
+                icon: const Icon(Icons.stars_rounded),
+                label: const Text('Give points'),
+                onPressed: () async {
+                  final x = await editSheet(c, 'Give or take points', const [F('uid', 'User id (uid)'), F('points', 'Points (negative takes away)', 'num')], {'points': 100});
+                  if (x == null || !c.mounted) return;
+                  await act(c, () async {
+                    await _call('/admin/auction/points', {'uid': s(x['uid']).trim(), 'points': x['points']});
+                    await Db.audit('AUCTION', 'points', s(x['uid']), 'Auction points', s(x['points']));
+                  }, rl);
+                },
+              ),
+            ]),
+          ]),
+        ),
+      );
+
+  Widget bidRow(int i) {
+    final b = bids[i];
+    final winning = i < slots;
+    return ListTile(
+      dense: true,
+      tileColor: winning ? const Color(0xFFF5B301).withOpacity(.08) : null,
+      leading: CircleAvatar(
+        radius: 13,
+        backgroundColor: winning ? const Color(0xFFF5B301) : null,
+        child: Text('${i + 1}', style: TextStyle(fontSize: 11, color: winning ? Colors.black : null, fontWeight: FontWeight.w700)),
+      ),
+      title: Text('${s(b['app_name'])}  ·  ${s(b['dev_name'])}', maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(s(b['uid']), style: const TextStyle(fontSize: 10.5)),
+      trailing: Text('${s(b['amount'])} pts', style: const TextStyle(fontWeight: FontWeight.w800)),
+    );
+  }
+
   return listPage([
     Wrap(runSpacing: 4, children: [
       tagChip(enabled ? 'AUCTION ON' : 'AUCTION OFF', enabled ? Colors.green : Colors.orange),
       tagChip(round == null ? 'NO OPEN ROUND' : 'ROUND ${s(round['id'])} OPEN', round == null ? Colors.grey : Colors.green),
-      tagChip('${bids.length} BIDS', Colors.blue),
-      tagChip('${s(over?['adsToday'] ?? 0)} ADS TODAY', Colors.blue),
       if (review.isNotEmpty) tagChip('${review.length} TO REVIEW', Colors.orange),
       if (over == null) tagChip('SERVER NOT REACHABLE', Colors.red),
       if (over != null && !s2s) tagChip('ADS NOT SERVER-VERIFIED', Colors.orange),
@@ -298,15 +452,60 @@ Future<Widget> auctionTab(BuildContext c, VoidCallback rl) async {
         ),
       ),
     const SizedBox(height: 10),
-    const Text('PREVIEW (the top of the page developers see)', style: TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.bold)),
-    const SizedBox(height: 6),
-    _acPreview(shown),
-    const SizedBox(height: 10),
-    const Text('DEMO: how a winning banner looks on Home', style: TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.bold)),
-    const SizedBox(height: 6),
-    _fauxBanner(),
+    Row(children: [
+      _stat(Icons.timer_outlined, round == null ? '-' : _left(end), 'time left', Colors.green),
+      _stat(Icons.gavel_rounded, '${bids.length}', 'bids', Colors.blue),
+      _stat(Icons.emoji_events_outlined, bids.isEmpty ? '-' : '$top', 'top bid', const Color(0xFFF5B301)),
+      _stat(Icons.smart_display_outlined, s(over?['adsToday'] ?? 0), 'ads today', Colors.purple),
+    ]),
     const SizedBox(height: 12),
-    Wrap(spacing: 8, runSpacing: 8, children: [
+    // 1. What needs a decision today comes first.
+    _label('BANNERS TO REVIEW', count: review.length),
+    if (review.isEmpty) _hint('Nothing is waiting for approval.'),
+    for (final b in review) bannerCard(b),
+    const SizedBox(height: 8),
+    // 2. The round and its controls, in one place.
+    _label('ROUND'),
+    roundCard(),
+    const SizedBox(height: 12),
+    // 3. Who is ahead right now. The gold rows are the ones that would win if the round ended now.
+    _label('CURRENT BIDS', count: bids.length),
+    if (bids.isEmpty) _hint('No bids in the open round.'),
+    if (bids.isNotEmpty)
+      Card(
+        clipBehavior: Clip.antiAlias,
+        child: Column(children: [
+          for (var i = 0; i < bids.length && i < 20; i++) ...[
+            bidRow(i),
+            if (i == slots - 1 && bids.length > slots)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                child: Row(children: [
+                  const Expanded(child: Divider()),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Text('Winning line  ·  top $slots win', style: const TextStyle(fontSize: 10.5, color: Colors.grey, fontWeight: FontWeight.w700)),
+                  ),
+                  const Expanded(child: Divider()),
+                ]),
+              ),
+          ],
+          if (bids.length > 20) _hint('Showing the first 20 of ${bids.length} bids.'),
+        ]),
+      ),
+    const SizedBox(height: 12),
+    _label('WINNERS AND BANNERS', count: others.length),
+    if (others.isEmpty) _hint('No winners yet.'),
+    for (final b in others.take(12)) bannerCard(b),
+    const SizedBox(height: 12),
+    // 4. Editing tools, folded: texts, demo pictures and steps change rarely.
+    _fold(c, 'Page content', 'Texts, rules, demo pictures and steps developers read', Icons.edit_note_rounded, [
+      _label('PREVIEW (the top of the page developers see)'),
+      _acPreview(shown),
+      const SizedBox(height: 10),
+      _label('DEMO: how a winning banner looks on Home'),
+      _fauxBanner(),
+      const SizedBox(height: 10),
       FilledButton.icon(
         icon: const Icon(Icons.edit),
         label: const Text('Edit texts and rules'),
@@ -320,80 +519,21 @@ Future<Widget> auctionTab(BuildContext c, VoidCallback rl) async {
           }, rl);
         },
       ),
-      if (round == null)
-        OutlinedButton.icon(
-          icon: const Icon(Icons.play_arrow_rounded),
-          label: const Text('Start a round now'),
-          onPressed: () => act(c, () => _call('/admin/auction/round', {'action': 'start'}), rl, 'Round started'),
-        )
-      else ...[
-        OutlinedButton.icon(
-          icon: const Icon(Icons.flag_rounded),
-          label: const Text('End round now'),
-          onPressed: () async {
-            if (!await confirm(c, 'End this round now?', 'The highest bid wins and pays its points. Others keep their points.') || !c.mounted) return;
-            await act(c, () => _call('/admin/auction/round', {'action': 'close'}), rl, 'Round closed');
-          },
-        ),
-        OutlinedButton.icon(
-          icon: const Icon(Icons.cancel_outlined),
-          label: const Text('Cancel round'),
-          onPressed: () async {
-            if (!await confirm(c, 'Cancel this round?', 'Nobody wins and nobody pays. All bids are discarded.') || !c.mounted) return;
-            await act(c, () => _call('/admin/auction/round', {'action': 'cancel'}), rl, 'Round cancelled');
-          },
-        ),
-      ],
-      OutlinedButton.icon(
-        icon: const Icon(Icons.stars_rounded),
-        label: const Text('Give points'),
-        onPressed: () async {
-          final x = await editSheet(c, 'Give or take points', const [F('uid', 'User id (uid)'), F('points', 'Points (negative takes away)', 'num')], {'points': 100});
-          if (x == null || !c.mounted) return;
-          await act(c, () async {
-            await _call('/admin/auction/points', {'uid': s(x['uid']).trim(), 'points': x['points']});
-            await Db.audit('AUCTION', 'points', s(x['uid']), 'Auction points', s(x['points']));
-          }, rl);
-        },
+      const SizedBox(height: 14),
+      listCard('demoImages', demos, _acDemoFields, 'demo picture', 8, picture: true),
+      const SizedBox(height: 12),
+      listCard('steps', steps, _acStepFields, 'step', 12, picture: false),
+    ]),
+    const SizedBox(height: 8),
+    _fold(c, 'How the auction works', 'A short reminder of the whole flow', Icons.help_outline_rounded, const [
+      Text(
+        'Developers watch rewarded ads to earn points (every verified ad = points, and it counts toward the "ads to unlock bidding" rule), '
+        'then bid for one of their live apps. When the round ends the highest bid(s) win and pay their bid; everyone else keeps their points. '
+        'The winner uploads a banner picture; you approve it here and it appears on Home (labelled "Sponsored") for the number of days you set, then disappears by itself. '
+        'A winner who does not upload in time forfeits the win and gets the points back. '
+        'Everything on the page developers read (texts, steps, demo pictures) is edited in "Page content" and shows at once, no app update needed.',
+        style: TextStyle(fontSize: 12, color: Colors.grey, height: 1.4),
       ),
     ]),
-    if (round != null)
-      Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: Text('Round ${s(round['id'])} ends ${s(round['ends_at']).split('.').first.replaceAll('T', ' ')} UTC  ·  ${s(round['slots'])} winner(s)  ·  ${s(round['min_ads'])} ads to unlock bidding',
-            style: const TextStyle(fontSize: 12, color: Colors.grey)),
-      ),
-    const SizedBox(height: 16),
-    listCard('demoImages', demos, _acDemoFields, 'demo picture', 8, picture: true),
-    const SizedBox(height: 12),
-    listCard('steps', steps, _acStepFields, 'step', 12, picture: false),
-    const SizedBox(height: 16),
-    Text('BANNERS TO REVIEW (${review.length})', style: const TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.bold)),
-    if (review.isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('Nothing waiting for approval.', style: TextStyle(color: Colors.grey, fontSize: 12))),
-    for (final b in review) bannerCard(b),
-    const SizedBox(height: 12),
-    const Text('CURRENT BIDS', style: TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.bold)),
-    if (bids.isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('No bids in the open round.', style: TextStyle(color: Colors.grey, fontSize: 12))),
-    for (var i = 0; i < bids.length && i < 20; i++)
-      ListTile(
-        dense: true,
-        leading: CircleAvatar(radius: 13, child: Text('${i + 1}', style: const TextStyle(fontSize: 11))),
-        title: Text('${s(bids[i]['app_name'])}  ·  ${s(bids[i]['dev_name'])}', maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: Text(s(bids[i]['uid']), style: const TextStyle(fontSize: 10.5)),
-        trailing: Text('${s(bids[i]['amount'])} pts', style: const TextStyle(fontWeight: FontWeight.w800)),
-      ),
-    const SizedBox(height: 12),
-    const Text('WINNERS AND BANNERS', style: TextStyle(fontSize: 11, color: Colors.grey, fontWeight: FontWeight.bold)),
-    if (others.isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('No winners yet.', style: TextStyle(color: Colors.grey, fontSize: 12))),
-    for (final b in others.take(12)) bannerCard(b),
-    const SizedBox(height: 12),
-    const Text(
-      'How it works: developers watch rewarded ads to earn points (every verified ad = points, and it counts toward the "ads to unlock bidding" rule), '
-      'then bid for one of their live apps. When the round ends the highest bid(s) win and pay their bid; everyone else keeps their points. '
-      'The winner uploads a banner picture; you approve it here and it appears on Home (labelled "Sponsored") for the number of days you set, then disappears by itself. '
-      'A winner who does not upload in time forfeits the win and gets the points back. '
-      'Everything on the page developers read (texts, steps, demo pictures) is edited above and shows at once, no app update needed.',
-      style: TextStyle(fontSize: 12, color: Colors.grey, height: 1.4),
-    ),
   ]);
 }
