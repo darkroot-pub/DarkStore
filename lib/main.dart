@@ -32,6 +32,7 @@ import 'data/supabase/sb.dart';
 import 'core/state/settings_providers.dart';
 import 'core/state/premium_providers.dart';
 import 'core/state/source_settings.dart';
+import 'core/catalog/blocklist.dart';
 import 'core/catalog/ingest_gate.dart';
 import 'core/services/crash_reporter.dart';
 import 'core/utils/providers.dart';
@@ -98,6 +99,8 @@ Future<List<String>> _boot() async {
         .then((_) => ''),
     // First-run guide flag. Kept last so boot[0..2] stay language/theme/premium.
     OnboardingGate.load().then((_) => ''),
+    // Apps the admin hid from the Orion / F-Droid sections (the last list this phone saw).
+    SourceBlocklist.loadCached(),
   ]);
   local.ignore(); // an early failure below must not also raise this one unhandled
   // The saved-login snapshot is plain local storage too: read it while Firebase starts.

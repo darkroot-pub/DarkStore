@@ -13,6 +13,7 @@ import '../data/models/app_box_config.dart';
 import '../core/utils/providers.dart';
 import '../theme/palette.dart';
 import 'tappable.dart';
+import 'wishlist_entry.dart';
 
 /// Soft blue → lavender gradient used across DarkStore screens.
 class StoreBackground extends StatelessWidget {
@@ -283,10 +284,14 @@ class _FloatingBoxDelegate extends SliverPersistentHeaderDelegate {
 class StoreSearchBar extends ConsumerWidget {
   final VoidCallback? onTap;
   final String hint;
+
+  /// When set, a round heart button with the number of saved apps sits next to the search field.
+  final VoidCallback? onWishlist;
   const StoreSearchBar({
     super.key,
     this.onTap,
     this.hint = 'Search apps & games…',
+    this.onWishlist,
   });
 
   Future<void> _voice(BuildContext context, WidgetRef ref) async {
@@ -306,9 +311,22 @@ class StoreSearchBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final field = _field(context, ref);
+    final open = onWishlist;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-      child: Tappable(
+      child: open == null
+          ? field
+          : Row(children: [
+              Expanded(child: field),
+              const SizedBox(width: 10),
+              WishlistEntry(onTap: open),
+            ]),
+    );
+  }
+
+  Widget _field(BuildContext context, WidgetRef ref) {
+    return Tappable(
       radius: BorderRadius.circular(28), label: ref.tr('ui_search_apps'),
       onTap: onTap,
       child: Container(
@@ -350,7 +368,7 @@ class StoreSearchBar extends ConsumerWidget {
           ],
         ),
       ),
-    ));
+    );
   }
 }
 

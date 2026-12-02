@@ -29,6 +29,8 @@ import '../../../unlock/presentation/widgets/unlock_sheet.dart';
 import '../../../../widgets/adaptive_shot.dart';
 import '../../../../widgets/store_scaffold.dart';
 import '../../../../core/state/premium_providers.dart';
+import '../../../../core/state/wishlist_providers.dart';
+import '../../../../widgets/wishlist_button.dart';
 import '../../../../theme/palette.dart';
 import '../../../orion/presentation/widgets/orion_motion.dart' show OrionSkeleton;
 import '../../../../data/datasources/orion_datasource.dart';
@@ -291,6 +293,16 @@ class _AppDetailsScreenState extends ConsumerState<AppDetailsScreen>
                                 onTap: () => context.safeBack(),
                               ),
                               const Spacer(),
+                              Consumer(builder: (ctx, r, _) {
+                                final saved = r.watch(wishlistProvider.select((l) => l.contains(app.id)));
+                                return _DetailCircleButton(
+                                  icon: saved ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                                  color: saved ? const Color(0xFFE5486B) : null,
+                                  label: saved ? 'Remove from wishlist' : 'Save to wishlist',
+                                  onTap: () => toggleWishlist(ctx, r, app.id),
+                                );
+                              }),
+                              const SizedBox(width: 9),
                               _DetailCircleButton(
                                 icon: Icons.flag_outlined,
                                 onTap: () => showReportAppSheet(
@@ -878,17 +890,24 @@ class _DeveloperNameLink extends ConsumerWidget {
 class _DetailCircleButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback onTap;
-  const _DetailCircleButton({required this.icon, required this.onTap});
+  final Color? color;
+  final String? label;
+  const _DetailCircleButton({required this.icon, required this.onTap, this.color, this.label});
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Pal.surface.withOpacity(.86),
-    shape: const CircleBorder(),
-    child: InkWell(
-      customBorder: const CircleBorder(),
-      onTap: onTap,
-      child: SizedBox(width: 42, height: 42,
-        child: Icon(icon, color: Pal.ink, size: 20)),
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: label,
+    excludeSemantics: label != null,
+    child: Material(
+      color: Pal.surface.withOpacity(.86),
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(width: 42, height: 42,
+          child: Icon(icon, color: color ?? Pal.ink, size: 20)),
+      ),
     ),
   );
 }

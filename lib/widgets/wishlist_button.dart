@@ -19,30 +19,7 @@ class WishlistButton extends ConsumerWidget {
     final saved = ref.watch(wishlistProvider.select((l) => l.contains(appId)));
     return InkResponse(
       radius: 22,
-      onTap: () async {
-        PerfSettings.tick();
-        final premium = ref.read(isPremiumProvider);
-        final r = await ref
-            .read(wishlistProvider.notifier)
-            .toggle(appId, premium: premium);
-        if (!context.mounted) return;
-        final m = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
-        switch (r) {
-          case WishlistResult.added:
-            m.showSnackBar(const SnackBar(
-                content: Text('Saved for later'),
-                duration: Duration(seconds: 1)));
-          case WishlistResult.removed:
-            break;
-          case WishlistResult.limitReached:
-            m.showSnackBar(SnackBar(
-              content: Text(
-                  'Free members can save $kFreeWishlistLimit apps. Premium saves unlimited.'),
-              action: SnackBarAction(
-                  label: 'Premium', onPressed: () => context.push('/referral')),
-            ));
-        }
-      },
+      onTap: () => toggleWishlist(context, ref, appId),
       child: AnimatedSwitcher(
         duration: const Duration(milliseconds: 220),
         transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
@@ -54,5 +31,28 @@ class WishlistButton extends ConsumerWidget {
         ),
       ),
     );
+  }
+}
+
+/// Saves / removes an app with the same feedback everywhere (rows, shelves, the details page).
+Future<void> toggleWishlist(BuildContext context, WidgetRef ref, String appId) async {
+  PerfSettings.tick();
+  final premium = ref.read(isPremiumProvider);
+  final r = await ref.read(wishlistProvider.notifier).toggle(appId, premium: premium);
+  if (!context.mounted) return;
+  final m = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+  switch (r) {
+    case WishlistResult.added:
+      m.showSnackBar(SnackBar(
+          content: const Text('Saved for later'),
+          duration: const Duration(seconds: 2),
+          action: SnackBarAction(label: 'View', onPressed: () => context.push('/wishlist'))));
+    case WishlistResult.removed:
+      break;
+    case WishlistResult.limitReached:
+      m.showSnackBar(SnackBar(
+        content: Text('Free members can save $kFreeWishlistLimit apps. Premium saves unlimited.'),
+        action: SnackBarAction(label: 'Premium', onPressed: () => context.push('/referral')),
+      ));
   }
 }

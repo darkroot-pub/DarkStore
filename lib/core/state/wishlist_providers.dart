@@ -34,6 +34,32 @@ class WishlistNotifier extends Notifier<List<String>> {
 
   bool has(String id) => state.contains(id);
 
+  /// Takes one app off the list (no limit check needed). Returns where it was, for Undo.
+  Future<int> remove(String id) async {
+    final at = state.indexOf(id);
+    if (at < 0) return -1;
+    state = [for (final e in state) if (e != id) e];
+    await _save();
+    return at;
+  }
+
+  /// Puts an app back where it was (Undo of [remove]). Over the free limit it is still restored: it was theirs a second ago.
+  Future<void> restore(String id, int at) async {
+    if (state.contains(id)) return;
+    final list = [...state];
+    list.insert(at.clamp(0, list.length), id);
+    state = list;
+    await _save();
+  }
+
+  /// Takes many apps off at once (the "no longer available" ones, or everything).
+  Future<void> removeAll(Iterable<String> ids) async {
+    final drop = ids.toSet();
+    if (drop.isEmpty) return;
+    state = [for (final e in state) if (!drop.contains(e)) e];
+    await _save();
+  }
+
   Future<WishlistResult> toggle(String id, {required bool premium}) async {
     if (state.contains(id)) {
       state = [for (final e in state) if (e != id) e];

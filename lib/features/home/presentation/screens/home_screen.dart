@@ -231,6 +231,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         StoreSearchBar(
                           hint: ref.tr('search_hint'),
                           onTap: () => context.push('/search'),
+                          onWishlist: () => context.push('/wishlist'),
                         ),
                       ],
                     ),

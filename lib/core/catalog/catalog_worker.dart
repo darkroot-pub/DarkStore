@@ -1,3 +1,4 @@
+import 'blocklist.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
@@ -167,6 +168,7 @@ class CatalogHub {
       SourceSettings.orion.value,
       fd,
       orion,
+      SourceBlocklist.current.toList(),
     ]);
     return (r as List).cast<int>();
   }
@@ -302,6 +304,20 @@ class _Worker {
       _orionApps = oc?.apps ?? const [];
       _modules = oc?.config?.modules ?? const [];
       _orion = [for (final x in _orionApps) OrionDatasource.toAppModel(x)];
+    }
+    // Apps the admin hid (list passed in by the host). A change of the list always comes with a full re-read,
+    // so dropping them here never loses an app that was unhidden later.
+    final blocked = a.length > 6 ? (a[6] as List).cast<String>().toSet() : const <String>{};
+    if (blocked.isNotEmpty) {
+      bool keep(AppModel x) => !SourceBlocklist.isBlocked(blocked,
+          source: x.isOrion ? 'orion' : 'fdroid', pkg: x.packageName, id: x.id);
+      _fd = _fd.where(keep).toList();
+      _fdOther = _fdOther.where(keep).toList();
+      _orion = _orion.where(keep).toList();
+      _orionApps = [
+        for (final o in _orionApps)
+          if (!SourceBlocklist.isBlocked(blocked, source: 'orion', pkg: o.packageName, id: 'orion_${o.id}')) o
+      ];
     }
     _byId = {for (final x in _orion) x.id: x};
     for (final x in _fd) {

@@ -36,11 +36,24 @@ class AdsGlobalConfig {
   final String gameId;
   final String placementId;
   final bool testMode;
-  const AdsGlobalConfig({this.enabled = true, this.gameId = '', this.placementId = 'BP_Rewarded_Android', this.testMode = true});
+
+  /// Ads for apps from other sources: OFF by default (those apps install freely), the admin can switch each source ON.
+  final bool orionAds;
+  final bool fdroidAds;
+  const AdsGlobalConfig({
+    this.enabled = true,
+    this.gameId = '',
+    this.placementId = 'BP_Rewarded_Android',
+    this.testMode = true,
+    this.orionAds = false,
+    this.fdroidAds = false,
+  });
   factory AdsGlobalConfig.fromMap(Map<dynamic, dynamic> m) => AdsGlobalConfig(
         enabled: _b(m['enabled'], true),
         gameId: (m['unityGameId'] ?? '800408578').toString(),
         placementId: (m['rewardedPlacementId'] ?? 'BP_Rewarded_Android').toString(),
         testMode: _b(m['testMode'], true),
+        orionAds: _b(m['orionAds'], false),
+        fdroidAds: _b(m['fdroidAds'], false),
       );
 }

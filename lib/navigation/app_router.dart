@@ -36,6 +36,7 @@ import '../theme/palette.dart';
 import '../widgets/tappable.dart';
 import '../features/help/presentation/screens/help_screen.dart';
 import '../features/auction/presentation/screens/auction_screen.dart';
+import '../features/wishlist/presentation/screens/wishlist_screen.dart';
 import '../features/publish_guide/presentation/screens/publish_guide_screen.dart';
 
 
@@ -243,6 +244,11 @@ final appRouter = GoRouter(
       parentNavigatorKey: rootNavigatorKey,
       builder: (_, s) => _BackSafe(
           child: CollectionScreen(collectionId: s.pathParameters['id']!)),
+    ),
+    GoRoute(
+      path: '/wishlist',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (_, __) => const _BackSafe(child: WishlistScreen()),
     ),
     GoRoute(
       path: '/auction',

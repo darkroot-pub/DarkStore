@@ -7,6 +7,8 @@ import 'game_categories.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../data/datasources/fdroid_datasource.dart';
 import '../state/source_settings.dart';
+import '../state/source_blocklist_providers.dart';
+import '../catalog/blocklist.dart';
 import '../../data/datasources/orion_datasource.dart';
 import '../../data/datasources/supabase_app_datasource.dart';
 import '../../data/datasources/supabase_extra_datasource.dart';
@@ -438,6 +440,7 @@ final orionForceRefreshProvider = StateProvider<bool>((ref) => false);
 /// The full Orion catalogue (apps with every release stream attached).
 final orionCatalogProvider = FutureProvider<OrionCatalogData>((ref) async {
   if (!ref.watch(orionEnabledProvider)) return const OrionCatalogData([], null, 'Off', 0);
+  final blocked = ref.watch(blockedTokensProvider); // apps the admin hid
   // a quiet background refresh (after an old copy was shown) reloads this provider
   void refreshed() => ref.invalidateSelf();
   OrionCatalog.onRefreshed = refreshed;
@@ -448,7 +451,11 @@ final orionCatalogProvider = FutureProvider<OrionCatalogData>((ref) async {
   if (!force) await ref.read(startupIdleProvider.future);
   final d = await OrionCatalog.load(force: force);
   if (force) ref.read(orionForceRefreshProvider.notifier).state = false;
-  return d;
+  if (blocked.isEmpty) return d;
+  return OrionCatalogData([
+    for (final a in d.apps)
+      if (!SourceBlocklist.isBlocked(blocked, source: 'orion', pkg: a.packageName, id: 'orion_${a.id}')) a
+  ], d.config, d.source, d.at);
 });
 
 /// Orion apps as the store's own [AppModel] (details / install / downloads).

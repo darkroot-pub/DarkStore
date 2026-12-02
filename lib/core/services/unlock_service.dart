@@ -122,11 +122,34 @@ final userUnlocksProvider = FutureProvider<Set<String>>((ref) async {
 
 enum Gate { open, locked, blocked }
 
+/// "orion" / "fdroid" for an app that comes from another source (store ids are prefixed), "" for a DarkStore app.
+/// Same rule as the server (ads_rewards.py -> source_of).
+String sourceOfId(String appId) => appId.startsWith('orion_')
+    ? 'orion'
+    : appId.startsWith('fdroid_')
+        ? 'fdroid'
+        : '';
+
+/// The ads settings that apply to one app. DarkStore apps have their own row (appAds). Orion / F-Droid apps have none:
+/// they follow the admin's per-source switch, and one ad unlocks that one app (no bonus apps).
+AppAdsConfig? effectiveAdsConfig(String appId, Map<String, AppAdsConfig> cfg, AdsGlobalConfig global) {
+  final own = cfg[appId];
+  if (own != null) return own;
+  if (!global.enabled) return null;
+  final s = sourceOfId(appId);
+  if ((s == 'orion' && global.orionAds) || (s == 'fdroid' && global.fdroidAds)) {
+    return const AppAdsConfig(adsEnabled: true, appsPerReward: 1);
+  }
+  return null;
+}
+
 /// open    -> install normally (Ads OFF, or already unlocked)
 /// locked  -> needs the rewarded-ad unlock
 /// blocked -> admin made it unavailable (or not unlockable by ad)
-Gate gateFor(String appId, Map<String, AppAdsConfig> cfg, Set<String> unlocked) {
-  final c = cfg[appId];
+Gate gateFor(String appId, Map<String, AppAdsConfig> cfg, Set<String> unlocked) => gateForConfig(appId, cfg[appId], unlocked);
+
+/// [gateFor] for settings that were already worked out (see [effectiveAdsConfig]).
+Gate gateForConfig(String appId, AppAdsConfig? c, Set<String> unlocked) {
   if (c == null) return Gate.open;
   if (!c.availableForInstall) return Gate.blocked;
   if (!c.adsEnabled) return Gate.open;

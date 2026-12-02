@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/services/ads_service.dart';
 import '../../../../core/services/notifier_api.dart';
 import '../../../../core/services/unlock_service.dart';
+import '../../../../data/models/app_ads_config.dart';
 import '../../../../core/utils/providers.dart';
 import '../../../../data/models/app_model.dart';
 import '../../../../widgets/app_dialog.dart';
@@ -20,8 +21,13 @@ Future<bool> ensureUnlocked(BuildContext context, WidgetRef ref, AppModel app) a
     final cfg = await ref.read(appAdsProvider.future).timeout(const Duration(seconds: 6));
     // The unlock counts only while it is still valid for the version we are about to install (reset / new version).
     final rows = isRealUser ? await ref.read(userUnlockRowsProvider.future).timeout(const Duration(seconds: 6)) : const <String, UnlockRow>{};
-    final unlocked = <String>{if (unlockStillValid(rows[app.id], cfg[app.id], app.versionCode)) app.id};
-    final g = gateFor(app.id, cfg, unlocked);
+    // Orion / F-Droid apps follow the admin's per-source switch (read only for those apps).
+    final glob = sourceOfId(app.id).isEmpty
+        ? const AdsGlobalConfig()
+        : await ref.read(adsGlobalProvider.future).timeout(const Duration(seconds: 6));
+    final acfg = effectiveAdsConfig(app.id, cfg, glob);
+    final unlocked = <String>{if (unlockStillValid(rows[app.id], acfg, app.versionCode)) app.id};
+    final g = gateForConfig(app.id, acfg, unlocked);
     if (g == Gate.open) return true;
     if (!context.mounted) return false;
     if (g == Gate.blocked) {
@@ -196,16 +202,18 @@ class _UnlockSheetState extends ConsumerState<UnlockSheet> {
     // Live: if the admin turned ads off / the app got unlocked while open, close and continue.
     final cfg = ref.watch(appAdsProvider).valueOrNull ?? const {};
     final un = ref.watch(userUnlocksProvider).valueOrNull ?? const <String>{};
-    final g = gateFor(widget.app.id, cfg, un);
+    final external = sourceOfId(widget.app.id).isNotEmpty;
+    final acfg = effectiveAdsConfig(widget.app.id, cfg, ref.watch(adsGlobalProvider).valueOrNull ?? const AdsGlobalConfig());
+    final g = gateForConfig(widget.app.id, acfg, un);
     if (g == Gate.open && (p == _P.intro || p == _P.error)) {
       WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) Navigator.pop(context, true); });
     }
-    final left = lockedEligible(ref.watch(appsProvider).valueOrNull ?? const [], cfg, un).length;
-    final per = (cfg[widget.app.id]?.appsPerReward ?? 3);
+    final left = external ? 0 : lockedEligible(ref.watch(appsProvider).valueOrNull ?? const [], cfg, un).length;
+    final per = external ? 1 : (cfg[widget.app.id]?.appsPerReward ?? 3);
     _per = per;
     final rows = ref.watch(userUnlockRowsProvider).valueOrNull ?? const <String, UnlockRow>{};
-    final why = unlockWhy(rows[widget.app.id], cfg[widget.app.id], widget.app.versionCode);
-    final relock = cfg[widget.app.id]?.relockOnUpdate ?? false;
+    final why = unlockWhy(rows[widget.app.id], acfg, widget.app.versionCode);
+    final relock = acfg?.relockOnUpdate ?? false;
     final busy = p == _P.starting || p == _P.loadingAd || p == _P.showing || p == _P.verifying;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
@@ -235,7 +243,7 @@ class _UnlockSheetState extends ConsumerState<UnlockSheet> {
                 ? 'Watch one rewarded ad to unlock up to $per apps.${relock ? ' Each one stays unlocked until it gets a new version.' : ' They stay unlocked on your account.'}'
                 : 'Watch one rewarded ad to unlock this app.${relock ? ' It stays unlocked until its next new version.' : ' It stays unlocked on your account.'}'),
             const SizedBox(height: 6),
-            Text('$left locked app${left == 1 ? '' : 's'} can still be unlocked.', style: const TextStyle(color: Colors.grey)),
+            if (!external) Text('$left locked app${left == 1 ? '' : 's'} can still be unlocked.', style: const TextStyle(color: Colors.grey)),
             const SizedBox(height: 16),
             if (p == _P.pending) ...[
               const Text('Your reward is still being confirmed by the ad network. You do not need to watch another ad.'),

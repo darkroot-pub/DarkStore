@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/datasources/fdroid_datasource.dart';
 import '../../data/models/app_model.dart';
 import '../../data/orion/orion_catalog.dart';
+import '../state/source_blocklist_providers.dart';
 import '../state/source_settings.dart';
+import 'blocklist.dart';
 import '../utils/providers.dart';
 import 'catalog_worker.dart';
 import 'ingest_gate.dart';
@@ -97,6 +99,18 @@ void _bump(Ref ref, {bool now = false, int? gen}) {
 /// user while it runs: the catalogue grows silently and Home fades new shelves in.
 final catalogBootProvider = FutureProvider<void>((ref) async {
   final gen = ++_gen;
+  // The admin's "hide these apps" list. The saved copy was read at start-up; the live copy keeps it current: when it
+  // really changed, the worker re-reads both sources (a hidden app disappears, an unhidden one comes back).
+  ref.listen<AsyncValue<List<Map<String, dynamic>>>>(sourceBlocklistProvider, (prev, next) {
+    final items = next.valueOrNull;
+    if (items == null) return;
+    final t = SourceBlocklist.tokens(items);
+    if (!SourceBlocklist.changed(t, SourceBlocklist.current)) return;
+    SourceBlocklist.current = t;
+    unawaited(SourceBlocklist.saveCached(items));
+    ref.read(blockedTokensProvider.notifier).state = t;
+    unawaited(_reload(ref, now: true));
+  });
   await ref.read(startupIdleProvider.future);
   if (gen != _gen) return;
   await _reload(ref, now: true, gen: gen);

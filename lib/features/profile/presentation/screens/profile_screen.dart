@@ -1,3 +1,4 @@
+import '../../../../core/state/wishlist_providers.dart';
 import 'dart:async';
 import '../../../../widgets/app_icon.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -780,6 +781,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           else
             _row(Icons.add_circle_rounded, 'Add new app', () => context.push('/submit'),
                 sub: 'Scanned automatically before it goes live'),
+          _row(Icons.favorite_rounded, 'Wishlist', () => context.push('/wishlist'),
+              color: const Color(0xFFE5486B),
+              sub: ref.watch(wishlistProvider).isEmpty
+                  ? 'Apps you save with the heart'
+                  : '${ref.watch(wishlistProvider).length} saved'),
           _row(Icons.card_giftcard_rounded, 'Referral & premium',
               () => context.push('/referral'), sub: 'Invite friends, earn Premium'),
         ]),
