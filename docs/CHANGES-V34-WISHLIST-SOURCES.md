@@ -47,3 +47,9 @@ Now the box shows the app's own flag for everybody: **Contains ads** when the de
 submission is approved, so no data change is needed. Only `app_extras.dart` changed (plus the version).
 If an app still says None, its developer did not tick "Contains ads": open the app in the admin app (Apps) or ask the developer to
 edit the app.
+
+## v34.2 (6.2.2+616) - "NEW" tag only for apps added this week
+64 of 65 apps had the stored `is_recent` flag on, so almost every app showed NEW. The flag is now combined with the age:
+an app is NEW only if the flag is on AND it was added less than 7 days ago (`created_at`). The admin "Recent" switch can still
+hide the tag on one app, but can no longer keep it past a week. Only `lib/data/supabase/sb.dart` changed. F-Droid/Orion apps
+keep their own rule (added/updated in the recent window).

@@ -288,6 +288,13 @@ class Sb {
     return DateTime.tryParse('$v')?.millisecondsSinceEpoch ?? 0;
   }
 
+  /// True when [createdAt] (ISO text) is at most [days] days before now. No date at all means not new.
+  static bool _addedWithinDays(dynamic createdAt, int days) {
+    final t = createdAt == null ? null : DateTime.tryParse('$createdAt');
+    if (t == null) return false;
+    return DateTime.now().difference(t).inDays < days;
+  }
+
   static Map<String, dynamic> app(Map<String, dynamic> r) => {
         'id': r['id'],
         'name': s(r['name']),
@@ -318,7 +325,9 @@ class Sb {
         'isFeatured': r['is_featured'] == true,
         'isPopular': r['is_popular'] == true,
         'isPremium': r['is_premium'] == true,
-        'isRecent': r['is_recent'] == true,
+        // "NEW" only for an app added in the last 7 days. The stored flag is true for almost every app, so on its
+        // own it labelled the whole store "NEW"; now it can only hide the tag (admin switch), never keep it past a week.
+        'isRecent': r['is_recent'] == true && _addedWithinDays(r['created_at'], 7),
         'isUpcoming': r['is_upcoming'] == true,
         'isSuspended': r['is_suspended'] == true,
         'suspensionReason': s(r['suspension_reason']),
