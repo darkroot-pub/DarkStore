@@ -8,7 +8,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/l10n/l10n.dart';
-import '../../../../core/state/premium_providers.dart';
 import '../../../../core/utils/providers.dart';
 import '../../../../data/models/app_model.dart';
 import '../../../../data/models/review_model.dart';
@@ -133,10 +132,10 @@ class AppFactsCard extends ConsumerWidget {
               fact(L10n.get('det_size', lang),
                   app.sizeLabel.isEmpty ? '—' : app.sizeLabel),
               fact('Version', app.version.isEmpty ? '—' : app.version),
+              // The app's own flag, for everybody. (Premium only removes ads inside DarkStore itself; it says
+              // nothing about the ads an app brings along, so it must not turn "Contains ads" into "None".)
               fact(L10n.get('det_ads', lang),
-                  (app.hasAds && !ref.watch(isPremiumProvider))
-                      ? L10n.get('det_ads_yes', lang)
-                      : L10n.get('det_ads_no', lang)),
+                  app.hasAds ? L10n.get('det_ads_yes', lang) : L10n.get('det_ads_no', lang)),
             ],
           ),
         ],

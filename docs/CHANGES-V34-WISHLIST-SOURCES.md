@@ -38,3 +38,12 @@ start and when the admin changes it). No polling.
 ## Honest notes
 Dart was NOT compiled or run here (no Flutter SDK). Please run `flutter analyze` and `flutter test` and send me any error.
 The Python side is tested (all six suites pass).
+
+## v34.1 (6.2.1+615) - "Ads: None" on the details page
+The details page showed **None** in the Ads box for every Premium member, even when the app contains ads (the box was
+`hasAds && !isPremium`). Premium only removes ads inside DarkStore itself; it says nothing about the ads an app brings.
+Now the box shows the app's own flag for everybody: **Contains ads** when the developer ticked it (or F-Droid lists the
+"Ads" anti-feature), otherwise **None**. I checked the database: the flag is saved (12 of 65 apps have it) and copied when a
+submission is approved, so no data change is needed. Only `app_extras.dart` changed (plus the version).
+If an app still says None, its developer did not tick "Contains ads": open the app in the admin app (Apps) or ask the developer to
+edit the app.
