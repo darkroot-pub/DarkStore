@@ -442,6 +442,35 @@ Future<Widget> auctionTab(BuildContext c, VoidCallback rl) async {
       if (over == null) tagChip('SERVER NOT REACHABLE', Colors.red),
       if (over != null && !s2s) tagChip('ADS NOT SERVER-VERIFIED', Colors.orange),
     ]),
+    const SizedBox(height: 8),
+    // One tap to close or open the whole auction.
+    Card(
+      child: SwitchListTile(
+        secondary: Icon(enabled ? Icons.gavel_rounded : Icons.block_rounded, color: enabled ? Colors.green : Colors.orange),
+        title: Text(enabled ? 'Auction is ON' : 'Auction is OFF', style: const TextStyle(fontWeight: FontWeight.w800)),
+        subtitle: Text(
+          enabled
+              ? 'Developers can earn points and bid. Switch OFF to close the whole auction at once.'
+              : 'Developers see "auction is closed" and the "Promote your app" card is hidden in the app.',
+          style: const TextStyle(fontSize: 12),
+        ),
+        value: enabled,
+        onChanged: (v) async {
+          if (!v) {
+            final ok = await confirm(
+                c,
+                'Turn the auction OFF?',
+                'Earning points and bidding stop at once. A running round is frozen, not cancelled: nothing closes while it is OFF, '
+                'and when you turn it ON again an overdue round closes right away with the bids it has. Use "Cancel round" if you want it gone.');
+            if (!ok || !c.mounted) return;
+          }
+          await act(c, () async {
+            await Db.upd('auctionConfig', {'enabled': v});
+            await Db.audit('AUCTION', 'config', 'auctionConfig', 'Auction switch', v ? 'on' : 'off');
+          }, rl, v ? 'Auction is ON' : 'Auction is OFF');
+        },
+      ),
+    ),
     if (over != null && !s2s)
       const Padding(
         padding: EdgeInsets.only(top: 8),

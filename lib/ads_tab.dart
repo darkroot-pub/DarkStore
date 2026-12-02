@@ -9,6 +9,8 @@ const _globalF = [
   F('defaultAppsPerReward', 'Default apps per reward', 'num'),
   F('requireS2S', 'Require Unity server-to-server verification (keep ON)', 'bool'),
   F('testMode', 'Unity test mode', 'bool'),
+  F('orionAds', 'Ads for Orion (open-source) apps', 'bool'),
+  F('fdroidAds', 'Ads for F-Droid apps', 'bool'),
 ];
 const _appF = [
   F('adsEnabled', 'Ads ON (app must be unlocked)', 'bool'),

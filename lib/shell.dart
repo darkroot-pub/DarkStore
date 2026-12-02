@@ -15,6 +15,7 @@ import 'control_tabs.dart';
 import 'help_tabs.dart';
 import 'publish_guide_tab.dart';
 import 'auction_tab.dart';
+import 'sources_tab.dart';
 import 'maintenance_tab.dart';
 import 'v16_tabs.dart';
 import 'v17_tabs.dart';
@@ -120,6 +121,7 @@ List<NavItem> _allItems() => [
       NavItem('fraud', 'Fraud alerts', 'Review & safety', Icons.gpp_maybe_rounded, 'Suspicious behaviour', () => FutureTab(fraudTab), area: 'fraud'),
       NavItem('feedback', 'Feedback & reports', 'Review & safety', Icons.flag_rounded, 'Reports sent by users', () => FutureTab(feedbackTab), area: 'support'),
       NavItem('catalog', 'Apps', 'Catalog & content', Icons.store_rounded, 'Every app in the store', () => FutureTab(catalogTab), area: 'catalog'),
+      NavItem('sources', 'Other sources', 'Catalog & content', Icons.hub_rounded, 'Ads and hidden apps for Orion / F-Droid', () => FutureTab(sourcesTab), area: 'settings'),
       NavItem('collections', 'Collections', 'Catalog & content', Icons.collections_rounded, 'Hand-picked app lists', () => FutureTab(collectionsTab), area: 'catalog'),
       NavItem('reviews', 'Reviews', 'Catalog & content', Icons.rate_review_rounded, 'Ratings and comments', () => FutureTab(reviewsAdminTab), area: 'reviews'),
       NavItem('banners', 'Banners', 'Catalog & content', Icons.view_carousel_rounded, 'Home banners', () => FutureTab(bannersTab), area: 'content'),
