@@ -1,6 +1,5 @@
 import '../../../../core/state/wishlist_providers.dart';
 import 'dart:async';
-import '../../../../widgets/app_icon.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../../../auth/presentation/screens/email_verification_screen.dart';
@@ -12,7 +11,6 @@ import '../../../../core/services/user_service.dart';
 import '../../../../core/utils/providers.dart';
 import '../../../../core/state/profile_ui_provider.dart';
 import '../../../../data/models/profile_ui_config.dart';
-import '../../../../data/models/app_model.dart';
 import '../../../../data/models/submission_model.dart';
 import '../../../../data/models/user_model.dart';
 import '../../../../widgets/store_scaffold.dart';
@@ -21,9 +19,10 @@ import '../widgets/people_list_sheet.dart';
 import '../../../../theme/palette.dart';
 import '../../../../widgets/app_dialog.dart';
 import '../../../../widgets/smart_image.dart';
-import '../../../../widgets/security_status.dart';
 import '../../../../widgets/link_chip.dart';
 import '../../../auction/presentation/widgets/auction_promo_card.dart';
+import '../../../developer_panel/data/dev_panel_logic.dart';
+import '../../../../widgets/ui_kit.dart';
 import '../../../../core/state/perf_settings.dart';
 import '../../../orion/presentation/widgets/orion_motion.dart' show Reveal, SpringTap, orionBlob, orionTonal;
 import '../../../../core/utils/dispose_later.dart';
@@ -672,53 +671,78 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  /// Developer overview: what is live, what is being checked, what needs you.
+  /// The door to the developer panel: the three numbers that matter and one clear button.
   Widget _devDashboard() {
     final apps = ref.watch(myAppsProvider);
     final subs = ref.watch(mySubmissionsProvider).valueOrNull ?? const <SubmissionModel>[];
-    final live = apps.where((a) => a.isApproved && !a.isSuspended).length;
-    final review = subs.where((s) => s.isPending).length;
-    final attention = subs.where((s) => s.isRejected).length +
-        apps.where((a) => a.isSuspended).length;
-    Widget cell(String label, int n, Color c, IconData i) => Expanded(
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            decoration: BoxDecoration(
-                color: c.withOpacity(.10), borderRadius: BorderRadius.circular(18)),
-            child: Column(children: [
-              Icon(i, size: 18, color: c),
-              const SizedBox(height: 4),
-              TweenAnimationBuilder<double>(
-                tween: Tween(end: n.toDouble()),
-                duration: const Duration(milliseconds: 650),
-                curve: Curves.easeOutCubic,
-                builder: (context, v, _) => Text('${v.round()}',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: c)),
-              ),
-              Text(label, style: TextStyle(fontSize: 11.5, color: Pal.sub)),
-            ]),
+    final st = computeStats(apps, subs);
+    Widget cell(String label, int n, Color c, IconData i) {
+      final fg = Pal.accentTextFor(c, dark: Pal.dark, amoled: Pal.amoled);
+      return Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: Sp.md),
+          decoration: BoxDecoration(color: c.withOpacity(Pal.dark ? .18 : .10), borderRadius: Rd.field),
+          child: Semantics(
+            label: '$label: $n',
+            child: ExcludeSemantics(
+              child: Column(children: [
+                Icon(i, size: 18, color: fg),
+                const SizedBox(height: 4),
+                TweenAnimationBuilder<double>(
+                  tween: Tween(end: n.toDouble()),
+                  duration: PerfSettings.calm ? Duration.zero : const Duration(milliseconds: 650),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, v, _) => Text('${v.round()}', style: Ty.title.copyWith(color: fg)),
+                ),
+                Text(label, style: Ty.caption),
+              ]),
+            ),
           ),
-        );
-    return _card(
-      padding: const EdgeInsets.all(14),
+        ),
+      );
+    }
+
+    return DsCard(
+      onTap: () => context.push('/developer-panel'),
+      semanticLabel: 'Developer panel. Open your apps, submissions, promotion and help.',
+      padding: const EdgeInsets.all(Sp.lg),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const Text('Developer dashboard',
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-          const Spacer(),
-          TextButton.icon(
-            onPressed: () => context.push('/submit'),
-            icon: const Icon(Icons.add_rounded, size: 18),
-            label: const Text('New app'),
+          DsIconBadge(Icons.dashboard_customize_rounded, size: 44, tone: Pal.accent),
+          const SizedBox(width: Sp.md),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Developer panel', style: Ty.title),
+              Text('Apps, submissions, promotion and help', style: Ty.small),
+            ]),
           ),
+          Icon(Icons.chevron_right_rounded, color: Pal.mute),
         ]),
-        const SizedBox(height: 6),
+        const SizedBox(height: Sp.md),
         Row(children: [
-          cell('Live', live, const Color(0xFF22C55E), Icons.check_circle_rounded),
-          const SizedBox(width: 8),
-          cell('In review', review, const Color(0xFFF59E0B), Icons.hourglass_top_rounded),
-          const SizedBox(width: 8),
-          cell('Needs you', attention, const Color(0xFFEF4444), Icons.error_outline_rounded),
+          cell('Live', st.live, Pal.success, Icons.check_circle_rounded),
+          const SizedBox(width: Sp.sm),
+          cell('In review', st.inReview, Pal.warning, Icons.hourglass_top_rounded),
+          const SizedBox(width: Sp.sm),
+          cell('Needs you', st.needsYou, Pal.danger, Icons.error_outline_rounded),
+        ]),
+        const SizedBox(height: Sp.md),
+        Row(children: [
+          Expanded(
+            child: FilledButton.icon(
+              onPressed: () => context.push('/developer-panel'),
+              icon: const Icon(Icons.space_dashboard_rounded, size: 18),
+              label: const Text('Open developer panel'),
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(Hit.min)),
+            ),
+          ),
+          const SizedBox(width: Sp.sm),
+          IconButton.filledTonal(
+            tooltip: 'New app',
+            onPressed: () => context.push('/submit'),
+            icon: const Icon(Icons.add_rounded),
+            style: IconButton.styleFrom(minimumSize: const Size(Hit.min, Hit.min)),
+          ),
         ]),
       ]),
     );
@@ -760,7 +784,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ),
       if (isDev) stage('promo', const AuctionPromoCard()),
       if (isDev) stage('dash', _devDashboard()),
-      if (isDev) stage('apps', _myApps()),
       stage(
         'account',
         _group([
@@ -805,215 +828,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ]),
       ),
     ];
-  }
-
-  Widget _myApps() {
-    final apps = ref.watch(myAppsProvider);
-    final subs = ref.watch(mySubmissionsProvider).valueOrNull ?? const <SubmissionModel>[];
-    final waiting = subs.where((s) => !s.isApproved).toList();
-    final loading = ref.watch(allAppsProvider).isLoading ||
-        ref.watch(mySubmissionsProvider).isLoading;
-    if (apps.isEmpty && waiting.isEmpty && loading) {
-      // still loading: do not claim "no apps" for a moment
-      return const SizedBox(height: 56);
-    }
-    if (apps.isEmpty && waiting.isEmpty) {
-      return _card(
-        child: Text('You have not published any apps yet.',
-            style: TextStyle(color: Pal.sub)),
-      );
-    }
-    return _card(
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('My apps',
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-          const SizedBox(height: 8),
-          for (final a in apps) _appRow(a),
-          for (final s in waiting)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10, top: 4),
-              child: SecurityStatusCard(sub: s, compact: true),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _statusPill(String text, Color c) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        decoration: BoxDecoration(
-          color: c.withOpacity(0.12),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Text(text,
-            style: TextStyle(
-                color: c, fontSize: 11, fontWeight: FontWeight.w700)),
-      );
-
-  Widget _appRow(AppModel a) {
-    final suspended = a.isSuspended;
-    final approved = a.isApproved && !suspended;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: a.logo.startsWith('http')
-                ? AppIcon(url: a.logo, size: 44, radius: 10)
-                : const SizedBox(width: 44, height: 44),
-          ),
-          title: Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-          subtitle: Text('v${a.version}'),
-          onTap: () => context.push('/app/${a.id}'),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _statusPill(
-                suspended
-                    ? 'Suspended'
-                    : (a.isOnHold
-                        ? 'On hold'
-                        : (a.isUpcoming
-                            ? 'Upcoming'
-                            : (approved ? 'Approved' : 'Pending'))),
-                suspended
-                    ? Pal.danger
-                    : (a.isOnHold
-                        ? const Color(0xFF64748B)
-                        : (a.isUpcoming
-                            ? const Color(0xFF9C27B0)
-                            : (approved
-                                ? Pal.success
-                                : const Color(0xFFF59E0B)))),
-              ),
-              PopupMenuButton<String>(
-                tooltip: 'Manage',
-                icon: const Icon(Icons.more_vert, size: 20),
-                onSelected: (v) {
-                  if (v == 'edit') {
-                    context.push('/submit?update=${a.id}&mode=edit');
-                  } else if (v == 'update') {
-                    context.push('/submit?update=${a.id}');
-                  } else if (v == 'hold') {
-                    _holdDialog(a);
-                  } else if (v == 'resume') {
-                    _resumeApp(a);
-                  }
-                },
-                itemBuilder: (_) => [
-                  const PopupMenuItem(
-                    value: 'edit',
-                    child: ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.edit_rounded),
-                      title: Text('Edit app details'),
-                    ),
-                  ),
-                  const PopupMenuItem(
-                    value: 'update',
-                    child: ListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.system_update_alt),
-                      title: Text('Send a new build'),
-                    ),
-                  ),
-                  if (approved && !a.isOnHold)
-                    const PopupMenuItem(
-                      value: 'hold',
-                      child: ListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        leading: Icon(Icons.pause_circle_outline),
-                        title: Text('Put on hold'),
-                      ),
-                    ),
-                  if (a.isOnHold && !suspended)
-                    const PopupMenuItem(
-                      value: 'resume',
-                      child: ListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        leading: Icon(Icons.play_circle_outline),
-                        title: Text('Publish again'),
-                      ),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        if (a.isOnHold && !suspended)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text(
-              a.holdReason.isNotEmpty
-                  ? 'Hidden from the store — ${a.holdReason}'
-                  : 'Hidden from the store. Your data is kept; tap ⋮ › Publish again any time.',
-              style: TextStyle(color: Pal.sub, fontSize: 12),
-            ),
-          ),
-        if (suspended && a.suspensionReason.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text('Suspended: ${a.suspensionReason}',
-                style: const TextStyle(color: Colors.red, fontSize: 12)),
-          ),
-      ],
-    );
-  }
-
-  Future<void> _holdDialog(AppModel a) async {
-    final reason = TextEditingController();
-    final ok = await showConfirmDialog(
-      context,
-      icon: Icons.pause_circle_filled_rounded,
-      title: 'Put "${a.name}" on hold?',
-      message: 'The app is hidden from the store and can no longer be '
-          'downloaded. Nothing is deleted — your app data, ratings and '
-          'reviews stay saved, and you can publish it again whenever you '
-          'want.',
-      confirmText: 'Put on hold',
-      content: TextField(
-        controller: reason,
-        maxLength: 300,
-        maxLines: 2,
-        style: TextStyle(color: Pal.ink),
-        decoration: appFieldDecoration('Reason (optional)'),
-      ),
-    );
-    final text = reason.text;
-    disposeLater(reason);
-    if (ok != true || !mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      await ref
-          .read(extraDatasourceProvider)
-          .setAppHold(appId: a.id, hold: true, reason: text);
-      messenger.showSnackBar(
-          SnackBar(content: Text('${a.name} is now on hold')));
-    } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Could not hold app: ${friendly(e)}')));
-    }
-  }
-
-  Future<void> _resumeApp(AppModel a) async {
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      await ref
-          .read(extraDatasourceProvider)
-          .setAppHold(appId: a.id, hold: false);
-      messenger.showSnackBar(
-          SnackBar(content: Text('${a.name} is published again')));
-    } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Could not publish: ${friendly(e)}')));
-    }
   }
 
   Widget _tile(IconData icon, String title, VoidCallback onTap, {Color? color}) {

@@ -50,15 +50,20 @@ class NotifierApi {
     return user.getIdToken();
   }
 
+  /// [onStage] is told, as each real step finishes: `connect` (server address ready), `auth` (sign-in token ready),
+  /// `read` (the server answered). A loading screen can show true progress from these instead of guessing.
   Future<Map<String, dynamic>> post(
     String path,
-    Map<String, dynamic> body,
-  ) async {
+    Map<String, dynamic> body, {
+    void Function(String stage)? onStage,
+  }) async {
     await refreshBaseUrl();
+    onStage?.call('connect');
     final token = await _idToken();
     if (token == null) {
       return {'ok': false, 'message': 'Please sign in.'};
     }
+    onStage?.call('auth');
     final uri = Uri.parse('$baseUrl$path');
     try {
       final res = await http
@@ -71,6 +76,7 @@ class NotifierApi {
             body: jsonEncode(body),
           )
           .timeout(const Duration(seconds: 25));
+      onStage?.call('read');
       final map = jsonDecode(res.body);
       if (map is Map<String, dynamic>) return map;
       return {'ok': false, 'message': 'Bad server response'};

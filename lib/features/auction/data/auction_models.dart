@@ -122,6 +122,10 @@ class AuctionState {
   final List<HallRow> hall;
   final DateTime fetchedAt;
 
+  /// True when this is the copy saved on the phone (shown at once while the fresh answer loads).
+  final bool fromCache;
+  final DateTime? savedAt;
+
   const AuctionState({
     required this.ok,
     this.enabled = true,
@@ -145,6 +149,8 @@ class AuctionState {
     this.myBanners = const [],
     this.hall = const [],
     required this.fetchedAt,
+    this.fromCache = false,
+    this.savedAt,
   });
 
   bool get hasBid => myBidAmount > 0;
@@ -153,7 +159,8 @@ class AuctionState {
   factory AuctionState.failed(String message) =>
       AuctionState(ok: false, message: message, fetchedAt: DateTime.now());
 
-  factory AuctionState.fromMap(Map<String, dynamic> m) {
+  /// [age] is how old the map is when it comes from the phone's saved copy: the countdown is shortened by it.
+  factory AuctionState.fromMap(Map<String, dynamic> m, {Duration age = Duration.zero, DateTime? savedAt}) {
     if (m['ok'] != true) {
       return AuctionState.failed(_s(m['message']).isEmpty ? 'Could not load the auction.' : _s(m['message']));
     }
@@ -168,7 +175,7 @@ class AuctionState {
       config: cfg,
       hasRound: r != null,
       roundId: _i(r?['id']),
-      secondsLeft: _i(r?['secondsLeft']),
+      secondsLeft: (_i(r?['secondsLeft']) - age.inSeconds).clamp(0, 1 << 30),
       minAds: r == null ? cfg.minAds : _i(r['minAds'], cfg.minAds),
       slots: r == null ? cfg.slots : _i(r['slots'], cfg.slots),
       balance: _i(me['balance']),
@@ -201,6 +208,8 @@ class AuctionState {
       ],
       hall: [for (final x in _list(m['hall'])) HallRow(_s(x['dev_name']), _s(x['app_name']), _i(x['amount']))],
       fetchedAt: DateTime.now(),
+      fromCache: savedAt != null,
+      savedAt: savedAt,
     );
   }
 }

@@ -358,14 +358,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
             Switch(
               value: value,
               onChanged: (_) => flip(),
-              activeColor: Pal.accentFill,
-              thumbIcon: WidgetStateProperty.resolveWith((_) => Icon(value ? Icons.check_rounded : Icons.close_rounded, size: 16)),
+              thumbIcon: _switchIcon(value),
             ),
           ]),
         ),
       ),
     );
   }
+
+  /// The icon on the switch's thumb. The thumb and track colours come from the app theme (white thumb on an accent
+  /// track when ON). Do NOT pass `activeColor` to these switches: it overrides the theme's thumb colour, the thumb
+  /// then gets the same colour as the track and only the tick floats on the track.
+  WidgetStateProperty<Icon?> _switchIcon(bool on) => WidgetStateProperty.all(Icon(
+        on ? Icons.check_rounded : Icons.close_rounded,
+        size: 16,
+        color: on ? Pal.accentFill : (Pal.dark ? const Color(0xFF2A3140) : Colors.white),
+      ));
 
   Widget _chevron() => Icon(Icons.chevron_right_rounded, color: Pal.sub);
 
@@ -385,9 +393,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         trailing: Switch(
           value: value,
           onChanged: enabled ? (_) => flip() : null,
-          activeColor: Pal.accentFill,
-          thumbIcon: WidgetStateProperty.resolveWith((_) =>
-              Icon(value ? Icons.check_rounded : Icons.close_rounded, size: 16)),
+          thumbIcon: _switchIcon(value),
         ));
   }
 

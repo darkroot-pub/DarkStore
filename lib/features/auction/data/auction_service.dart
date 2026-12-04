@@ -4,11 +4,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/services/ads_service.dart';
 import '../../../core/services/notifier_api.dart';
 import 'auction_models.dart';
+import 'auction_progress.dart';
 
 /// The whole auction page in one server call (settings, round, my points, leaderboard, my banners).
 final auctionStateProvider = FutureProvider.autoDispose<AuctionState>((ref) async {
-  final r = await NotifierApi.instance.post('/auction/state', {});
-  return AuctionState.fromMap(r);
+  final progress = AuctionLoadProgress.instance..begin();
+  final r = await NotifierApi.instance.post('/auction/state', {}, onStage: progress.stage);
+  final s = AuctionState.fromMap(r);
+  if (s.ok) unawaited(AuctionCache.save(r)); // the next visit opens from this copy at once
+  progress.finish();
+  return s;
 });
 
 enum AdStatus { granted, pending, skipped, failed }

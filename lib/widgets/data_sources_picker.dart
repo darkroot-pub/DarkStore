@@ -139,7 +139,7 @@ class _SourceTile extends StatelessWidget {
                 Switch(
                   value: value,
                   onChanged: onChanged,
-                  activeColor: source.color,
+                  activeTrackColor: source.color, // the thumb stays the theme's white
                 ),
             ],
           ),
