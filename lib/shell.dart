@@ -24,6 +24,7 @@ import 'app_box_tab.dart';
 import 'team_tab.dart';
 import 'premium_ui_tab.dart';
 import 'sites_tab.dart';
+import 'downloads_tab.dart';
 
 // ───────────── Who is signed in, and what may they do ─────────────
 
@@ -149,6 +150,7 @@ List<NavItem> _allItems() => [
       NavItem('homelayout', 'Home layout', 'App design', Icons.view_agenda_rounded, 'Order of home sections', () => FutureTab(homeLayoutTab), area: 'design'),
       NavItem('appbox', 'App box', 'App design', Icons.dashboard_customize_rounded, 'App card design', () => const AppBoxTab(), area: 'design'),
       NavItem('features', 'Feature switches', 'Platform', Icons.toggle_on_rounded, 'Turn app features on or off', () => FutureTab(featuresTab), area: 'settings'),
+      NavItem('downloads', 'Download counts', 'Platform', Icons.download_rounded, 'Show or hide download numbers on every app page', () => FutureTab(downloadsAdminTab), area: 'settings'),
       NavItem('api', 'Public API', 'Platform', Icons.api_rounded, 'Keys, limits and shared apps', () => FutureTab(apiAdminTab), area: 'api'),
       NavItem('update', 'Push app update', 'Platform', Icons.system_update_rounded, 'Tell users a new version exists', () => FutureTab(updateTab), adminOnly: true),
       NavItem('audit', 'Audit log', 'Platform', Icons.history_rounded, 'Who changed what', () => FutureTab(auditTab), area: 'audit'),

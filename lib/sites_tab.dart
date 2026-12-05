@@ -6,7 +6,6 @@ import 'sb.dart';
 // ─────────────────────────────────────────────────────────────────────────────
 // Websites shared by users (table `sites`) + the app-download counter switch.
 //   siteConfig       { enabled, autoHideReports, maxPerUser }   (app_config)
-//   downloadsConfig  { show }  one switch for the whole store    (app_config)
 // Suspend / restore / delete go through the admin_site_action function, which
 // also writes the audit log, so nothing here calls Db.audit.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -16,7 +15,6 @@ bool _on(Map<String, dynamic> m, String k, [bool d = true]) =>
 
 Future<Widget> sitesAdminTab(BuildContext c, VoidCallback rl) async {
   final cfg = await Db.map('siteConfig');
-  final dl = await Db.map('downloadsConfig');
 
   List<Map<String, dynamic>> rows = [];
   String? err;
@@ -160,17 +158,6 @@ Future<Widget> sitesAdminTab(BuildContext c, VoidCallback rl) async {
           onTap: () => editNum('maxPerUser', 'Websites per person (1 - 50)', 5, 1, 50),
         ),
       ]),
-    ),
-    const SizedBox(height: 8),
-    Card(
-      child: SwitchListTile(
-        secondary: const Icon(Icons.download_rounded),
-        title: const Text('Show download counts on app pages'),
-        subtitle: const Text(
-            'Counting always continues (one per person per app). This only hides or shows the number. A single app can also be hidden from its Edit form in Apps.'),
-        value: _on(dl, 'show'),
-        onChanged: (v) => putCfg('downloadsConfig', {'show': v}, 'show=$v'),
-      ),
     ),
     const SizedBox(height: 12),
     Row(children: [
