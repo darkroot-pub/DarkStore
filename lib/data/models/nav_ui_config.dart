@@ -41,7 +41,7 @@ class NavUiConfig {
     this.startAt = 0,
     this.endAt = 0,
     this.style = 'floating',
-    this.height = 64,
+    this.height = 58,
     this.radius = 32,
     this.sideMargin = 12,
     this.shadow = true,

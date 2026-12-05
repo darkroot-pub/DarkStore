@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../data/models/app_model.dart';
 import '../../../../theme/palette.dart';
+import '../panel_text.dart';
 import '../../../../widgets/ui_kit.dart';
 import '../../../auction/presentation/widgets/auction_promo_card.dart';
 import '../../data/dev_panel_logic.dart';
@@ -61,8 +62,8 @@ class _StrengthCard extends StatelessWidget {
       padding: const EdgeInsets.all(Sp.lg),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Expanded(child: Text(app.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: Ty.subtitle)),
-          Text('$pct%', style: Ty.title.copyWith(color: fg)),
+          Expanded(child: Text(app.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: PTy.subtitle)),
+          Text('$pct%', style: PTy.title.copyWith(color: fg)),
         ]),
         const SizedBox(height: Sp.sm),
         Semantics(
@@ -79,7 +80,7 @@ class _StrengthCard extends StatelessWidget {
           Row(children: [
             Icon(Icons.verified_rounded, size: 18, color: Pal.success),
             const SizedBox(width: Sp.sm),
-            Expanded(child: Text('Complete. Nothing is missing.', style: Ty.small)),
+            Expanded(child: Text('Complete. Nothing is missing.', style: PTy.small)),
           ])
         else ...[
           for (final m in missing.take(4))
@@ -90,13 +91,13 @@ class _StrengthCard extends StatelessWidget {
                 const SizedBox(width: Sp.sm),
                 Expanded(
                   child: Text.rich(TextSpan(children: [
-                    TextSpan(text: '${m.label}. ', style: Ty.small.copyWith(color: Pal.ink, fontWeight: FontWeight.w700)),
-                    TextSpan(text: m.hint, style: Ty.small),
+                    TextSpan(text: '${m.label}. ', style: PTy.small.copyWith(color: Pal.ink, fontWeight: FontWeight.w700)),
+                    TextSpan(text: m.hint, style: PTy.small),
                   ])),
                 ),
               ]),
             ),
-          if (missing.length > 4) Text('and ${missing.length - 4} more', style: Ty.caption),
+          if (missing.length > 4) Text('and ${missing.length - 4} more', style: PTy.caption),
           const SizedBox(height: Sp.sm),
           OutlinedButton.icon(
             onPressed: () => context.push('/submit?update=${app.id}&mode=edit'),

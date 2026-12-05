@@ -402,7 +402,7 @@ class _ScaffoldWithNav extends ConsumerWidget {
         child: SafeArea(
         minimum: cfg.docked
             ? EdgeInsets.zero
-            : EdgeInsets.fromLTRB(cfg.sideMargin, 0, cfg.sideMargin, 10),
+            : EdgeInsets.fromLTRB(cfg.sideMargin, 0, cfg.sideMargin, 8),
         child: Stack(
           clipBehavior: Clip.none,
           children: [
@@ -499,7 +499,7 @@ class _ScaffoldWithNav extends ConsumerWidget {
             AnimatedContainer(
               duration: const Duration(milliseconds: 200),
               padding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
               decoration: BoxDecoration(
                 color: sel && withPill ? pill : Colors.transparent,
                 borderRadius: BorderRadius.circular(16),
@@ -515,13 +515,13 @@ class _ScaffoldWithNav extends ConsumerWidget {
               ),
             ),
             if (showLabel) ...[
-              const SizedBox(height: 2),
+              const SizedBox(height: 1),
               Text(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 11.5,
+                  fontSize: 11,
                   fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
                   color: sel ? (cfg.selLabelColor ?? pill) : (cfg.labelColor ?? Pal.mute),
                 ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../theme/palette.dart';
+import '../panel_text.dart';
 import '../../../../widgets/ui_kit.dart';
 import 'panel_parts.dart';
 
@@ -58,8 +59,8 @@ class PanelHelp extends StatelessWidget {
                   childrenPadding: const EdgeInsets.fromLTRB(Sp.sm, 0, Sp.sm, Sp.md),
                   expandedCrossAxisAlignment: CrossAxisAlignment.start,
                   leading: Icon(_faq[i].$1, color: Pal.accentText),
-                  title: Text(_faq[i].$2, style: Ty.subtitle),
-                  children: [Text(_faq[i].$3, style: Ty.body)],
+                  title: Text(_faq[i].$2, style: PTy.subtitle),
+                  children: [Text(_faq[i].$3, style: PTy.body)],
                 ),
               ),
             ],
@@ -85,8 +86,8 @@ class _Link extends StatelessWidget {
         const SizedBox(width: Sp.md),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: Ty.subtitle),
-            Text(subtitle, style: Ty.small),
+            Text(title, style: PTy.subtitle),
+            Text(subtitle, style: PTy.small),
           ]),
         ),
         Icon(Icons.chevron_right_rounded, color: Pal.mute),

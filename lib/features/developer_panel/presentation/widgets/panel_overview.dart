@@ -9,6 +9,7 @@ import '../../../../data/models/submission_model.dart';
 import '../../../../data/models/user_model.dart';
 import '../../../../features/profile/presentation/widgets/people_list_sheet.dart';
 import '../../../../theme/palette.dart';
+import '../panel_text.dart';
 import '../../../../widgets/smart_image.dart';
 import '../../../../widgets/ui_kit.dart';
 import '../../data/dev_panel_logic.dart';
@@ -142,7 +143,7 @@ class _Identity extends StatelessWidget {
         const SizedBox(width: Sp.md + 2),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: Ty.title),
+            Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: PTy.title),
             const SizedBox(height: 3),
             Wrap(spacing: Sp.xs + 2, runSpacing: Sp.xs, children: [
               DsPill('Verified developer', tone: Pal.success, icon: Icons.verified_rounded),
@@ -226,13 +227,13 @@ class _NextStepCard extends StatelessWidget {
           const SizedBox(width: Sp.md),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('NEXT STEP', style: Ty.caption.copyWith(color: fg, letterSpacing: .8, fontWeight: FontWeight.w800)),
-              Semantics(header: true, child: Text(title, style: Ty.subtitle)),
+              Text('NEXT STEP', style: PTy.caption.copyWith(color: fg, letterSpacing: .8, fontWeight: FontWeight.w800)),
+              Semantics(header: true, child: Text(title, style: PTy.subtitle)),
             ]),
           ),
         ]),
         const SizedBox(height: Sp.sm + 2),
-        Text(body, style: Ty.body),
+        Text(body, style: PTy.body),
         const SizedBox(height: Sp.md),
         FilledButton(
           onPressed: go,
@@ -278,7 +279,7 @@ class _QuickActions extends StatelessWidget {
               child: Row(children: [
                 Icon(icon, size: 22, color: Pal.accentText),
                 const SizedBox(width: Sp.sm + 2),
-                Expanded(child: Text(label, style: Ty.label)),
+                Expanded(child: Text(label, style: PTy.label)),
               ]),
             ),
           ),
@@ -300,10 +301,10 @@ class _RecentRow extends StatelessWidget {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(sub.name.isEmpty ? sub.packageName : sub.name,
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: Ty.subtitle),
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: PTy.subtitle),
             Text('${sub.isUpdateSubmission ? 'Update' : 'New app'} · v${sub.version}'
                 '${shortDate(sub.createdAt).isEmpty ? '' : ' · ${shortDate(sub.createdAt)}'}',
-                style: Ty.caption),
+                style: PTy.caption),
           ]),
         ),
         const SizedBox(width: Sp.sm),

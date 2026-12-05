@@ -6,9 +6,9 @@ import '../../../../theme/palette.dart';
 import '../../../../widgets/ui_kit.dart';
 import '../../data/auction_open_provider.dart';
 
-/// "Promote your app on DarkStore": the big, easy-to-see door to the banner auction. It sits on a developer's
-/// own profile, between the profile card and the Developer dashboard box. Hidden while the admin has the
-/// auction switched OFF.
+/// "Promote your app on DarkStore": the door to the banner auction, on a developer's own profile and in the
+/// Developer panel. A calm card (neutral surface, one gold accent): what it is, the three steps, one button.
+/// Hidden while the admin has the auction switched OFF.
 class AuctionPromoCard extends ConsumerWidget {
   const AuctionPromoCard({super.key});
 
@@ -17,87 +17,63 @@ class AuctionPromoCard extends ConsumerWidget {
     final open = ref.watch(auctionOpenProvider).valueOrNull ?? true;
     if (!open) return const SizedBox.shrink();
     final gold = Pal.accentTextFor(Pal.gold, dark: Pal.dark, amoled: Pal.amoled);
-    return Semantics(
-      button: true,
-      container: true,
-      label: 'Promote your app on DarkStore. Ads dekho, points kamao, bid lagao aur Home banner jeeto. Open the banner auction.',
+    return DsCard(
+      onTap: () => context.push('/auction'),
+      semanticLabel:
+          'Banner auction. Promote your app on DarkStore. Ads dekho, points kamao aur bid lagakar Home ka top banner jeeto. Open the banner auction.',
+      color: Color.alphaBlend(Pal.gold.withOpacity(Pal.dark ? .10 : .07), Pal.surface),
+      padding: const EdgeInsets.all(Sp.lg),
       child: ExcludeSemantics(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: Rd.card,
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Pal.gold.withOpacity(Pal.dark ? .26 : .20),
-                Pal.accent.withOpacity(Pal.dark ? .18 : .10),
-              ],
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(color: Pal.gold.withOpacity(Pal.dark ? .24 : .18), borderRadius: Rd.field),
+              child: Icon(Icons.campaign_rounded, size: 22, color: gold),
             ),
-            border: Border.all(color: Pal.gold.withOpacity(.6), width: 1.2),
-            boxShadow: El.card,
-          ),
-          child: Material(
-            type: MaterialType.transparency,
-            borderRadius: Rd.card,
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              borderRadius: Rd.card,
-              onTap: () => context.push('/auction'),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: Hit.min),
-                child: Padding(
-                  padding: const EdgeInsets.all(Sp.lg),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      DsIconBadge(Icons.campaign_rounded, size: 46, tone: Pal.gold),
-                      const SizedBox(width: Sp.md),
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('BANNER AUCTION',
-                              style: Ty.caption.copyWith(color: gold, letterSpacing: .8, fontWeight: FontWeight.w800)),
-                          const SizedBox(height: 2),
-                          Text('Promote your app on DarkStore', style: Ty.title),
-                        ]),
-                      ),
-                    ]),
-                    const SizedBox(height: Sp.md),
-                    Text(
-                      'Ads dekho, points kamao aur bid lagakar jeeto Home page ka top banner. '
-                      'Apne app ko sabse pehle sabko dikhao!',
-                      style: Ty.body.copyWith(color: Pal.ink),
-                    ),
-                    const SizedBox(height: Sp.md),
-                    Wrap(spacing: Sp.sm, runSpacing: Sp.xs + 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                      _Step(1, 'Ads dekho'),
-                      Icon(Icons.chevron_right_rounded, size: 18, color: Pal.mute),
-                      _Step(2, 'Points kamao'),
-                      Icon(Icons.chevron_right_rounded, size: 18, color: Pal.mute),
-                      _Step(3, 'Bid lagao'),
-                    ]),
-                    const SizedBox(height: Sp.lg),
-                    Container(
-                      width: double.infinity,
-                      constraints: const BoxConstraints(minHeight: Hit.min),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(color: Pal.accentFill, borderRadius: Rd.field),
-                      child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                        Text('Abhi shuru karo',
-                            style: TextStyle(color: Pal.onAccent, fontWeight: FontWeight.w800, fontSize: 15)),
-                        SizedBox(width: Sp.sm),
-                        Icon(Icons.arrow_forward_rounded, size: 20, color: Pal.onAccent),
-                      ]),
-                    ),
-                  ]),
-                ),
-              ),
+            const SizedBox(width: Sp.md),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('BANNER AUCTION',
+                    style: Ty.caption.copyWith(color: gold, letterSpacing: .8, fontWeight: FontWeight.w800, fontSize: 11)),
+                Text('Promote your app on DarkStore',
+                    maxLines: 2, overflow: TextOverflow.ellipsis, style: Ty.subtitle.copyWith(fontSize: 15.5)),
+              ]),
             ),
+          ]),
+          const SizedBox(height: Sp.sm + 2),
+          Text('Ads dekho, points kamao aur bid lagakar Home ka top banner jeeto.',
+              style: Ty.small.copyWith(fontSize: 13, color: Pal.sub)),
+          const SizedBox(height: Sp.md),
+          Wrap(spacing: Sp.sm, runSpacing: Sp.xs + 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            const _Step(1, 'Ads dekho'),
+            Icon(Icons.chevron_right_rounded, size: 16, color: Pal.mute),
+            const _Step(2, 'Points kamao'),
+            Icon(Icons.chevron_right_rounded, size: 16, color: Pal.mute),
+            const _Step(3, 'Bid lagao'),
+          ]),
+          const SizedBox(height: Sp.md),
+          FilledButton(
+            onPressed: () => context.push('/auction'),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(44),
+              shape: RoundedRectangleBorder(borderRadius: Rd.field),
+              textStyle: Ty.label.copyWith(fontSize: 14, fontWeight: FontWeight.w800),
+            ),
+            child: const Row(mainAxisSize: MainAxisSize.min, children: [
+              Text('Abhi shuru karo'),
+              SizedBox(width: Sp.sm),
+              Icon(Icons.arrow_forward_rounded, size: 18),
+            ]),
           ),
-        ),
+        ]),
       ),
     );
   }
 }
 
+/// One numbered step: a small round number and a short word, no box around it.
 class _Step extends StatelessWidget {
   final int number;
   final String text;
@@ -105,18 +81,16 @@ class _Step extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: Sp.md - 2, vertical: Sp.xs + 1),
-      decoration: BoxDecoration(
-        color: Pal.surface.withOpacity(Pal.dark ? .55 : .75),
-        borderRadius: Rd.chip,
-        border: Border.all(color: Pal.line),
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Container(
+        width: 20,
+        height: 20,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: Pal.accent.withOpacity(Pal.dark ? .25 : .14), shape: BoxShape.circle),
+        child: Text('$number', style: Ty.caption.copyWith(color: Pal.accentText, fontWeight: FontWeight.w900, fontSize: 11)),
       ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Text('$number', style: Ty.label.copyWith(color: Pal.accentText, fontWeight: FontWeight.w900)),
-        const SizedBox(width: Sp.xs + 1),
-        Text(text, style: Ty.label),
-      ]),
-    );
+      const SizedBox(width: Sp.xs + 2),
+      Text(text, style: Ty.label.copyWith(fontSize: 12.5)),
+    ]);
   }
 }

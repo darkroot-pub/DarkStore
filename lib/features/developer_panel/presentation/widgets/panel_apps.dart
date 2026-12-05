@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../data/models/app_model.dart';
 import '../../../../theme/palette.dart';
+import '../panel_text.dart';
 import '../../../../widgets/app_icon.dart';
 import '../../../../widgets/ui_kit.dart';
 import '../../data/dev_panel_logic.dart';
@@ -55,8 +56,8 @@ class PanelApps extends ConsumerWidget {
             const SizedBox(width: Sp.md),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Add a new app', style: Ty.subtitle),
-                Text('It is scanned automatically before it goes live.', style: Ty.small),
+                Text('Add a new app', style: PTy.subtitle),
+                Text('It is scanned automatically before it goes live.', style: PTy.small),
               ]),
             ),
             Icon(Icons.chevron_right_rounded, color: Pal.mute),
@@ -87,13 +88,13 @@ class _AppCard extends ConsumerWidget {
           borderRadius: Rd.field,
           onTap: () => context.push('/app/${app.id}'),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            AppIcon(url: app.logo, size: 56, radius: 14, name: app.name),
+            AppIcon(url: app.logo, size: 48, radius: 12, name: app.name),
             const SizedBox(width: Sp.md),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(app.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: Ty.title),
+                Text(app.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: PTy.title),
                 const SizedBox(height: 2),
-                Text(meta.join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: Ty.small),
+                Text(meta.join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: PTy.small),
                 const SizedBox(height: Sp.sm),
                 Wrap(spacing: Sp.xs + 2, runSpacing: Sp.xs, children: [
                   DsPill(v.label, tone: v.tone, icon: v.icon),
@@ -136,14 +137,35 @@ class _AppCard extends ConsumerWidget {
         const SizedBox(height: Sp.sm),
         Divider(height: 1, color: Pal.line),
         const SizedBox(height: Sp.xs),
-        Wrap(spacing: Sp.xs, runSpacing: 0, children: [
-          _Act(Icons.open_in_new_rounded, 'View', () => context.push('/app/${app.id}')),
-          _Act(Icons.edit_rounded, 'Edit details', () => context.push('/submit?update=${app.id}&mode=edit')),
-          _Act(Icons.system_update_alt_rounded, 'New build', () => context.push('/submit?update=${app.id}')),
-          if (state == DevAppState.live || state == DevAppState.upcoming)
-            _Act(Icons.pause_circle_outline_rounded, 'Put on hold', () => holdApp(context, ref, app)),
-          if (state == DevAppState.onHold)
-            _Act(Icons.play_circle_outline_rounded, 'Publish again', () => resumeApp(context, ref, app)),
+        Row(children: [
+          Expanded(child: _Act(Icons.open_in_new_rounded, 'View', () => context.push('/app/${app.id}'))),
+          Expanded(child: _Act(Icons.edit_rounded, 'Edit', () => context.push('/submit?update=${app.id}&mode=edit'))),
+          Expanded(child: _Act(Icons.system_update_alt_rounded, 'New build', () => context.push('/submit?update=${app.id}'))),
+          if (state == DevAppState.live || state == DevAppState.upcoming || state == DevAppState.onHold)
+            PopupMenuButton<String>(
+              tooltip: 'More',
+              icon: Icon(Icons.more_horiz_rounded, color: Pal.sub),
+              color: Pal.surface,
+              onSelected: (v) => v == 'hold' ? holdApp(context, ref, app) : resumeApp(context, ref, app),
+              itemBuilder: (_) => [
+                if (state == DevAppState.onHold)
+                  PopupMenuItem(
+                      value: 'resume',
+                      child: Row(children: [
+                        Icon(Icons.play_circle_outline_rounded, size: 20, color: Pal.accentText),
+                        const SizedBox(width: Sp.sm + 2),
+                        Text('Publish again', style: PTy.label),
+                      ]))
+                else
+                  PopupMenuItem(
+                      value: 'hold',
+                      child: Row(children: [
+                        Icon(Icons.pause_circle_outline_rounded, size: 20, color: Pal.sub),
+                        const SizedBox(width: Sp.sm + 2),
+                        Text('Put on hold', style: PTy.label),
+                      ])),
+              ],
+            ),
         ]),
       ]),
     );
@@ -160,11 +182,12 @@ class _Act extends StatelessWidget {
   Widget build(BuildContext context) {
     return TextButton.icon(
       onPressed: onTap,
-      icon: Icon(icon, size: 18),
-      label: Text(label),
+      icon: Icon(icon, size: 16),
+      label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
       style: TextButton.styleFrom(
         minimumSize: const Size(0, Hit.min),
-        padding: const EdgeInsets.symmetric(horizontal: Sp.sm + 2),
+        padding: const EdgeInsets.symmetric(horizontal: Sp.xs),
+        textStyle: PTy.label,
         visualDensity: VisualDensity.compact,
       ),
     );

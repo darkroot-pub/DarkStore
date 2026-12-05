@@ -22,6 +22,7 @@ import '../../../../widgets/smart_image.dart';
 import '../../../../widgets/link_chip.dart';
 import '../../../auction/presentation/widgets/auction_promo_card.dart';
 import '../../../developer_panel/data/dev_panel_logic.dart';
+import '../../../developer_panel/presentation/panel_text.dart';
 import '../../../../widgets/ui_kit.dart';
 import '../../../../core/state/perf_settings.dart';
 import '../../../orion/presentation/widgets/orion_motion.dart' show Reveal, SpringTap, orionBlob, orionTonal;
@@ -692,9 +693,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   tween: Tween(end: n.toDouble()),
                   duration: PerfSettings.calm ? Duration.zero : const Duration(milliseconds: 650),
                   curve: Curves.easeOutCubic,
-                  builder: (context, v, _) => Text('${v.round()}', style: Ty.title.copyWith(color: fg)),
+                  builder: (context, v, _) => Text('${v.round()}', style: PTy.title.copyWith(color: fg)),
                 ),
-                Text(label, style: Ty.caption),
+                Text(label, style: PTy.caption),
               ]),
             ),
           ),
@@ -712,8 +713,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           const SizedBox(width: Sp.md),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Developer panel', style: Ty.title),
-              Text('Apps, submissions, promotion and help', style: Ty.small),
+              Text('Developer panel', style: PTy.title),
+              Text('Apps, submissions, promotion and help', style: PTy.small),
             ]),
           ),
           Icon(Icons.chevron_right_rounded, color: Pal.mute),
@@ -733,7 +734,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               onPressed: () => context.push('/developer-panel'),
               icon: const Icon(Icons.space_dashboard_rounded, size: 18),
               label: const Text('Open developer panel'),
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(Hit.min)),
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44), textStyle: PTy.label.copyWith(fontWeight: FontWeight.w800)),
             ),
           ),
           const SizedBox(width: Sp.sm),

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../data/models/app_model.dart';
 import '../../../../data/models/submission_model.dart';
 import '../../../../theme/palette.dart';
+import '../panel_text.dart';
 import '../../../../widgets/app_icon.dart';
 import '../../../../widgets/security_status.dart';
 import '../../../../widgets/ui_kit.dart';
@@ -77,11 +78,11 @@ class _Head extends StatelessWidget {
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(sub.name.isEmpty ? sub.packageName : sub.name,
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: Ty.subtitle),
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: PTy.subtitle),
           Text(
               '${sub.isUpdateSubmission ? 'Update' : 'New app'} · v${sub.version}'
               '${shortDate(sub.createdAt).isEmpty ? '' : ' · ${shortDate(sub.createdAt)}'}',
-              style: Ty.caption),
+              style: PTy.caption),
         ]),
       ),
       const SizedBox(width: Sp.sm),

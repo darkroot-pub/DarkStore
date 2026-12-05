@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/utils/providers.dart';
 import '../../../../data/models/submission_model.dart';
 import '../../../../theme/palette.dart';
+import '../panel_text.dart';
 import '../../../../widgets/store_scaffold.dart';
 import '../../../../widgets/ui_kit.dart';
 import '../../data/dev_panel_logic.dart';
@@ -102,7 +103,7 @@ class _DeveloperPanelScreenState extends ConsumerState<DeveloperPanelScreen> {
         child: SafeArea(
           child: Column(children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(4, 4, Sp.lg, 0),
+              padding: const EdgeInsets.fromLTRB(4, 0, Sp.lg, 0),
               child: Row(children: [
                 IconButton(
                   tooltip: 'Back',
@@ -112,14 +113,19 @@ class _DeveloperPanelScreenState extends ConsumerState<DeveloperPanelScreen> {
                 Expanded(
                   child: Semantics(
                     header: true,
-                    child: Text('Developer panel', maxLines: 1, overflow: TextOverflow.ellipsis, style: Ty.headline),
+                    child: Text('Developer panel', maxLines: 1, overflow: TextOverflow.ellipsis, style: PTy.headline),
                   ),
                 ),
                 FilledButton.tonalIcon(
                   onPressed: () => context.push('/submit'),
-                  icon: const Icon(Icons.add_rounded, size: 20),
+                  icon: const Icon(Icons.add_rounded, size: 18),
                   label: const Text('New app'),
-                  style: FilledButton.styleFrom(minimumSize: const Size(0, Hit.min)),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 38),
+                    padding: const EdgeInsets.symmetric(horizontal: Sp.md + 2),
+                    visualDensity: VisualDensity.compact,
+                    textStyle: PTy.label.copyWith(fontWeight: FontWeight.w800),
+                  ),
                 ),
               ]),
             ),
@@ -164,10 +170,10 @@ class _SectionBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: Hit.min + Sp.md,
+      height: 46,
       child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: Sp.gutter, vertical: Sp.xs + 2),
+        padding: const EdgeInsets.symmetric(horizontal: Sp.gutter, vertical: 5),
         children: [
           for (final s in PanelSection.values)
             Padding(
@@ -211,25 +217,27 @@ class _SectionChip extends StatelessWidget {
             borderRadius: Rd.chip,
             onTap: onTap,
             child: Container(
-              constraints: const BoxConstraints(minHeight: Hit.min - 4),
-              padding: const EdgeInsets.symmetric(horizontal: Sp.md + 2),
+              height: 36,
+              padding: const EdgeInsets.symmetric(horizontal: Sp.md),
               decoration: BoxDecoration(
                 borderRadius: Rd.chip,
                 border: selected ? null : Border.all(color: Pal.line),
               ),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(icon, size: 18, color: fg),
-                const SizedBox(width: Sp.xs + 2),
-                Text(label, style: Ty.label.copyWith(color: fg, fontWeight: selected ? FontWeight.w800 : FontWeight.w600)),
+                Icon(icon, size: 16, color: fg),
+                const SizedBox(width: Sp.xs + 1),
+                Text(label, style: PTy.label.copyWith(color: fg, fontWeight: selected ? FontWeight.w800 : FontWeight.w600)),
                 if (badge != null) ...[
-                  const SizedBox(width: Sp.xs + 2),
+                  const SizedBox(width: Sp.xs + 1),
+                  // a small count: white with the tone's colour on the selected chip, the tone's colour elsewhere
                   Container(
-                    constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    constraints: const BoxConstraints(minWidth: 17, minHeight: 17),
+                    padding: const EdgeInsets.symmetric(horizontal: 5),
                     alignment: Alignment.center,
-                    decoration: BoxDecoration(color: badge!.$2, borderRadius: Rd.chip),
+                    decoration: BoxDecoration(color: selected ? Colors.white : badge!.$2, shape: BoxShape.rectangle, borderRadius: Rd.chip),
                     child: Text('${badge!.$1}',
-                        style: Ty.caption.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
+                        style: PTy.caption.copyWith(
+                            color: selected ? badge!.$2 : Colors.white, fontWeight: FontWeight.w900, fontSize: 10.5, height: 1.1)),
                   ),
                 ],
               ]),

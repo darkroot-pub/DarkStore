@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../data/models/app_model.dart';
 import '../../../../theme/palette.dart';
+import '../panel_text.dart';
 import '../../../../widgets/app_icon.dart';
 import '../../../../widgets/ui_kit.dart';
 import '../../data/dev_panel_logic.dart';
@@ -43,8 +44,8 @@ class PanelHeading extends StatelessWidget {
       child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Semantics(header: true, child: Text(title, style: Ty.title)),
-            if (subtitle != null) Text(subtitle!, style: Ty.small),
+            Semantics(header: true, child: Text(title, style: PTy.title)),
+            if (subtitle != null) Text(subtitle!, style: PTy.small),
           ]),
         ),
         if (trailing != null) trailing!,
@@ -70,7 +71,7 @@ class PanelNote extends StatelessWidget {
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Icon(icon, size: 18, color: fg),
         const SizedBox(width: Sp.sm + 2),
-        Expanded(child: Text(text, style: Ty.small.copyWith(color: Pal.ink))),
+        Expanded(child: Text(text, style: PTy.small.copyWith(color: Pal.ink))),
       ]),
     );
   }
@@ -118,16 +119,16 @@ class StatTile extends StatelessWidget {
           ]),
           const SizedBox(height: Sp.sm),
           if (text != null)
-            Text(shown, style: Ty.headline.copyWith(color: fg))
+            Text(shown, style: PTy.headline.copyWith(color: fg))
           else
             TweenAnimationBuilder<double>(
               tween: Tween(end: (value ?? 0).toDouble()),
               duration: Mo.slow * 2,
               curve: Mo.out,
-              builder: (context, v, _) => Text('${v.round()}', style: Ty.headline.copyWith(color: fg)),
+              builder: (context, v, _) => Text('${v.round()}', style: PTy.headline.copyWith(color: fg)),
             ),
-          Text(label, style: Ty.small),
-          if (note != null) Text(note!, style: Ty.caption),
+          Text(label, style: PTy.small),
+          if (note != null) Text(note!, style: PTy.caption),
         ]),
       ),
     );
@@ -147,7 +148,12 @@ class FilterBar<T> extends StatelessWidget {
       for (final (value, label, count) in items)
         ChoiceChip(
           label: Text('$label  $count'),
+          labelStyle: PTy.label.copyWith(color: selected == value ? Pal.onAccent : Pal.ink),
           selected: selected == value,
+          showCheckmark: false,
+          selectedColor: Pal.accentFill,
+          visualDensity: VisualDensity.compact,
+          padding: const EdgeInsets.symmetric(horizontal: Sp.xs),
           onSelected: (_) => onSelected(value),
         ),
     ]);
@@ -167,8 +173,8 @@ class AppLine extends StatelessWidget {
       const SizedBox(width: Sp.md),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(app.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: Ty.subtitle),
-          Text('v${app.version}', style: Ty.caption),
+          Text(app.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: PTy.subtitle),
+          Text('v${app.version}', style: PTy.caption),
         ]),
       ),
       if (trailing != null) trailing!,
@@ -192,7 +198,7 @@ Future<AppModel?> pickApp(BuildContext context, List<AppModel> apps, {required S
           shrinkWrap: true,
           padding: const EdgeInsets.fromLTRB(Sp.lg, 0, Sp.lg, Sp.lg),
           children: [
-            Padding(padding: const EdgeInsets.only(bottom: Sp.md), child: Text(title, style: Ty.title)),
+            Padding(padding: const EdgeInsets.only(bottom: Sp.md), child: Text(title, style: PTy.title)),
             for (final a in apps)
               Padding(
                 padding: const EdgeInsets.only(bottom: Sp.sm),
