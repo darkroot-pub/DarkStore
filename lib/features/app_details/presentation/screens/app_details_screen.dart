@@ -22,6 +22,7 @@ import '../widgets/app_extras.dart';
 import '../widgets/review_widgets.dart';
 import '../../../../core/state/installed_snapshot.dart';
 import '../../../../data/models/review_config.dart';
+import '../../../../data/models/site_config.dart';
 import '../widgets/app_notes_card.dart';
 import '../widgets/orion_release_card.dart';
 import '../../../../data/orion/orion_service.dart';
@@ -233,6 +234,8 @@ class _AppDetailsScreenState extends ConsumerState<AppDetailsScreen>
   Widget build(BuildContext context) {
     final appAsync = ref.watch(appByIdProvider(widget.appId));
     final user = ref.watch(currentUserProvider);
+    // Admin switch (Websites tab) + the per-app switch; counting continues either way.
+    final showDownloads = (ref.watch(downloadsConfigProvider).valueOrNull ?? const DownloadsConfig()).show;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -348,6 +351,9 @@ class _AppDetailsScreenState extends ConsumerState<AppDetailsScreen>
                                         _MetaChip(icon: Icons.star_rounded,
                                           label: app.rating.toStringAsFixed(1),
                                           iconColor: AppColors.star),
+                                      if (showDownloads && app.downloads > 0)
+                                        _MetaChip(icon: Icons.download_rounded,
+                                          label: '${_compactCount(app.downloads)} downloads'),
                                     ]),
                                   ],
                                 ),
@@ -1004,4 +1010,15 @@ class _DetailsMessage extends StatelessWidget {
       ErrorView(message: message, onRetry: onRetry),
     ]);
   }
+}
+
+/// 1 234 -> "1.2K", 2 500 000 -> "2.5M" (whole numbers below 1 000).
+String _compactCount(int n) {
+  if (n < 1000) return '$n';
+  if (n < 1000000) {
+    final v = n / 1000;
+    return '${v >= 100 || v == v.roundToDouble() ? v.round() : v.toStringAsFixed(1)}K';
+  }
+  final v = n / 1000000;
+  return '${v >= 100 || v == v.roundToDouble() ? v.round() : v.toStringAsFixed(1)}M';
 }

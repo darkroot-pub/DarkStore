@@ -336,6 +336,8 @@ class Sb {
         'holdAt': ms(r['hold_at']),
         // when the app was added (the apps_public view carries created_at)
         'addedAt': ms(r['created_at']),
+        'downloads': r['download_count'] ?? 0,
+        'showDownloads': r['show_downloads'] != false,
       };
 
   static Map<String, dynamic> user(Map<String, dynamic> r) => {

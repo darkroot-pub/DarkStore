@@ -20,6 +20,12 @@ import '../features/app_details/presentation/screens/app_details_screen.dart';
 import '../features/library/presentation/screens/library_screen.dart';
 import '../features/chat/presentation/screens/chat_screen.dart';
 import '../features/chat/presentation/screens/conversation_screen.dart';
+import '../features/sites/presentation/screens/my_sites_screen.dart';
+import '../features/sites/presentation/screens/site_detail_screen.dart';
+import '../features/sites/presentation/screens/site_preview_screen.dart';
+import '../features/sites/presentation/screens/site_submit_screen.dart';
+import '../features/sites/presentation/screens/sites_screen.dart';
+import '../features/sites/data/site_model.dart';
 import '../features/profile/presentation/screens/profile_screen.dart';
 import '../features/settings/presentation/screens/settings_screen.dart';
 import '../features/notifications/presentation/screens/notifications_screen.dart';
@@ -160,8 +166,8 @@ final appRouter = GoRouter(
         StatefulShellBranch(
           routes: [
             GoRoute(
-              path: '/chat',
-              builder: (_, __) => const ChatScreen(),
+              path: '/sites',
+              builder: (_, __) => const SitesScreen(),
             ),
           ],
         ),
@@ -174,6 +180,42 @@ final appRouter = GoRouter(
           ],
         ),
       ],
+    ),
+    // Messages now live in the Profile page, so Chat is a normal page on top of the tabs.
+    GoRoute(
+      path: '/chat',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (_, __) => const _BackSafe(child: ChatScreen(standalone: true)),
+    ),
+    GoRoute(
+      path: '/site/:id',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (c, s) => _BackSafe(
+        child: SiteDetailScreen(
+          siteId: s.pathParameters['id']!,
+          initial: s.extra is SiteModel ? s.extra as SiteModel : null,
+        ),
+      ),
+    ),
+    GoRoute(
+      path: '/site/:id/preview',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (c, s) => SitePreviewScreen(
+        siteId: s.pathParameters['id']!,
+        initial: s.extra is SiteModel ? s.extra as SiteModel : null,
+      ),
+    ),
+    GoRoute(
+      path: '/site-submit',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (c, s) => _BackSafe(
+        child: SiteSubmitScreen(editing: s.extra is SiteModel ? s.extra as SiteModel : null),
+      ),
+    ),
+    GoRoute(
+      path: '/my-sites',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (c, s) => const _BackSafe(child: MySitesScreen()),
     ),
     GoRoute(
       path: '/search',
@@ -378,8 +420,8 @@ class _ScaffoldWithNav extends ConsumerWidget {
       child: Scaffold(
       extendBody: true,
       body: NotificationListener<ScrollNotification>(
-        // Chat keeps its bar (typing area); every other tab hides it on scroll.
-        onNotification: (n) => idx == 3 ? false : Chrome.onScroll(n),
+        // Every tab hides the bar on scroll.
+        onNotification: (n) => Chrome.onScroll(n),
         // Offstage branches are still built by IndexedStack. This lets them
         // skip provider watches until the user actually opens the tab.
         child: ActiveBranch(index: idx, child: navigationShell),
@@ -438,11 +480,12 @@ class _ScaffoldWithNav extends ConsumerWidget {
                       cfg.labelFor(1, ref.tr('nav_Apps')), cfg),
                   _navItem(2, idx, Icons.library_books_outlined,
                       Icons.library_books, cfg.labelFor(2, ref.tr('nav_Library')), cfg),
-                  _navItem(3, idx, Icons.chat_bubble_outline, Icons.chat_bubble,
-                      cfg.labelFor(3, ref.tr('nav_Chat')), cfg,
-                      badge: unread),
+                  _navItem(3, idx, Icons.public_outlined, Icons.public,
+                      cfg.labelFor(3, ref.tr('nav_Sites')), cfg),
+                  // Unread messages now show on Profile, where Chat lives.
                   _navItem(4, idx, Icons.person_outline, Icons.person,
-                      cfg.labelFor(4, ref.tr('nav_Profile')), cfg),
+                      cfg.labelFor(4, ref.tr('nav_Profile')), cfg,
+                      badge: unread),
                 ],
               ),
             ),
@@ -545,6 +588,6 @@ class _ScaffoldWithNav extends ConsumerWidget {
 }
 
 
-/// Index of the Home tab in the bottom bar (Games, Apps, Library, Chat, Profile).
+/// Index of the Home tab in the bottom bar (Games, Apps, Library, Websites, Profile).
 const int _kHomeTab = 1;
 DateTime? _lastBack;

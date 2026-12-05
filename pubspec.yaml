@@ -1,7 +1,7 @@
 name: darkroot
 description: DarkStore - Community-driven Android app marketplace by DarkRoot Team
 publish_to: 'none'
-version: 6.4.2+620
+version: 6.5.0+621
 
 environment:
   sdk: ^3.5.4

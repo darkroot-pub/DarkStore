@@ -7,6 +7,7 @@ import '../../data/models/feature_flags.dart';
 import '../../data/models/home_layout.dart';
 import '../../data/models/search_config.dart';
 import '../../data/models/review_config.dart';
+import '../../data/models/site_config.dart';
 import '../../data/models/app_box_config.dart';
 import '../../data/models/recommend_config.dart';
 import '../../data/models/share_config.dart';
@@ -75,3 +76,11 @@ final appBoxProvider = StreamProvider<AppBoxConfig>(
 /// "How to publish your own app": the Home notice and the guide page (admin panel -> Publish guide).
 final publishGuideProvider = StreamProvider<PublishGuideConfig>((ref) =>
     _configStream<PublishGuideConfig>('publishGuideConfig', 'publish_guide', PublishGuideConfig.fromMap));
+
+/// Website sharing on/off and limits (admin panel -> Websites).
+final siteConfigProvider = StreamProvider<SiteConfig>(
+    (ref) => _configStream<SiteConfig>('siteConfig', 'site_config', SiteConfig.fromMap));
+
+/// Whether download numbers are shown on app pages (admin panel -> Websites).
+final downloadsConfigProvider = StreamProvider<DownloadsConfig>(
+    (ref) => _configStream<DownloadsConfig>('downloadsConfig', 'downloads_config', DownloadsConfig.fromMap));

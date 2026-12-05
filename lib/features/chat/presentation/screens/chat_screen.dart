@@ -18,7 +18,9 @@ import '../../../../widgets/tappable.dart';
 
 /// Chat hub: Inbox (1:1), Global room, Developers directory.
 class ChatScreen extends ConsumerStatefulWidget {
-  const ChatScreen({super.key});
+  /// True when opened from Profile as its own page (back button, no bottom bar to leave room for).
+  final bool standalone;
+  const ChatScreen({super.key, this.standalone = false});
   @override
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
 }
@@ -75,11 +77,29 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              StoreHeader(
-                onNotifications: () => context.push('/notifications'),
-                onSettings: () => context.push('/settings'),
-                onProfile: () => context.go('/profile'),
-              ),
+              if (widget.standalone)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 0, 8, 0),
+                  child: Row(children: [
+                    IconButton(
+                      tooltip: 'Back',
+                      onPressed: () => context.canPop() ? context.pop() : context.go('/profile'),
+                      icon: Icon(Icons.arrow_back_rounded, color: Pal.ink),
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      tooltip: 'Notifications',
+                      onPressed: () => context.push('/notifications'),
+                      icon: Icon(Icons.notifications_none_rounded, color: Pal.ink),
+                    ),
+                  ]),
+                )
+              else
+                StoreHeader(
+                  onNotifications: () => context.push('/notifications'),
+                  onSettings: () => context.push('/settings'),
+                  onProfile: () => context.go('/profile'),
+                ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                 child: Text(
@@ -137,7 +157,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                               ? ChatThread(
                                   path: SupabaseExtraDatasource.globalPath,
                                   myUid: user.uid,
-                                  bottomInset: 96,
+                                  bottomInset: widget.standalone ? 8 : 96,
                                 )
                               : const SizedBox.shrink(),
                           _developers(),
@@ -225,7 +245,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         final sorted = [...chats]
           ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
         return ListView.separated(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 110),
+          padding: EdgeInsets.fromLTRB(16, 4, 16, widget.standalone ? 24 : 110),
           itemCount: sorted.length,
           separatorBuilder: (_, __) => const SizedBox(height: 10),
           itemBuilder: (_, i) => Consumer(builder: (_, r, __) {
@@ -373,7 +393,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           child: devsAsync.when(
             loading: () => SkeletonScope(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 110),
+                    padding: EdgeInsets.fromLTRB(16, 4, 16, widget.standalone ? 24 : 110),
                     child: Column(
                       children: [
                         for (var i = 0; i < 5; i++) ...[
@@ -414,7 +434,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 );
               }
               return ListView.separated(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 110),
+                padding: EdgeInsets.fromLTRB(16, 4, 16, widget.standalone ? 24 : 110),
                 itemCount: devs.length,
                 separatorBuilder: (_, __) => const SizedBox(height: 10),
                 itemBuilder: (_, i) {

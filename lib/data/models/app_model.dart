@@ -40,6 +40,12 @@ class AppModel extends Equatable {
   /// When the app was added to the store (ms since epoch, 0 = unknown).
   final int addedAt;
 
+  /// People who downloaded it (counted once per person; see record_app_download).
+  final int downloads;
+
+  /// Admin switch for this one app: false hides the download number on its page.
+  final bool showDownloads;
+
   const AppModel({
     required this.id,
     required this.name,
@@ -75,6 +81,8 @@ class AppModel extends Equatable {
     this.reportsJson = '',
     this.versionHistoryJson = '',
     this.addedAt = 0,
+    this.downloads = 0,
+    this.showDownloads = true,
   });
 
   /// "18" / "18.5" / "18 MB" -> "18 MB"; empty stays empty.
@@ -159,6 +167,8 @@ class AppModel extends Equatable {
         reportsJson: reportsJson,
         versionHistoryJson: versionHistoryJson,
         addedAt: addedAt,
+        downloads: downloads,
+        showDownloads: showDownloads,
       );
 
   /// Visible in the public catalogue (approved, not suspended, not on hold).
@@ -231,6 +241,8 @@ class AppModel extends Equatable {
       reportsJson: map['reportsJson']?.toString() ?? '',
       versionHistoryJson: map['versionHistoryJson']?.toString() ?? '',
       addedAt: parseInt(map['addedAt'], 0),
+      downloads: parseInt(map['downloads'], 0),
+      showDownloads: map['showDownloads'] == null ? true : parseBool(map['showDownloads']),
     );
   }
 
@@ -268,6 +280,8 @@ class AppModel extends Equatable {
         'reportsJson': reportsJson,
         'versionHistoryJson': versionHistoryJson,
         'addedAt': addedAt,
+        'downloads': downloads,
+        'showDownloads': showDownloads,
       };
 
   @override

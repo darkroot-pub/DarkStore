@@ -637,7 +637,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 
   Widget _row(IconData icon, String title, VoidCallback onTap,
-      {String? sub, Color? color}) {
+      {String? sub, Color? color, int badge = 0}) {
     final c = color ?? Pal.accent;
     final (bg, fg) = orionTonal(c);
     return Material(
@@ -665,6 +665,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   Text(sub, style: TextStyle(color: Pal.sub, fontSize: 12.5)),
               ]),
             ),
+            if (badge > 0) ...[
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(color: Pal.danger, borderRadius: BorderRadius.circular(10)),
+                child: Text(badge > 99 ? '99+' : '$badge',
+                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+              ),
+              const SizedBox(width: 4),
+            ],
             Icon(Icons.chevron_right_rounded, color: Pal.mute),
           ]),
         ),
@@ -810,6 +819,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               sub: ref.watch(wishlistProvider).isEmpty
                   ? 'Apps you save with the heart'
                   : '${ref.watch(wishlistProvider).length} saved'),
+          _row(Icons.chat_bubble_rounded, 'Messages', () => context.push('/chat'),
+              badge: ref.watch(unreadChatCountProvider),
+              sub: 'Chat with developers and the community'),
+          _row(Icons.public_rounded, 'My websites', () => context.push('/my-sites'),
+              sub: 'Share your website, see likes and views'),
           _row(Icons.card_giftcard_rounded, 'Referral & premium',
               () => context.push('/referral'), sub: 'Invite friends, earn Premium'),
         ]),

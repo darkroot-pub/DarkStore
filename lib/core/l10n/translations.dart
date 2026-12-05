@@ -62,6 +62,7 @@ const Map<String, List<String>> kTranslations = {
   'nav_Apps': ['Apps', 'एपहरू', 'ऐप्स', 'Apps', 'অ্যাপস', 'アプリ', 'Приложения'],
   'nav_Library': ['My Library', 'मेरो पुस्तकालय', 'मेरी लाइब्रेरी', 'Meine Bibliothek', 'আমার লাইব্রেরি', 'マイライブラリ', 'Моя библиотека'],
   'nav_Console': ['Admin', 'एडमिन', 'एडमिन', 'Admin', 'অ্যাডমিন', '管理', 'Админ'],
+  'nav_Sites': ['Sites', 'साइटहरू', 'साइट्स', 'Websites', 'ওয়েবসাইট', 'サイト', 'Сайты'],
   'nav_Chat': ['Chat', 'च्याट', 'चैट', 'Chat', 'চ্যাট', 'チャット', 'Чат'],
   'nav_Profile': ['Profile', 'प्रोफाइल', 'प्रोफ़ाइल', 'Profil', 'প্রোফাইল', 'プロフィール', 'Профиль'],
   'dev_console': ['Developer Console', 'डेभलपर कन्सोल', 'डेवलपर कंसोल', 'Entwickler-Konsole', 'ডেভেলপার কনসোল', '開発者コンソール', 'Консоль разработчика'],

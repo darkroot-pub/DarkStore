@@ -12,6 +12,7 @@ import '../../core/utils/google_drive.dart';
 import '../../core/utils/link_resolver.dart';
 import 'package:crypto/crypto.dart';
 import '../models/app_model.dart';
+import '../supabase/sb.dart';
 import '../orion/orion_models.dart';
 import '../orion/orion_service.dart';
 
@@ -398,6 +399,7 @@ class DownloadRepository extends ChangeNotifier {
         updatedAt: DateTime.now(),
       );
       notifyListeners();
+      _countDownload(app);
 
       final prefs = await SharedPreferences.getInstance();
       keepCurrent();
@@ -505,6 +507,17 @@ class DownloadRepository extends ChangeNotifier {
     for (final id in _tasks.keys.toList()) {
       settleInstall(id);
     }
+  }
+
+  /// Tells the server one more person downloaded this app (counted once per person).
+  /// Fire and forget: a failure here must never touch the download itself.
+  void _countDownload(AppModel app) {
+    if (app.isFdroid || app.isOrion || app.id.isEmpty) return;
+    () async {
+      try {
+        await Sb.c.rpc('record_app_download', params: {'p_app_id': app.id});
+      } catch (_) {}
+    }();
   }
 
   void settleInstall(String appId) {
