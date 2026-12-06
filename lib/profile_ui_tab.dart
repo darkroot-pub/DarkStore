@@ -300,6 +300,8 @@ class _ProfileUiTabState extends State<ProfileUiTab> {
   String saved = '';
   String? loadError;
   bool loading = true, busy = false, uploading = false;
+  double? _upPct;
+  final _upGate = PctGate();
   _Who who = _whos.first;
   final _ctl = <String, TextEditingController>{};
 
@@ -390,7 +392,9 @@ class _ProfileUiTabState extends State<ProfileUiTab> {
     try {
       final f = await Uploader.one();
       if (f != null) {
-        final url = await Uploader.upload(f, folder: 'profile-ui');
+        final url = await Uploader.upload(f, folder: 'profile-ui', onProgress: (p) {
+          if (mounted && _upGate.pass(p)) setState(() => _upPct = p);
+        });
         _tc('bannerImage').text = url;
         cfg['bannerImage'] = url;
         cfg['bannerStyle'] = 'image';
@@ -398,7 +402,11 @@ class _ProfileUiTabState extends State<ProfileUiTab> {
     } catch (e) {
       if (mounted) toast(context, '$e');
     }
-    if (mounted) setState(() => uploading = false);
+    _upGate.reset();
+    if (mounted) setState(() {
+      uploading = false;
+      _upPct = null;
+    });
   }
 
   // ───────────── controls ─────────────
@@ -583,7 +591,7 @@ class _ProfileUiTabState extends State<ProfileUiTab> {
             _slider('Height', 'bannerHeight', 0, 220, unit: ' px'),
             _text('Banner photo link (for the Photo style)', 'bannerImage',
                 trailing: uploading
-                    ? const Padding(padding: EdgeInsets.all(12), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)))
+                    ? Padding(padding: const EdgeInsets.all(8), child: UpRing(_upPct, size: 32))
                     : IconButton(tooltip: 'Pick photo from device', icon: const Icon(Icons.add_photo_alternate_outlined), onPressed: _upload)),
           ]),
           _section('Profile picture', [

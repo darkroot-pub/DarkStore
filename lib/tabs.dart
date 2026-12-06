@@ -594,6 +594,8 @@ class _NotifyTabState extends State<NotifyTab> {
   final sel = <String>{};
   final _img = TextEditingController();
   bool _imgBusy = false;
+  double? _imgPct;
+  final _imgGate = PctGate();
   List<Map<String, dynamic>> users = [];
   bool busy = false;
   @override
@@ -623,7 +625,7 @@ class _NotifyTabState extends State<NotifyTab> {
             labelText: 'Image (optional): link or pick from device',
             border: const OutlineInputBorder(),
             suffixIcon: _imgBusy
-                ? const Padding(padding: EdgeInsets.all(12), child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)))
+                ? Padding(padding: const EdgeInsets.all(8), child: UpRing(_imgPct, size: 32))
                 : IconButton(icon: const Icon(Icons.add_photo_alternate_outlined), onPressed: _pickImg),
           ),
           onChanged: (x) => setState(() => v['imageUrl'] = x),
@@ -642,14 +644,20 @@ class _NotifyTabState extends State<NotifyTab> {
     try {
       final f = await Uploader.one();
       if (f != null) {
-        final u = await Uploader.upload(f, folder: 'notifications');
+        final u = await Uploader.upload(f, folder: 'notifications', onProgress: (p) {
+          if (mounted && _imgGate.pass(p)) setState(() => _imgPct = p);
+        });
         _img.text = u;
         v['imageUrl'] = u;
       }
     } catch (e) {
       if (mounted) toast(context, '$e');
     }
-    if (mounted) setState(() => _imgBusy = false);
+    _imgGate.reset();
+    if (mounted) setState(() {
+      _imgBusy = false;
+      _imgPct = null;
+    });
   }
 
   void pick() {

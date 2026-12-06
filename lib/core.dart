@@ -147,6 +147,8 @@ class _EditorState extends State<_Editor> {
   late Map<String, dynamic> v = {...widget.init};
   final _ctl = <String, TextEditingController>{};
   final _busy = <String>{};
+  final _pct = <String, double>{};
+  final _gate = PctGate();
 
   @override
   void dispose() {
@@ -169,8 +171,13 @@ class _EditorState extends State<_Editor> {
     try {
       final files = multi ? await Uploader.many() : [if (await Uploader.one() case final x?) x];
       final urls = multi ? _urls(f.k) : <String>[];
+      var i = 0;
       for (final x in files) {
-        urls.add(await Uploader.upload(x));
+        final done = i++;
+        urls.add(await Uploader.upload(x, onProgress: (p) {
+          final all = (done + p) / files.length; // one percentage for the whole batch
+          if (mounted && _gate.pass(all)) setState(() => _pct[f.k] = all);
+        }));
       }
       if (files.isNotEmpty) {
         v[f.k] = multi ? urls.join(', ') : urls.first;
@@ -179,7 +186,13 @@ class _EditorState extends State<_Editor> {
     } catch (e) {
       _say('$e');
     }
-    if (mounted) setState(() => _busy.remove(f.k));
+    _gate.reset();
+    if (mounted) {
+      setState(() {
+        _busy.remove(f.k);
+        _pct.remove(f.k);
+      });
+    }
   }
   @override
   Widget build(BuildContext c) {
@@ -252,8 +265,8 @@ class _EditorState extends State<_Editor> {
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
               onPressed: _busy.contains(f.k) ? null : () => _pick(f, multi),
-              icon: _busy.contains(f.k) ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.add_photo_alternate_outlined),
-              label: Text(_busy.contains(f.k) ? 'Uploading…' : (multi ? 'Add photos from device (select many)' : 'Pick photo from device')),
+              icon: _busy.contains(f.k) ? UpRing(_pct[f.k], size: 22) : const Icon(Icons.add_photo_alternate_outlined),
+              label: Text(_busy.contains(f.k) ? ((_pct[f.k] ?? 0) >= 1 ? 'Finishing…' : 'Uploading ${((_pct[f.k] ?? 0) * 100).floor()}%') : (multi ? 'Add photos from device (select many)' : 'Pick photo from device')),
             ),
           ),
         ]),

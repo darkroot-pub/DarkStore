@@ -415,6 +415,8 @@ class _PremiumUiTabState extends State<PremiumUiTab> {
   String saved = '';
   String? loadError;
   bool loading = true, busy = false, uploading = false, asMember = true;
+  double? _upPct;
+  final _upGate = PctGate();
   final _ctl = <String, TextEditingController>{};
 
   @override
@@ -504,14 +506,20 @@ class _PremiumUiTabState extends State<PremiumUiTab> {
     try {
       final f = await Uploader.one();
       if (f != null) {
-        final url = await Uploader.upload(f, folder: 'premium-ui');
+        final url = await Uploader.upload(f, folder: 'premium-ui', onProgress: (p) {
+          if (mounted && _upGate.pass(p)) setState(() => _upPct = p);
+        });
         _tc('bgImage').text = url;
         cfg['bgImage'] = url;
       }
     } catch (e) {
       if (mounted) toast(context, '$e');
     }
-    if (mounted) setState(() => uploading = false);
+    _upGate.reset();
+    if (mounted) setState(() {
+      uploading = false;
+      _upPct = null;
+    });
   }
 
   // ───────────── list editors (benefits, colours, blocks) ─────────────
@@ -802,7 +810,7 @@ class _PremiumUiTabState extends State<PremiumUiTab> {
             _switch('Glow in the accent colour', 'glow', false),
             _text('Background picture link', 'bgImage',
                 trailing: uploading
-                    ? const Padding(padding: EdgeInsets.all(12), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)))
+                    ? Padding(padding: const EdgeInsets.all(8), child: UpRing(_upPct, size: 32))
                     : IconButton(tooltip: 'Pick picture from device', icon: const Icon(Icons.add_photo_alternate_outlined), onPressed: _upload)),
             if (s(cfg['bgImage']).isNotEmpty) _slider('Picture strength', 'bgOpacity', 0, 100, unit: ' %'),
           ]),
