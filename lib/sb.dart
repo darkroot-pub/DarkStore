@@ -111,6 +111,7 @@ const _subs = _T('submissions', 'id', {
   'hasAds': _C('has_ads', 'b'), 'isUpcoming': _C('is_upcoming', 'b'), 'isUpdateSubmission': _C('is_update_submission', 'b'),
   'status': _C('status'), 'feedback': _C('feedback'), 'submittedBy': _C('submitted_by'), 'submittedByUid': _C('submitted_by_uid'),
   'developer': _C('developer'), 'createdAt': _C('created_at', 'ts'),
+  'replacesAppId': _C('replaces_app_id'), // set when an update also changes the package name
 });
 
 const _reports = _T('darkstore_reports', 'id', {

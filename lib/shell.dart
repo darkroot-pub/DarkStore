@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'core.dart';
+import 'mirror.dart';
 import 'sb.dart';
 import 'tabs.dart' hide adsTab;
 import 'security_api.dart';
@@ -185,6 +187,8 @@ class _ShellState extends State<Shell> {
     super.initState();
     navTo.addListener(_onNav);
     _apply();
+    // keep the Firebase copy of the public data (the store app's fallback) fresh
+    if (!viewOnly.value) unawaited(Mirror.syncIfStale());
   }
 
   @override

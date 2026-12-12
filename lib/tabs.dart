@@ -145,6 +145,7 @@ class _SubsViewState extends State<SubsView> {
           Wrap(children: [
             Text('${x['packageName']} · v${x['version']}  ', style: const TextStyle(fontSize: 12)),
             if (bo(x['isUpdateSubmission'])) tagChip('UPDATE', Colors.orange),
+            if (s(x['replacesAppId']).isNotEmpty) tagChip('RENAMES PACKAGE', Colors.deepPurple),
             if (bo(x['isUpcoming'])) tagChip('UPCOMING', Colors.purple),
             if (secRow != null) tagChip('SECURITY: ${statusV(s(secRow['status'])).label.toUpperCase()}', statusV(s(secRow['status'])).color),
           ]),
@@ -321,7 +322,9 @@ Future<void> approveSub(BuildContext c, Map<String, dynamic> x, VoidCallback rl)
     if (r == null || !c.mounted) return;
     note = s(r['feedback']).trim();
   } else {
-    if (!await confirm(c, 'Approve ${x['name']}?', 'It goes live in the store now.')) return;
+    final renames = s(x['replacesAppId']).isNotEmpty;
+    if (!await confirm(c, 'Approve ${x['name']}?',
+        renames ? 'It goes live in the store now. The developer changed the package name: the existing app is renamed to ${x['packageName']} (same page, reviews and downloads). People with the old package get no in-place update.' : 'It goes live in the store now.')) return;
     if (!c.mounted) return;
   }
   await act(c, () async {
@@ -455,7 +458,23 @@ Future<void> appMenu(BuildContext c, String m, Map<String, dynamic> x, VoidCallb
 }
 
 // ───────────── Push update / maintenance / premium ─────────────
-const updFields = [F('latestVersionName', 'Latest version name'), F('latestVersionCode', 'Latest version code', 'num'), F('apkDownloadUrl', 'APK download URL'), F('updateTitle', 'Dialog title'), F('updateMessage', 'Dialog message', 'area'), F('forceUpdate', 'Force update (cannot be skipped)', 'bool'), F('minVersionCode', 'Minimum version code (older apps MUST update, 0 = off)', 'num'), F('releaseNotes', 'What is new (one point per line)', 'area'), F('remindHours', 'After "Later", ask again after (hours, 0 = every start)', 'num')];
+const updFields = [F('latestVersionName', 'Latest version name'), F('latestVersionCode', 'Latest version code', 'num'), F('apkUrlArm64', 'APK link · New phones (ARM64, 64-bit)'), F('apkUrlArm32', 'APK link · Old phones (ARMv7, 32-bit)'), F('apkUrlX64', 'APK link · Emulators / Intel tablets (x86_64)'), F('apkUrlX86', 'APK link · Intel 32-bit (x86, rare)'), F('apkDownloadUrl', 'APK link · Universal (any phone with no link above)'), F('updateTitle', 'Dialog title'), F('updateMessage', 'Dialog message', 'area'), F('forceUpdate', 'Force update (cannot be skipped)', 'bool'), F('minVersionCode', 'Minimum version code (older apps MUST update, 0 = off)', 'num'), F('releaseNotes', 'What is new (one point per line)', 'area'), F('remindHours', 'After "Later", ask again after (hours, 0 = every start)', 'num')];
+
+/// The APK links of the update, by kind of phone (label, database key).
+const updLinks = [('New phones · ARM64', 'apkUrlArm64'), ('Old phones · ARMv7', 'apkUrlArm32'), ('x86_64', 'apkUrlX64'), ('x86', 'apkUrlX86'), ('Universal', 'apkDownloadUrl')];
+
+/// What is wrong with the links the admin typed, or null when they are fine: every filled link
+/// must be a web address, and at least one must be filled.
+String? updLinkProblem(Map<String, dynamic> x) {
+  var any = false;
+  for (final (name, key) in updLinks) {
+    final v = s(x[key]).trim();
+    if (v.isEmpty) continue;
+    any = true;
+    if (!v.startsWith('http://') && !v.startsWith('https://')) return '$name link must start with https://';
+  }
+  return any ? null : 'Add at least one APK link (a Universal link covers every phone).';
+}
 
 Future<Widget> updateTab(BuildContext c, VoidCallback rl) async {
   final r = await Future.wait([Db.map('DarkStoreUpdate'), Db.map('maintenanceConfig'), Db.map('premiumConfig'), Db.map('app_policy')]);
@@ -464,10 +483,22 @@ Future<Widget> updateTab(BuildContext c, VoidCallback rl) async {
     Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Text('Push app update', style: TextStyle(fontWeight: FontWeight.bold)),
       Text('Latest: ${u['latestVersionName']} (${u['latestVersionCode']})  ${bo(u['forceUpdate']) ? '· FORCED' : ''}'),
+      const SizedBox(height: 6),
+      Wrap(spacing: 6, runSpacing: 4, children: [
+        for (final (name, key) in updLinks)
+          Chip(
+            visualDensity: VisualDensity.compact,
+            avatar: Icon(s(u[key]).trim().isEmpty ? Icons.remove_circle_outline : Icons.check_circle, size: 16, color: s(u[key]).trim().isEmpty ? Colors.grey : Colors.green),
+            label: Text(name, style: const TextStyle(fontSize: 12)),
+          ),
+      ]),
+      const Padding(padding: EdgeInsets.only(top: 4), child: Text('Each phone downloads the link made for its CPU. A phone with no link of its own gets the Universal one; if there is none, it is not asked to update.', style: TextStyle(fontSize: 12, color: Colors.grey))),
       const SizedBox(height: 8), updatePrev(u),
       FilledButton(onPressed: () async {
         final x = await editSheet(c, 'Update dialog', updFields, u, preview: updatePrev);
         if (x == null || !c.mounted) return;
+        final bad = updLinkProblem(x);
+        if (bad != null) { toast(c, bad); return; }
         await act(c, () async { await Db.upd('DarkStoreUpdate', only(x, updFields)); await Db.audit('PUSH_UPDATE', 'config', 'DarkStoreUpdate', 'Update config', 'v${x['latestVersionName']}'); }, rl);
       }, child: const Text('Edit & publish')),
     ]))),

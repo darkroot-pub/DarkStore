@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'mirror.dart';
 import 'sb.dart';
 import 'uploader.dart';
 
@@ -105,6 +106,7 @@ Future<void> act(BuildContext c, Future<void> Function() f, VoidCallback reload,
   }
   try {
     await f();
+    Mirror.scheduleSoon(); // keep the Firebase copy of the public data fresh (background, debounced)
     if (c.mounted) toast(c, ok);
   } catch (e) {
     if (c.mounted) toast(c, 'Failed: $e');

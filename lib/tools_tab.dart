@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'core.dart';
+import 'mirror.dart';
 
 // ───────────── Home insights (computed from data the Home tab already loads) ─────────────
 
@@ -164,7 +165,35 @@ Future<Widget> toolsTab(BuildContext c, VoidCallback rl) async {
   Widget head(String t) => Padding(padding: const EdgeInsets.fromLTRB(4, 14, 4, 6), child: Text(t, style: const TextStyle(fontWeight: FontWeight.w800)));
   Widget tool(IconData i, String t, String sub, VoidCallback f) => Card(child: ListTile(leading: Icon(i), title: Text(t), subtitle: Text(sub), trailing: const Icon(Icons.chevron_right), onTap: f));
 
+  Future<void> syncMirror() async {
+    if (viewOnly.value) {
+      toast(c, viewOnlyMsg);
+      return;
+    }
+    toast(c, 'Syncing the Firebase copy...');
+    final r = await Mirror.sync();
+    await Db.audit('SYNC', 'mirror', 'mirror', 'Firebase backup copy', r.lines.entries.map((e) => '${e.key}: ${e.value}').join('; '));
+    if (c.mounted) {
+      await showDialog<void>(
+        context: c,
+        builder: (d) => AlertDialog(
+          title: Text(r.ok ? 'Firebase copy is up to date' : 'Synced with problems'),
+          content: Text(r.toString()),
+          actions: [TextButton(onPressed: () => Navigator.pop(d), child: const Text('OK'))],
+        ),
+      );
+    }
+    rl();
+  }
+
+  final lastMirror = await Mirror.lastSyncMs();
+  final mirrorSub = lastMirror == 0
+      ? 'Not synced yet. The store app reads this copy when Supabase does not answer.'
+      : 'Last synced ${when(lastMirror)}. The store app reads this copy when Supabase does not answer.';
+
   return listPage([
+    head('Firebase fallback copy'),
+    tool(Icons.cloud_sync_outlined, 'Sync Firebase copy now', mirrorSub, syncMirror),
     head('Export (copies a spreadsheet to the clipboard)'),
     tool(Icons.people_alt_outlined, 'Users', 'id, e-mail, names, role, developer / premium / suspended, joined', () => exportCsv('Users', 'users', const ['id', 'email', 'userName', 'displayName', 'devName', 'role', 'isDeveloper', 'isPremiumMember', 'isSuspended', 'createdAt'])),
     tool(Icons.apps, 'Apps', 'name, package, version, category, developer, status flags', () => exportCsv('Apps', 'apps', const ['id', 'name', 'packageName', 'version', 'versionCode', 'category', 'developer', 'submittedBy', 'isApproved', 'isSuspended', 'isFeatured', 'isPremium', 'createdAt'])),
