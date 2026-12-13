@@ -47,7 +47,7 @@ jobs:
           test -f android/app/darkstore-release.keystore || { echo "::error::android/app/darkstore-release.keystore is missing"; exit 1; }
           test -f android/app/google-services.json || { echo "::error::android/app/google-services.json is missing"; exit 1; }
 
-      - name: Build release APK
+      - name: Build release APKs (new phones, old phones, universal)
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -56,17 +56,44 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           SECURITY_API: ${{ secrets.SECURITY_API }}
-        run: flutter build apk --release --dart-define=IMGBB_API_KEY=$IMGBB_API_KEY --dart-define=SUPABASE_URL=$SUPABASE_URL --dart-define=SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY --dart-define=SECURITY_API=$SECURITY_API
-
-      - name: Print APK signing certificate
         run: |
-          APK=build/app/outputs/flutter-apk/app-release.apk
-          keytool -printcert -jarfile "$APK" | grep -E "SHA1:|Owner:" || true
+          set -euo pipefail
+          VER=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')
+          mkdir -p dist
+          # --target-platform (not --split-per-abi) keeps the SAME version code in every file.
+          build() { # <name> <platforms>
+            flutter build apk --release --target-platform "$2" \
+              --dart-define=IMGBB_API_KEY=$IMGBB_API_KEY \
+              --dart-define=SUPABASE_URL=$SUPABASE_URL \
+              --dart-define=SUPABASE_ANON_KEY=$SUPABASE_ANON_KEY \
+              --dart-define=SECURITY_API=$SECURITY_API
+            cp build/app/outputs/flutter-apk/app-release.apk "dist/darkstore-admin-$1-v${VER}.apk"
+          }
+          build arm64-v8a android-arm64
+          build armeabi-v7a android-arm
+          build universal android-arm,android-arm64,android-x64
+          ls -la dist
 
-      - name: Upload APK artifact
+      - name: Verify signatures (same release key, never the debug key)
+        run: |
+          set -euo pipefail
+          BT="$(ls -d "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"/build-tools/* | sort -V | tail -1)"
+          certs=""
+          for apk in dist/*.apk; do
+            "$BT/apksigner" verify --verbose --print-certs "$apk" > /tmp/cert.txt
+            grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" /tmp/cert.txt || { echo "::error::$apk is not v2-signed"; exit 1; }
+            if grep -qi "CN=Android Debug" /tmp/cert.txt; then echo "::error::$apk is signed with the DEBUG key"; exit 1; fi
+            sha="$(grep -m1 'certificate SHA-256 digest' /tmp/cert.txt | awk '{print $NF}')"
+            echo "$apk cert=$sha"; certs="$certs $sha"
+          done
+          [ "$(echo $certs | tr ' ' '\n' | sort -u | wc -l)" = "1" ] || { echo "::error::Different signing keys"; exit 1; }
+          (cd dist && sha256sum *.apk > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          keytool -printcert -jarfile dist/darkstore-admin-universal-v*.apk | grep -E "SHA1:|Owner:" || true
+
+      - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
-          name: darkstore-admin-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: darkstore-admin-apks
+          path: dist/
           if-no-files-found: error
           retention-days: 30
