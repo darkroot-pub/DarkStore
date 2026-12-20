@@ -136,6 +136,14 @@ Widget _loginInfo(BuildContext c, Map<String, dynamic>? r) {
   );
 }
 
+/// New-style ids (a2_ / i2_) are one per phone. Old ids are a hash of the phone MODEL, so different
+/// phones of the same model can share one: their accounts may NOT be on the same phone.
+bool _reliableId(String h) => h.startsWith('a2_') || h.startsWith('i2_');
+
+const _oldIdNote = 'Old-style device ID: it is built from the phone model, so different phones of the same model can share it. '
+    'These accounts may not really be on one phone (different push tokens below usually mean different phones). '
+    'Check before suspending or banning.';
+
 String _short(String h) => h.length > 14 ? '${h.substring(0, 7)}…${h.substring(h.length - 5)}' : h;
 
 Color _sevColor(String sv) => switch (sv.toUpperCase()) {
@@ -205,7 +213,8 @@ Future<void> _suspendOthers(BuildContext c, _Sec d, String hash, VoidCallback rl
   final o = d.owner[hash];
   final targets = [for (final u in d.accountsOn(hash)) if (u != o && !d.suspended(u) && !d.isAdminUid(u)) u];
   if (targets.isEmpty) return toast(c, 'Nothing to suspend on this device');
-  if (!await confirm(c, 'Suspend ${targets.length} account(s)?', 'Every account on this phone except the owner (${d.email(o ?? '').isEmpty ? 'unknown' : d.email(o ?? '')}) will be suspended.') || !c.mounted) return;
+  final warn = _reliableId(hash) ? '' : '\n\nWARNING: this is an old-style device ID. Different phones of the same model can share it, so some of these accounts may be innocent.';
+  if (!await confirm(c, 'Suspend ${targets.length} account(s)?', 'Every account on this phone except the owner (${d.email(o ?? '').isEmpty ? 'unknown' : d.email(o ?? '')}) will be suspended.$warn') || !c.mounted) return;
   await act(c, () async {
     for (final u in targets) {
       await Db.upd('users/$u', {'isSuspended': true, 'suspensionReason': 'Multiple accounts on one device'});
@@ -217,6 +226,7 @@ Future<void> _suspendOthers(BuildContext c, _Sec d, String hash, VoidCallback rl
 Future<void> _banDevice(BuildContext c, _Sec d, String hash, bool ban, VoidCallback rl) async {
   var why = '';
   if (ban) {
+    if (!_reliableId(hash) && !await confirm(c, 'Old-style device ID', 'This ID is built from the phone model, so other phones of the same model may share it. Banning suspends EVERY account linked to it. Continue?') || !c.mounted) return;
     final r = await editSheet(c, 'Ban this device', const [F('reason', 'Reason shown to the users', 'area')], {'reason': 'This device is blocked because of fraud.'});
     if (r == null || !c.mounted) return;
     why = s(r['reason']);
@@ -313,6 +323,7 @@ void _openUserDevices(BuildContext c, _Sec d, String uid, VoidCallback rl) {
                 const SizedBox(width: 6),
                 Expanded(child: SelectableText(_short(h), style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.bold))),
                 if (d.accountsOn(h).length > 1) tagChip('${d.accountsOn(h).length} ACCOUNTS', Colors.red),
+                if (!_reliableId(h)) tagChip('OLD ID', Colors.orange),
               ]),
               Text('this account first seen ${when(d.devices[h]![uid])}', style: const TextStyle(fontSize: 11, color: Colors.grey)),
               if (d.accountsOn(h).length > 1) ...[
@@ -374,7 +385,10 @@ void _openDevice(BuildContext c, _Sec d, String hash, VoidCallback rl) {
         if (d.emulator(hash)) tagChip('EMULATOR', Colors.orange),
         tagChip('${accts.length} account${accts.length == 1 ? '' : 's'}', accts.length > 1 ? Colors.red : Colors.green),
         if (suspended > 0) tagChip('$suspended suspended', Colors.red),
+        tagChip(_reliableId(hash) ? 'ONE PHONE' : 'OLD ID', _reliableId(hash) ? Colors.green : Colors.orange),
       ]),
+      if (!_reliableId(hash) && accts.length > 1)
+        Padding(padding: const EdgeInsets.only(top: 6), child: Text(_oldIdNote, style: const TextStyle(fontSize: 12, color: Colors.orange))),
       if (accts.length > 1)
         Padding(
           padding: const EdgeInsets.only(top: 8),
@@ -606,6 +620,7 @@ class _DevicesViewState extends State<_DevicesView> {
             ),
           if (accts.length > 4) Text('+${accts.length - 4} more', style: const TextStyle(fontSize: 11, color: Colors.grey)),
           Text('${d.modelOf(h).isEmpty ? '' : '${d.modelOf(h)} · '}last login ${when(_latest(d, h))}', style: const TextStyle(fontSize: 11, color: Colors.grey)),
+          if (!_reliableId(h)) const Text('Old-style ID: same-model phones can share it', style: TextStyle(fontSize: 11, color: Colors.orange)),
         ]),
         isThreeLine: true,
         trailing: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
